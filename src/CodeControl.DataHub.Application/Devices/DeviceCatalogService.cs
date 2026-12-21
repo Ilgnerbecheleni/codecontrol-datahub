@@ -10,7 +10,8 @@ namespace CodeControl.DataHub.Application.Devices;
 /// Orquestra: carrega o agregado, delega as regras ao domínio, checa o que envolve
 /// outros agregados (nome único) e confirma via <see cref="IUnitOfWork"/>.
 /// </summary>
-public sealed class DeviceCatalogService(IDeviceRepository devices, IUnitOfWork unitOfWork)
+public sealed class DeviceCatalogService(
+    IDeviceRepository devices, IUnitOfWork unitOfWork, IDeviceChangeNotifier changeNotifier)
 {
     public async Task<IReadOnlyList<DeviceDto>> ListAsync(CancellationToken ct = default) =>
         [.. (await devices.ListAsync(ct)).Select(DeviceMapper.ToDto)];
@@ -37,6 +38,7 @@ public sealed class DeviceCatalogService(IDeviceRepository devices, IUnitOfWork 
 
         await devices.AddAsync(created.Value, ct);
         await unitOfWork.SaveChangesAsync(ct);
+        changeNotifier.NotifyChanged();
         return DeviceMapper.ToDto(created.Value);
     }
 
@@ -70,6 +72,7 @@ public sealed class DeviceCatalogService(IDeviceRepository devices, IUnitOfWork 
 
         devices.Remove(device);
         await unitOfWork.SaveChangesAsync(ct);
+        changeNotifier.NotifyChanged();
         return Result.Success();
     }
 
@@ -153,6 +156,7 @@ public sealed class DeviceCatalogService(IDeviceRepository devices, IUnitOfWork 
         }
 
         await unitOfWork.SaveChangesAsync(ct);
+        changeNotifier.NotifyChanged();
         return DeviceMapper.ToDto(device);
     }
 }

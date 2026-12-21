@@ -36,3 +36,39 @@
 - Endereço efetivo = endereço inicial da conexão + offset da variável. O último registrador
   (considerando 2 registradores para Int32/Float32) não pode passar de 65535.
 - Escala/offset só para tipos numéricos.
+
+## Etapa (b): conector Modbus TCP
+
+1. **Portas na Application, implementação na Infrastructure.** `IDeviceConnector`, `ISubscribableConnector`,
+   `IConnectorProvider` e `IDeviceConnectorFactory` ficam em `Application/Abstractions`. O FluentModbus só aparece
+   na Infrastructure.
+2. **Um provider por protocolo + factory por dicionário.** Adicionar MQTT é criar `MqttConnectorProvider` e
+   registrá-lo no DI. A factory, o supervisor e o domínio não mudam (princípio aberto/fechado).
+3. **Polling e assinatura no mesmo worker.** Se o conector implementa `ISubscribableConnector`, o worker consome
+   `SubscribeAsync` (`IAsyncEnumerable`, o equivalente ao `for await` do JS); senão, faz polling com `PeriodicTimer`.
+4. **Snapshots imutáveis.** Cada worker roda numa Task própria e recebe um `DeviceSnapshot` (cópia imutável), nunca a
+   entidade mutável. A igualdade por valor do snapshot é o que o supervisor usa para saber se precisa reiniciar o worker.
+5. **Isolamento por device.** Cada `DeviceWorker` captura todas as exceções dele: falha de conexão, de leitura, de
+   driver ou do consumidor (ingestor). Um device com problema vira `Reconnecting`/`Faulted` e os outros seguem.
+6. **Backoff exponencial com jitter e limite.** `base × 2^(n−1)`, com teto e ±20% de jitter (evita que 50 devices
+   reconectem no mesmo instante). Depois de `MaxReconnectAttempts`, o device fica `Faulted` e tenta de novo após
+   `FaultedCooldown`.
+7. **Qualidade em vez de exceção.** Timeout → `Quality.Timeout` e reconexão (o request/response pode ter
+   dessincronizado). Exceção Modbus do device (ex.: endereço ilegal) → `Quality.Bad` só naquele bloco, conexão mantida.
+   Float NaN no registrador → `Bad`.
+8. **Leitura em blocos.** `ModbusReadPlanner` junta registradores próximos (respeitando 125 registradores ou 2000 bits
+   por requisição), reduzindo o número de round-trips.
+9. **Codec puro.** `ModbusValueCodec` decodifica/encoda tipos (incluindo ordem de palavras para 32 bits) e aplica a
+   escala inversa na escrita, com checagem de faixa. É testado sem rede.
+10. **Tempo injetável.** Worker e backoff usam `TimeProvider`; os testes usam `FakeTimeProvider` e avançam o relógio,
+    sem esperar segundos reais.
+11. **Reconciliação.** O `AcquisitionHostedService` reconcilia o cadastro com os workers na partida, a cada mudança
+    (`IDeviceChangeNotifier`, chamado pelo `DeviceCatalogService`) e a cada `ReconcileInterval`.
+
+### Testes
+
+- Application: backoff (crescimento, teto, jitter), supervisor/worker com conector fake (polling por intervalo,
+  reconexão, Faulted + cooldown, erro de leitura, device com falha não afeta os outros, protocolo sem conector,
+  reconciliação e escrita).
+- Infrastructure: codec, planner, factory e integração contra um servidor Modbus TCP real em processo
+  (tipos mistos, escrita, endereço ilegal, servidor que não responde → Timeout, ninguém escutando).

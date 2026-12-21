@@ -14,7 +14,7 @@ public class DeviceCatalogServiceTests
     private readonly IUnitOfWork _unitOfWork = Substitute.For<IUnitOfWork>();
     private readonly DeviceCatalogService _sut;
 
-    public DeviceCatalogServiceTests() => _sut = new DeviceCatalogService(_repository, _unitOfWork);
+    public DeviceCatalogServiceTests() => _sut = new DeviceCatalogService(_repository, _unitOfWork, Substitute.For<IDeviceChangeNotifier>());
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
