@@ -36,6 +36,12 @@ jobs:
       - name: Testes unitários e de integração
         run: dotnet test --solution CodeControl.DataHub.sln -c Release --no-build
 
+      # O agente começa com 1024×768; as capturas precisam de 1440×900 de janela.
+      - name: Ajustar resolução da tela
+        continue-on-error: true
+        shell: pwsh
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
       - name: Teste de fumaça da interface (WPF)
         shell: pwsh
         run: |

@@ -76,7 +76,7 @@
                         </DockPanel>
                         <TextBlock Text="{Binding TotalDevices}" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" />
                         <TextBlock Style="{StaticResource Text.Caption}">
-                            <Run Text="{Binding OnlineDevices, Mode=OneWay}" Foreground="{DynamicResource Brush.Success}" /><Run Text=" online · " /><Run Text="{Binding OfflineDevices, Mode=OneWay}" Foreground="{DynamicResource Brush.Danger}" /><Run Text=" com falha/offline" />
+                            <Run Text="{Binding OnlineDevices, Mode=OneWay}" Foreground="{DynamicResource Brush.Success}" /><Run Text=" online · " /><Run Text="{Binding OfflineDevices, Mode=OneWay}" Foreground="{DynamicResource Brush.Danger}" /><Run Text=" com falha" />
                         </TextBlock>
                     </StackPanel>
                 </Border>
@@ -90,7 +90,7 @@
                         </DockPanel>
                         <TextBlock Text="{Binding TotalVariables}" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" />
                         <TextBlock Style="{StaticResource Text.Caption}">
-                            <Run Text="{Binding FailingVariables, Mode=OneWay}" Foreground="{DynamicResource Brush.Warning}" /><Run Text=" com qualidade ruim ou desatualizada" />
+                            <Run Text="{Binding FailingVariables, Mode=OneWay}" Foreground="{DynamicResource Brush.Warning}" /><Run Text=" fora de GOOD" />
                         </TextBlock>
                     </StackPanel>
                 </Border>
@@ -104,7 +104,7 @@
                         </DockPanel>
                         <TextBlock Text="{Binding ReadsPerSecond}" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" />
                         <TextBlock Style="{StaticResource Text.Caption}">
-                            <Run Text="{Binding TotalReads, Mode=OneWay}" /><Run Text=" leituras desde o início" />
+                            <Run Text="{Binding TotalReads, Mode=OneWay}" /><Run Text=" leituras no total" />
                         </TextBlock>
                     </StackPanel>
                 </Border>
@@ -117,7 +117,7 @@
                             <TextBlock Text="Armazenamento" Style="{StaticResource Text.Muted}" />
                         </DockPanel>
                         <TextBlock Text="{Binding StorageUsed}" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" />
-                        <TextBlock Text="configurações, logs e backups locais" Style="{StaticResource Text.Caption}" />
+                        <TextBlock Text="dados, logs e backups locais" Style="{StaticResource Text.Caption}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Border.Card}" Margin="6">
@@ -129,7 +129,7 @@
                             <TextBlock Text="Alarmes ativos" Style="{StaticResource Text.Muted}" />
                         </DockPanel>
                         <TextBlock Text="—" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" Foreground="{DynamicResource Brush.TextMuted}" />
-                        <TextBlock Text="módulo de alarmes previsto para a etapa 7" Style="{StaticResource Text.Caption}" />
+                        <TextBlock Text="previsto para a etapa 7" Style="{StaticResource Text.Caption}" />
                     </StackPanel>
                 </Border>
             </UniformGrid>
