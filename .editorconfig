@@ -1,0 +1,20 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+
+[*.{csproj,props,json,yml}]
+indent_size = 2
+
+[*.cs]
+# Nomes do domínio industrial (Int16, String...) e Result<T>.Success são intencionais.
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1000.severity = none
+dotnet_diagnostic.CA1720.severity = none
+
+[tests/**.cs]
+# Nomes de teste no estilo Metodo_Cenario_Resultado.
+dotnet_diagnostic.CA1707.severity = none
