@@ -14,7 +14,6 @@
     <Company>CodeControl</Company>
     <Version>0.1.0</Version>
     <InformationalVersion>0.1.0-etapa1</InformationalVersion>
-    <RuntimeIdentifier Condition="'$(Configuration)' == 'Release'">win-x64</RuntimeIdentifier>
   </PropertyGroup>
 
   <ItemGroup>
