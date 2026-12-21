@@ -123,7 +123,7 @@ public sealed class MqttIntegrationTests : IAsyncLifetime
         await Runtime.StartAsync();
 
         var sensor = await ConnectAsync(SensorUser, SensorPassword);
-        await Eventually.GetAsync(() => Device(device.Id).State, s => s is DeviceConnectionState.WaitingData or DeviceConnectionState.Connected);
+        await WaitSubscribedAsync(device.Id);
         await sensor.PublishStringAsync("casa/reservatorio/nivel", "75.6", MqttQualityOfServiceLevel.AtLeastOnce);
         await sensor.PublishStringAsync("industria/forno01/dados", """
             { "temperatura": 850.5, "corrente": 3200, "tensao": 380, "ligado": true, "energia": { "ativa": 1250.8 } }
@@ -174,7 +174,7 @@ public sealed class MqttIntegrationTests : IAsyncLifetime
         var variable = await AddVariableAsync(device, "medida", "linha/medida", DataType.Float32, "$.v", timestampPath: "$.ts", maxAgeMs: 60_000);
         await Runtime.StartAsync();
         var sensor = await ConnectAsync(SensorUser, SensorPassword);
-        await Eventually.GetAsync(() => Device(device.Id).State, s => s is DeviceConnectionState.WaitingData or DeviceConnectionState.Connected);
+        await WaitSubscribedAsync(device.Id);
 
         var now = DateTimeOffset.UtcNow;
         await sensor.PublishStringAsync("linha/medida", Json(10, now.AddMinutes(-10)));   // velha demais
@@ -208,8 +208,8 @@ public sealed class MqttIntegrationTests : IAsyncLifetime
         var vb = await AddVariableAsync(b, "b", "ext/b", DataType.Float32);
         await Mqtt.ReloadAsync();
         await Runtime.StartAsync();
-        await Eventually.GetAsync(() => Device(a.Id).State, s => s is DeviceConnectionState.WaitingData or DeviceConnectionState.Connected);
-        await Eventually.GetAsync(() => Device(b.Id).State, s => s is DeviceConnectionState.WaitingData or DeviceConnectionState.Connected);
+        await WaitSubscribedAsync(a.Id);
+        await WaitSubscribedAsync(b.Id);
 
         // Retidas: a assinatura no broker externo é assíncrona (SUBSCRIBE/SUBACK); uma mensagem comum publicada
         // antes do SUBACK seria perdida (comportamento normal do MQTT) e deixaria o teste instável.
@@ -239,7 +239,7 @@ public sealed class MqttIntegrationTests : IAsyncLifetime
         var device = await CreateDeviceAsync(new MqttDeviceSettings { Qos = 1 });
         var setpoint = await AddVariableAsync(device, "setpoint", "forno/setpoint", DataType.Float32, writeTopic: "forno/setpoint/set", allowWrite: true);
         await Runtime.StartAsync();
-        await Eventually.GetAsync(() => Device(device.Id).State, s => s is DeviceConnectionState.WaitingData or DeviceConnectionState.Connected);
+        await WaitSubscribedAsync(device.Id);
 
         var received = new ConcurrentQueue<string>();
         var plc = await ConnectAsync(SensorUser, SensorPassword);
@@ -342,6 +342,13 @@ public sealed class MqttIntegrationTests : IAsyncLifetime
     private Dictionary<Guid, VariableSnapshot> Snapshots() => Runtime.GetVariableSnapshots().ToDictionary(s => s.VariableId);
 
     private DeviceRuntimeStatus Device(Guid id) => Runtime.GetDeviceStatuses().Single(d => d.DeviceId == id);
+
+    /// <summary>
+    /// Espera o driver assinar os tópicos (o estado WaitingData chega antes do primeiro ciclo, e uma mensagem
+    /// não retida publicada antes da assinatura é perdida, como em qualquer broker MQTT).
+    /// </summary>
+    private Task<DeviceRuntimeStatus> WaitSubscribedAsync(Guid deviceId) =>
+        Eventually.GetAsync(() => Device(deviceId), d => d.State is DeviceConnectionState.WaitingData or DeviceConnectionState.Connected && d.Traffic?.Requests > 0);
 
     private async Task<MqttClientConnectResultCode> TryConnectAsync(string? user, string? password)
     {
