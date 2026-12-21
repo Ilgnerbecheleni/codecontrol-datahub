@@ -69,9 +69,22 @@ Bibliotecas: **xunit.v3** e **Shouldly** (`valor.ShouldBe(esperado)`, mensagens 
 
 ## Integração contínua
 
-`.github/workflows/ci.yml` roda em `windows-latest` a cada push: restore, build Release, testes e o
-teste de fumaça da interface. As capturas de tela ficam no artefato `smoke-screenshots` e também no
+`.github/workflows/ci.yml` roda em `windows-latest` a cada push: restore, build Release, testes, o
+teste de fumaça da interface com o motor integrado e, em seguida, a publicação e instalação do
+serviço real com outro teste de fumaça conectado a ele (capturas em `smoke-output/servico`). As capturas de tela ficam no artefato `smoke-screenshots` e também no
 branch `ci-screenshots` (substituído a cada execução) para visualização direta no GitHub.
+
+### Testando com o serviço durante o desenvolvimento
+
+Sem instalar nada, rode o serviço em modo console e a interface em outro terminal:
+
+```powershell
+dotnet run --project src/CodeControl.Service -- --data-dir .\dados-dev
+dotnet run --project src/CodeControl.Desktop -- --data-dir .\dados-dev --runtime service
+```
+
+Use `--pipe-name` nos dois para não colidir com um serviço instalado. Os testes de integração do
+pipe (`PipeTests`) sobem servidor e cliente no mesmo processo com um nome de pipe aleatório.
 
 ## Git
 

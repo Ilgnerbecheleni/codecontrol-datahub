@@ -5,12 +5,12 @@ medidores, ESP32…), mostra os valores em tempo real e, nas próximas etapas, a
 publica via MQTT e gera alarmes. Aplicativo **nativo** (C# / .NET 10 / WPF), que funciona **sem
 internet, sem navegador e sem servidor externo**.
 
-> **Estado atual: Etapa 1 (fundação).** O único protocolo disponível é o **Simulador** interno.
+> **Estado atual: Etapa 2 (motor no serviço do Windows).** O único protocolo disponível é o **Simulador** interno.
 > Modbus TCP/RTU, MQTT, histórico, alarmes e relatórios chegam nas próximas etapas — veja o
 > [ROADMAP](ROADMAP.md). As telas desses módulos aparecem no menu como "EM BREVE" e não simulam
 > funcionamento.
 
-## O que já funciona (Etapa 1)
+## O que já funciona (Etapas 1 e 2)
 
 | Recurso | Situação |
 |---|---|
@@ -27,7 +27,10 @@ internet, sem navegador e sem servidor externo**.
 | Painel inicial com indicadores e gráfico de tendência | ✅ |
 | Diagnósticos (CPU, memória, fila, estado de cada dispositivo) | ✅ |
 | Persistência em SQLite: fechar, reabrir e recuperar tudo | ✅ |
-| Serviço do Windows | ⚠️ projeto mínimo; a interface ainda roda o motor no próprio processo (etapa 2) |
+| Serviço do Windows com o motor de aquisição (coleta continua com a interface fechada) | ✅ etapa 2 |
+| Interface ↔ serviço por Named Pipes, com reconexão automática e aviso de "serviço indisponível" | ✅ etapa 2 |
+| Teste de conexão executado no motor (serviço), não na interface | ✅ etapa 2 |
+| Sem serviço instalado, a interface roda o motor integrado (modo de desenvolvimento) | ✅ etapa 2 |
 
 ## Requisitos
 
@@ -53,9 +56,34 @@ Opções de linha de comando do aplicativo (`CodeControl.DataHub.exe`):
 |---|---|
 | `--data-dir <pasta>` | Usa outra pasta de dados (útil para testes ou para vários projetos). |
 | `--debug` | Grava logs em nível Debug. |
-| `--smoke-test <pasta>` | Teste automatizado da interface com dados temporários; gera capturas PNG e `report.txt`. |
+| `--runtime auto\|service\|embedded` | Onde roda o motor. `auto` (padrão): usa o serviço se ele responder; senão, o motor integrado. `service`: sempre o serviço (fica reconectando se ele estiver parado). `embedded`: sempre integrado. |
+| `--pipe-name <nome>` | Nome do Named Pipe (padrão `CodeControl.DataHub.Runtime`; também `CODECONTROL_DATAHUB_PIPE`). |
+| `--smoke-test <pasta>` | Teste automatizado da interface com dados temporários; gera capturas PNG e `report.txt`. Com `--data-dir` e `--require-service`, valida a conversa com o serviço instalado. |
 
 A variável de ambiente `CODECONTROL_DATAHUB_HOME` tem o mesmo efeito de `--data-dir`.
+
+## Serviço do Windows (etapa 2)
+
+O motor de aquisição pode rodar como serviço do Windows, para a coleta continuar com a interface
+fechada ou sem ninguém logado. Em um PowerShell **como Administrador**:
+
+```powershell
+dotnet publish src/CodeControl.Service -c Release -r win-x64 --self-contained false -o C:\CodeControl\service
+.\scripts\install-service.ps1 -ExePath C:\CodeControl\service\CodeControl.DataHub.Service.exe
+# opcional: -DataDir D:\Dados\DataHub  -PipeName OutroNome
+```
+
+O script cria a pasta de dados (padrão `C:\ProgramData\CodeControl\DataHub`), dá permissão de
+modificação ao grupo **Usuários** (a interface e o serviço usam o mesmo `config.db`), registra o
+serviço `CodeControlDataHub` com início automático e reinício em caso de falha, e o inicia.
+Para remover: `.\scripts\uninstall-service.ps1` (os dados são preservados).
+
+Com o serviço em execução, basta abrir a interface: ela encontra o serviço, usa a pasta de dados
+dele e mostra **"Serviço do Windows"** na barra de status. Iniciar/pausar/parar a aquisição vale para
+o serviço, que lembra o último estado ao reiniciar. Se o serviço parar, a barra de status mostra
+um alerta vermelho, as variáveis ficam **DISCONNECTED** e a interface reconecta sozinha quando ele
+voltar. Em **Diagnósticos**, o cartão "Comunicação com o motor" mostra endereço, processo, tempo de
+ida e volta, reconexões e o último erro.
 
 ## Roteiro de teste manual (primeira entrega)
 
@@ -70,8 +98,12 @@ A variável de ambiente `CODECONTROL_DATAHUB_HOME` tem o mesmo efeito de `--data
 7. Abra **Monitoramento**: os valores mudam em tempo real com qualidade **GOOD**.
    Teste os filtros por dispositivo, qualidade e a busca.
 8. Em **Diagnósticos**, veja leituras/s, fila interna e o estado de cada dispositivo.
-9. Feche o aplicativo (ele avisa que a aquisição vai parar) e abra de novo: faça login e confira
-   que dispositivos, variáveis, abas abertas e tema foram recuperados.
+9. Feche o aplicativo (no modo integrado ele avisa que a aquisição vai parar) e abra de novo: faça
+   login e confira que dispositivos, variáveis, abas abertas e tema foram recuperados.
+10. Com o serviço instalado: feche a interface, espere um pouco e abra de novo. Em **Diagnósticos**,
+    os totais de leituras continuaram crescendo enquanto a janela estava fechada. Pare o serviço
+    (`Stop-Service CodeControlDataHub`): o alerta aparece e as variáveis ficam DISCONNECTED; inicie-o
+    de novo e a interface reconecta sozinha.
 
 Atalhos: `Ctrl+N` novo dispositivo · `Ctrl+B` menu lateral · `Ctrl+L` logs · `Ctrl+S` salvar área de
 trabalho · `F5` iniciar · `Shift+F5` parar · `Ctrl+Shift+T` alternar tema.

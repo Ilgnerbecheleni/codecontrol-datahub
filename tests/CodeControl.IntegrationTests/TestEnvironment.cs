@@ -30,7 +30,7 @@ public sealed class TestEnvironment : IAsyncDisposable
 
     public ServiceProvider Services { get; }
 
-    public static TestEnvironment Create(string? root = null)
+    public static TestEnvironment Create(string? root = null, Action<IServiceCollection>? configure = null)
     {
         root ??= Path.Combine(Path.GetTempPath(), "ccdh-tests", Guid.NewGuid().ToString("N"));
         var paths = new AppPaths(root);
@@ -42,6 +42,7 @@ public sealed class TestEnvironment : IAsyncDisposable
         services.AddConfigStorage(paths.ConfigDatabase);
         services.AddApplication();
         services.AddRuntime();
+        configure?.Invoke(services);
         var provider = services.BuildServiceProvider();
         provider.GetRequiredService<ConfigDatabaseMigrator>().Migrate();
         return new TestEnvironment(root, provider);

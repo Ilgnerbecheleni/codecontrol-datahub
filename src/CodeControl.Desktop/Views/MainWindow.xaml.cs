@@ -59,12 +59,13 @@ public partial class MainWindow
     protected override void OnClosing(CancelEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
-        if (!_closingForLogout && !_exitConfirmed && _runtime.State != AcquisitionState.Stopped)
+        // Só no modo integrado fechar a janela para a coleta; com o serviço, a aquisição continua.
+        if (!_closingForLogout && !_exitConfirmed && _runtime.HostKind == RuntimeHostKind.Embedded && _runtime.State != AcquisitionState.Stopped)
         {
             var confirmed = _dialogs.Confirm(
                 "Fechar o CodeControl DataHub",
-                "A aquisição está em execução. Nesta versão o motor de aquisição roda junto com a interface, " +
-                "então fechar o aplicativo vai parar a coleta de dados.\n\n(A partir da etapa 2, a coleta continua no serviço do Windows.)",
+                "A aquisição está em execução no modo integrado (o serviço do Windows não foi encontrado), " +
+                "então fechar o aplicativo vai parar a coleta de dados.\n\nPara a coleta continuar com a interface fechada, instale o serviço (scripts\\install-service.ps1).",
                 "Parar e fechar",
                 danger: true);
             if (!confirmed)

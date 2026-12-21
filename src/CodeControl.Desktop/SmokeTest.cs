@@ -41,14 +41,26 @@ internal sealed class SmokeTest : IDisposable
     private readonly StringBuilder _report = new();
     private readonly BindingErrorListener _bindingErrors = new();
 
-    private SmokeTest(string outputDirectory)
+    private SmokeTest(string outputDirectory, string[] args)
     {
         OutputDirectory = Path.GetFullPath(outputDirectory);
         Directory.CreateDirectory(OutputDirectory);
-        var dataRoot = Path.Combine(Path.GetTempPath(), "codecontrol-smoke", Guid.NewGuid().ToString("N"));
-        Paths = new AppPaths(dataRoot);
-        Paths.EnsureCreated();
+        RequireService = args.Contains("--require-service");
+
+        // Com --data-dir (ex.: a mesma pasta do serviço instalado no CI) usa essa pasta, que deve estar vazia.
+        if (args.Contains("--data-dir"))
+        {
+            Paths = AppPaths.Resolve(args);
+        }
+        else
+        {
+            Paths = new AppPaths(Path.Combine(Path.GetTempPath(), "codecontrol-smoke", Guid.NewGuid().ToString("N")));
+            Paths.EnsureCreated();
+        }
     }
+
+    /// <summary>Falha se a interface não estiver usando o motor do serviço do Windows.</summary>
+    public bool RequireService { get; }
 
     public AppPaths Paths { get; }
 
@@ -65,7 +77,7 @@ internal sealed class SmokeTest : IDisposable
         var output = index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal)
             ? args[index + 1]
             : Path.Combine(Environment.CurrentDirectory, "smoke-output");
-        return new SmokeTest(output);
+        return new SmokeTest(output, args);
     }
 
     public void Dispose()
@@ -132,8 +144,13 @@ internal sealed class SmokeTest : IDisposable
         // 3) Cadastro pelo serviço de aplicação (mesmas validações dos formulários).
         await SeedAsync(services);
 
-        // 4) Aquisição simulada.
+        // 4) Aquisição simulada (no serviço do Windows, quando conectado).
         var runtime = services.GetRequiredService<IRuntimeClient>();
+        var connection = runtime.GetConnectionInfo();
+        Log($"Motor: {runtime.HostKind} — {runtime.HostDescription} (conectado: {connection.IsConnected}, processo {connection.ServerProcessId}, endpoint {connection.Endpoint})");
+        Check(!RequireService || (runtime.HostKind == RuntimeHostKind.Service && connection.IsConnected),
+            "Esperado o motor no serviço do Windows (--require-service), mas a interface não está conectada a ele.");
+        Check(!RequireService || connection.ServerProcessId != Environment.ProcessId, "O motor deveria rodar em outro processo (o serviço).");
         await runtime.StartAsync();
         var good = await WaitAsync(() => runtime.GetVariableSnapshots().Count(s => s.Quality == DataQuality.Good) >= 8, TimeSpan.FromSeconds(20));
         Check(good, "As variáveis simuladas deveriam chegar à qualidade GOOD.");

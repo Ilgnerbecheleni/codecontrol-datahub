@@ -3,6 +3,26 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.2.0-etapa2] — 2026-12-21
+
+### Adicionado
+- Serviço do Windows `CodeControlDataHub` hospedando o motor de aquisição, com scripts
+  `scripts/install-service.ps1` (pasta de dados compartilhada, início automático, reinício em falha)
+  e `scripts/uninstall-service.ps1` (preserva os dados).
+- Protocolo de comunicação versionado sobre Named Pipes (`RuntimeProtocol`), com ACL local,
+  limite de tamanho de mensagem, limite de clientes e desconexão por inatividade.
+- `PipeRuntimeClient`: cache local por polling, reconexão automática com backoff, variáveis
+  DISCONNECTED e alerta na barra de status enquanto o serviço está indisponível.
+- Estado da aquisição persistido pelo serviço e restaurado após reinício.
+- Logs do serviço no painel de logs da interface (categoria "Serviço").
+- Seleção do motor na interface: `--runtime auto|service|embedded` e `--pipe-name`.
+- Cartão "Comunicação com o motor" em Diagnósticos.
+- 9 testes de integração do pipe (75 no total); CI instala o serviço real e roda a interface contra ele.
+
+### Alterado
+- "Testar conexão" agora é executado pelo motor (no serviço, quando conectado), não pela interface.
+- Fechar a interface só pede confirmação quando o motor é o integrado.
+
 ## [0.1.0-etapa1] — 2026-12-21
 
 Recomeço do projeto do zero: o código anterior (backend sem interface, com EF Core e FluentModbus)

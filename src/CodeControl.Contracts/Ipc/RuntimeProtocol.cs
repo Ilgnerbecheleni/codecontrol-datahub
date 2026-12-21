@@ -1,0 +1,234 @@
+using System.Buffers.Binary;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CodeControl.Core.Values;
+
+namespace CodeControl.Contracts.Ipc;
+
+/// <summary>
+/// Protocolo entre a interface e o serviço, sobre Named Pipes.
+/// <para>
+/// Cada mensagem é um JSON UTF-8 precedido do tamanho em 4 bytes (little-endian). O cliente envia um
+/// <see cref="RuntimeRequest"/> e aguarda o <see cref="RuntimeResponse"/> com o mesmo <c>Id</c>.
+/// O campo <c>Version</c> permite que versões diferentes do aplicativo detectem incompatibilidade
+/// em vez de interpretar dados errados.
+/// </para>
+/// </summary>
+public static class RuntimeProtocol
+{
+    public const int Version = 1;
+
+    public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
+
+    /// <summary>Limite de uma mensagem. Protege o serviço de clientes defeituosos ou maliciosos.</summary>
+    public const int MaxMessageBytes = 16 * 1024 * 1024;
+
+    /// <summary>Quantidade máxima de linhas de log devolvidas por consulta.</summary>
+    public const int MaxLogsPerPoll = 500;
+
+    public static JsonSerializerOptions Json { get; } = CreateJson();
+
+    /// <summary>Nome do pipe: <c>--pipe-name</c>, variável CODECONTROL_DATAHUB_PIPE ou o padrão.</summary>
+    public static string ResolvePipeName(string[]? args)
+    {
+        if (args is not null)
+        {
+            var index = Array.IndexOf(args, "--pipe-name");
+            if (index >= 0 && index + 1 < args.Length && !string.IsNullOrWhiteSpace(args[index + 1]))
+            {
+                return args[index + 1];
+            }
+        }
+
+        return Environment.GetEnvironmentVariable("CODECONTROL_DATAHUB_PIPE") is { Length: > 0 } fromEnv ? fromEnv : DefaultPipeName;
+    }
+
+    public static async Task WriteAsync<T>(Stream stream, T message, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var payload = JsonSerializer.SerializeToUtf8Bytes(message, Json);
+        if (payload.Length > MaxMessageBytes)
+        {
+            throw new InvalidDataException($"Mensagem de {payload.Length} bytes excede o limite de {MaxMessageBytes} bytes.");
+        }
+
+        var buffer = new byte[4 + payload.Length];
+        BinaryPrimitives.WriteInt32LittleEndian(buffer, payload.Length);
+        payload.CopyTo(buffer, 4);
+        await stream.WriteAsync(buffer, ct).ConfigureAwait(false);
+        await stream.FlushAsync(ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Lê uma mensagem. Retorna null se a outra ponta fechou a conexão de forma limpa.</summary>
+    public static async Task<T?> ReadAsync<T>(Stream stream, CancellationToken ct)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var header = new byte[4];
+        if (!await ReadExactlyOrEndAsync(stream, header, ct).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        var length = BinaryPrimitives.ReadInt32LittleEndian(header);
+        if (length <= 0 || length > MaxMessageBytes)
+        {
+            throw new InvalidDataException($"Tamanho de mensagem inválido: {length} bytes.");
+        }
+
+        var payload = new byte[length];
+        if (!await ReadExactlyOrEndAsync(stream, payload, ct).ConfigureAwait(false))
+        {
+            throw new EndOfStreamException("Conexão encerrada no meio de uma mensagem.");
+        }
+
+        return JsonSerializer.Deserialize<T>(payload, Json)
+               ?? throw new InvalidDataException("Mensagem vazia.");
+    }
+
+    private static async Task<bool> ReadExactlyOrEndAsync(Stream stream, byte[] buffer, CancellationToken ct)
+    {
+        var read = 0;
+        while (read < buffer.Length)
+        {
+            var n = await stream.ReadAsync(buffer.AsMemory(read), ct).ConfigureAwait(false);
+            if (n == 0)
+            {
+                return read == 0 ? false : throw new EndOfStreamException("Conexão encerrada no meio de uma mensagem.");
+            }
+
+            read += n;
+        }
+
+        return true;
+    }
+
+    private static JsonSerializerOptions CreateJson()
+    {
+        // NaN/Infinito podem aparecer em leituras de equipamentos; o JSON padrão não os aceita como número.
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web) { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
+        options.Converters.Add(new JsonStringEnumConverter());
+        options.Converters.Add(new VariableValueJsonConverter());
+        options.MakeReadOnly(populateMissingResolver: true);
+        return options;
+    }
+}
+
+public enum RuntimeCommand
+{
+    /// <summary>Apresentação: versão do protocolo e dados do servidor.</summary>
+    Hello,
+
+    /// <summary>Estado completo (estatísticas, dispositivos, variáveis) + logs novos.</summary>
+    Poll,
+    Start,
+    Pause,
+    Stop,
+    Reload,
+    TestConnection,
+}
+
+/// <param name="User">Usuário autenticado na interface, para auditoria no log do serviço.</param>
+/// <param name="LogsAfter">No <see cref="RuntimeCommand.Poll"/>, devolve logs com sequência maior que esta.</param>
+public sealed record RuntimeRequest(
+    int Version,
+    long Id,
+    RuntimeCommand Command,
+    string? User = null,
+    long LogsAfter = 0,
+    Guid? DeviceId = null);
+
+public sealed record RuntimeResponse(
+    long Id,
+    bool Ok,
+    string? Error = null,
+    RuntimeServerInfo? Server = null,
+    RuntimePollResult? Poll = null,
+    ConnectionTestResult? Test = null);
+
+public sealed record RuntimeServerInfo(
+    int ProtocolVersion,
+    string ServerVersion,
+    string HostDescription,
+    int ProcessId,
+    string MachineName,
+    DateTimeOffset StartedAt,
+    string DataDirectory);
+
+public sealed record RuntimePollResult(
+    AcquisitionState State,
+    RuntimeStatistics Statistics,
+    IReadOnlyList<DeviceRuntimeStatus> Devices,
+    IReadOnlyList<VariableSnapshot> Variables,
+    IReadOnlyList<LogEntry> Logs);
+
+/// <summary>
+/// <see cref="VariableValue"/> é um struct imutável com construtor privado; este conversor define um
+/// formato JSON explícito e estável: <c>{"k":"Number","n":1.5}</c>.
+/// </summary>
+public sealed class VariableValueJsonConverter : JsonConverter<VariableValue>
+{
+    public override VariableValue Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType != JsonTokenType.StartObject)
+        {
+            throw new JsonException("VariableValue deve ser um objeto.");
+        }
+
+        var kind = ValueKind.None;
+        double number = 0;
+        var boolean = false;
+        string? text = null;
+        DateTimeOffset date = default;
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            var name = reader.GetString();
+            reader.Read();
+            switch (name)
+            {
+                case "k": kind = Enum.Parse<ValueKind>(reader.GetString() ?? nameof(ValueKind.None)); break;
+                case "n": number = reader.TokenType == JsonTokenType.String ? double.Parse(reader.GetString()!, System.Globalization.CultureInfo.InvariantCulture) : reader.GetDouble(); break;
+                case "b": boolean = reader.GetBoolean(); break;
+                case "t": text = reader.GetString(); break;
+                case "d": date = reader.GetDateTimeOffset(); break;
+                default: reader.Skip(); break;
+            }
+        }
+
+        return kind switch
+        {
+            ValueKind.Number => VariableValue.FromNumber(number),
+            ValueKind.Boolean => VariableValue.FromBoolean(boolean),
+            ValueKind.Text => VariableValue.FromText(text ?? string.Empty),
+            ValueKind.DateTime => VariableValue.FromDateTime(date),
+            _ => VariableValue.None,
+        };
+    }
+
+    public override void Write(Utf8JsonWriter writer, VariableValue value, JsonSerializerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        writer.WriteStartObject();
+        writer.WriteString("k", value.Kind.ToString());
+        switch (value.Kind)
+        {
+            case ValueKind.Number when double.IsFinite(value.Number):
+                writer.WriteNumber("n", value.Number);
+                break;
+            case ValueKind.Number:
+                writer.WriteString("n", value.Number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                break;
+            case ValueKind.Boolean:
+                writer.WriteBoolean("b", value.Boolean);
+                break;
+            case ValueKind.Text:
+                writer.WriteString("t", value.Text);
+                break;
+            case ValueKind.DateTime:
+                writer.WriteString("d", value.DateTime);
+                break;
+        }
+
+        writer.WriteEndObject();
+    }
+}

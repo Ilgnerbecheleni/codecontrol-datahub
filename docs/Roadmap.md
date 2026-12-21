@@ -3,7 +3,7 @@
 Cada etapa termina com o projeto **compilando, testado e utilizável**. Nada é marcado como pronto
 sem evidência (teste automatizado, teste de fumaça da interface ou roteiro manual documentado).
 
-## Etapa 1 — Fundação, interface e simulador ✅ (atual)
+## Etapa 1 — Fundação, interface e simulador ✅
 
 Entregue:
 - Solução em camadas (Core, Contracts, Application, Storage, Infrastructure, Runtime, Desktop, Service)
@@ -18,17 +18,29 @@ Entregue:
 - Monitoramento em tempo real, painel com indicadores e tendência, diagnósticos.
 - 66 testes (unidade + integração) e teste de fumaça da interface no Windows (CI).
 
+Limitações da etapa 1 resolvidas na etapa 2: motor preso ao processo da interface e serviço sem
+canal com a interface. Continua: apenas o usuário administrador (cadastro de usuários na etapa 8).
+
+## Etapa 2 — Serviço do Windows e Named Pipes ✅ (atual)
+
+Entregue:
+- Motor de aquisição hospedado no `CodeControl.DataHub.Service`, instalável com
+  `scripts/install-service.ps1` (início automático, reinício em falha) e removível sem apagar dados.
+- Protocolo versionado sobre **Named Pipes** (JSON com prefixo de tamanho, limite de 16 MB) com ACL
+  local (SYSTEM, Administradores, Usuários autenticados; acesso pela rede negado).
+- `PipeRuntimeClient`: cache local por polling (500 ms), reconexão com backoff (0,5 s → 5 s),
+  variáveis DISCONNECTED e alerta na barra de status enquanto o serviço está fora.
+- Estado desejado (executando/pausado/parado) persistido pelo serviço e restaurado ao reiniciar.
+- Teste de conexão executado no motor; logs do serviço no painel da interface ("Serviço · …").
+- Modo automático na interface (serviço ou motor integrado) e cartão de comunicação em Diagnósticos.
+- 9 testes de pipe (75 no total) e CI que instala o serviço real e roda a interface contra ele.
+
 Limitações conhecidas:
-- O motor roda no processo da interface (fechar o app para a coleta).
-- O projeto `Service` só hospeda o motor; ainda não há comunicação interface ↔ serviço.
-- Apenas o usuário administrador (cadastro de usuários na etapa 8).
-
-## Etapa 2 — Serviço do Windows e Named Pipes
-
-- Motor de aquisição hospedado no `CodeControl.DataHub.Service` (instalável como serviço).
-- `IRuntimeClient` remoto via **Named Pipes** com ACL restrita a usuários locais autorizados.
-- Interface detecta serviço ausente/parado e orienta o usuário; reconexão automática.
-- Coleta continua com a interface fechada.
+- Qualquer usuário autenticado da máquina pode enviar comandos ao serviço; o usuário da interface
+  é registrado só para auditoria. Autorização por perfil chega na etapa 8.
+- A interface ainda lê/grava o cadastro direto no `config.db` compartilhado (o serviço só é avisado
+  para recarregar). Centralizar a escrita no serviço fica para quando houver acesso remoto.
+- Atualização por polling (500 ms), não por push; suficiente para a tela, revisar na etapa 6.
 
 ## Etapa 3 — Modbus TCP e RTU
 

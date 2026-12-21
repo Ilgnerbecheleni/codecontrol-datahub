@@ -63,6 +63,30 @@ public sealed partial class DiagnosticsViewModel(IRuntimeClient runtime) : Docum
     [ObservableProperty]
     private string _hostText = runtime.HostDescription;
 
+    [ObservableProperty]
+    private string _processTitle = runtime.HostKind == RuntimeHostKind.Service ? "PROCESSO DA INTERFACE" : "PROCESSO";
+
+    [ObservableProperty]
+    private string _connectionModeText = "—";
+
+    [ObservableProperty]
+    private string _connectionStateText = "—";
+
+    [ObservableProperty]
+    private bool _isConnected;
+
+    [ObservableProperty]
+    private string _endpointText = "—";
+
+    [ObservableProperty]
+    private string _serverProcessText = "—";
+
+    [ObservableProperty]
+    private string _roundTripText = "—";
+
+    [ObservableProperty]
+    private string _connectionErrorText = "—";
+
     public override void Refresh()
     {
         _process.Refresh();
@@ -81,6 +105,8 @@ public sealed partial class DiagnosticsViewModel(IRuntimeClient runtime) : Docum
         ManagedMemoryText = ShellViewModel.FormatBytes(GC.GetTotalMemory(false));
         ThreadsText = _process.Threads.Count.ToString(CultureInfo.CurrentCulture);
         UptimeText = FormatSpan(DateTimeOffset.Now - _processStart);
+
+        RefreshConnection();
 
         var stats = runtime.GetStatistics();
         AcquisitionText = DisplayText.For(stats.State);
@@ -114,6 +140,23 @@ public sealed partial class DiagnosticsViewModel(IRuntimeClient runtime) : Docum
                 Devices.Add(row);
             }
         }
+    }
+
+    private void RefreshConnection()
+    {
+        var info = runtime.GetConnectionInfo();
+        HostText = runtime.HostDescription;
+        ConnectionModeText = info.Kind == RuntimeHostKind.Service ? "Serviço do Windows" : "Integrado à interface";
+        IsConnected = info.IsConnected;
+        ConnectionStateText = info.IsConnected ? "Conectado" : "Desconectado — tentando reconectar";
+        EndpointText = info.Endpoint;
+        ServerProcessText = info.ServerProcessId is { } pid
+            ? $"PID {pid}{(info.ServerVersion is { } v ? $" · v{v}" : string.Empty)}"
+            : "—";
+        RoundTripText = info.Kind == RuntimeHostKind.Embedded
+            ? "local (sem IPC)"
+            : $"{(info.LastRoundTripMs is { } rtt ? $"{rtt:N1} ms" : "—")} · {info.Reconnects:N0}";
+        ConnectionErrorText = info.LastError ?? "—";
     }
 
     private static string FormatSpan(TimeSpan span) =>

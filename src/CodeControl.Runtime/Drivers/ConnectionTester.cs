@@ -1,12 +1,11 @@
 using System.Diagnostics;
+using CodeControl.Contracts;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Values;
 using CodeControl.Core.Variables;
 using CodeControl.Runtime.Engine;
 
 namespace CodeControl.Runtime.Drivers;
-
-public sealed record ConnectionTestResult(bool Success, string Message, double? ElapsedMs, int GoodValues, int BadValues);
 
 /// <summary>
 /// "Testar conexão": abre uma conexão temporária com o driver do dispositivo, lê as variáveis

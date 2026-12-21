@@ -1,3 +1,5 @@
+using CodeControl.Contracts;
+
 namespace CodeControl.Runtime.Engine;
 
 public sealed class RuntimeOptions
@@ -13,4 +15,12 @@ public sealed class RuntimeOptions
 
     /// <summary>Texto mostrado na barra de status sobre onde o motor executa.</summary>
     public string HostDescription { get; set; } = "Integrado à interface";
+
+    public RuntimeHostKind HostKind { get; set; } = RuntimeHostKind.Embedded;
+
+    /// <summary>
+    /// Com <see cref="AutoStart"/>, retoma o último estado pedido pelo operador (salvo no banco) em vez de
+    /// sempre iniciar. Na primeira execução, sem estado salvo, inicia.
+    /// </summary>
+    public bool RestoreLastState { get; set; }
 }

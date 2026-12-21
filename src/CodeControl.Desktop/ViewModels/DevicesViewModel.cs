@@ -6,7 +6,6 @@ using CodeControl.Application.Variables;
 using CodeControl.Contracts;
 using CodeControl.Core.Devices;
 using CodeControl.Desktop.Services;
-using CodeControl.Runtime.Drivers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -19,7 +18,6 @@ public sealed partial class DevicesViewModel : DocumentViewModel, IDisposable
     private readonly VariableService _variables;
     private readonly IRuntimeClient _runtime;
     private readonly IDialogService _dialogs;
-    private readonly ConnectionTester _tester;
     private readonly CatalogRefresh _refresh;
 
     public DevicesViewModel(
@@ -27,7 +25,6 @@ public sealed partial class DevicesViewModel : DocumentViewModel, IDisposable
         VariableService variables,
         IRuntimeClient runtime,
         IDialogService dialogs,
-        ConnectionTester tester,
         IConfigurationChangeNotifier notifier)
         : base("devices", "Dispositivos", "\uE772")
     {
@@ -35,7 +32,6 @@ public sealed partial class DevicesViewModel : DocumentViewModel, IDisposable
         _variables = variables;
         _runtime = runtime;
         _dialogs = dialogs;
-        _tester = tester;
         _refresh = new CatalogRefresh(notifier, ReloadAsync);
     }
 
@@ -275,14 +271,17 @@ public sealed partial class DevicesViewModel : DocumentViewModel, IDisposable
 
         TestResult = "Testando conexão…";
         TestSuccess = null;
-        var device = await _devices.GetAsync(node.Device.Id);
-        if (device is null)
+        ConnectionTestResult result;
+        try
         {
-            return;
+            // Executado pelo motor (no serviço, quando conectado): a interface não fala com o equipamento.
+            result = await Task.Run(() => _runtime.TestConnectionAsync(node.Device.Id));
+        }
+        catch (InvalidOperationException ex)
+        {
+            result = new ConnectionTestResult(false, ex.Message, null, 0, 0);
         }
 
-        var variables = await _variables.ListByDeviceAsync(device.Id);
-        var result = await Task.Run(() => _tester.TestAsync(device, variables));
         TestSuccess = result.Success;
         TestResult = result.ElapsedMs is { } ms ? $"{result.Message} ({ms:N0} ms)" : result.Message;
     }

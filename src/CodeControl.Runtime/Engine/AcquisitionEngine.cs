@@ -42,6 +42,7 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
     private long _dropped;
     private int _disposed;
     private RateSample _rate;
+    private readonly DateTimeOffset _processStartedAt = DateTimeOffset.UtcNow;
 
     public AcquisitionEngine(
         IDeviceRepository devices,
@@ -66,6 +67,25 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
     public AcquisitionState State => _state;
 
     public string HostDescription => _options.HostDescription;
+
+    public RuntimeHostKind HostKind => _options.HostKind;
+
+    /// <summary>No próprio processo a "conexão" é direta; o servidor de pipe tem a sua própria visão.</summary>
+    public RuntimeConnectionInfo GetConnectionInfo() =>
+        new(_options.HostKind, true, "processo local", typeof(AcquisitionEngine).Assembly.GetName().Version?.ToString(),
+            Environment.ProcessId, _processStartedAt, null, 0, null);
+
+    public async Task<ConnectionTestResult> TestConnectionAsync(Guid deviceId, CancellationToken ct = default)
+    {
+        var device = await _devices.GetAsync(deviceId, ct).ConfigureAwait(false);
+        if (device is null)
+        {
+            return new ConnectionTestResult(false, "Dispositivo não encontrado.", null, 0, 0);
+        }
+
+        var variables = await _variables.ListByDeviceAsync(deviceId, ct).ConfigureAwait(false);
+        return await new ConnectionTester(_drivers).TestAsync(device, variables, ct).ConfigureAwait(false);
+    }
 
     public async Task StartAsync(CancellationToken ct = default)
     {

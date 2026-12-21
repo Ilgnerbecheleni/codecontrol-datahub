@@ -30,7 +30,7 @@ public sealed partial class LogPanelViewModel : ObservableObject
         Entries = CollectionViewSource.GetDefaultView(_entries);
         Entries.Filter = Matches;
         Entries.SortDescriptions.Add(new SortDescription(nameof(LogEntry.Sequence), ListSortDirection.Descending));
-        Categories = ["Todas", "Runtime", "Application", "Storage", "Desktop"];
+        Categories = ["Todas", "Serviço", "Runtime", "Application", "Storage", "Desktop"];
     }
 
     public ICollectionView Entries { get; }
@@ -135,7 +135,11 @@ public sealed partial class LogPanelViewModel : ObservableObject
             return false;
         }
 
-        if (SelectedCategory != "Todas" && !string.Equals(e.Category, SelectedCategory, StringComparison.OrdinalIgnoreCase))
+        // "Serviço" mostra tudo que veio do serviço; as demais categorias valem para as duas origens.
+        if (SelectedCategory != "Todas" &&
+            !e.Category.Equals(SelectedCategory, StringComparison.OrdinalIgnoreCase) &&
+            !e.Category.StartsWith(SelectedCategory + " ·", StringComparison.OrdinalIgnoreCase) &&
+            !e.Category.EndsWith("· " + SelectedCategory, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
