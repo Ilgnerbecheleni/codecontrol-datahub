@@ -52,7 +52,7 @@ Regras:
 - Para alterar o schema: adicione uma nova entrada no fim da lista (`(2, "Descrição", "SQL")`),
   nunca edite uma migração já publicada.
 
-## Schema atual (versão 1)
+## Schema atual (versão 2)
 
 ### Users
 | Coluna | Tipo | Observação |
@@ -75,7 +75,8 @@ Regras:
 alteração, duplicação e exclusão de cadastro. Índice por `Timestamp`.
 
 ### Settings
-`Key`, `Value` — configurações gerais (chave/valor).
+`Key`, `Value` — configurações gerais (chave/valor). `mqtt.broker` guarda a configuração do broker
+interno em JSON (usuários só com hash PBKDF2; senha do certificado TLS protegida).
 
 ### Devices
 | Coluna | Observação |
@@ -83,7 +84,7 @@ alteração, duplicação e exclusão de cadastro. Índice por `Timestamp`.
 | Id, Name, NormalizedName (`UNIQUE`) | nome único sem diferenciar maiúsculas |
 | Description, Manufacturer, Model, Location, GroupName | texto livre |
 | Protocol | Simulator, ModbusTcp, ModbusRtu, Mqtt |
-| ConnectionSettings | JSON específico do protocolo (no simulador: taxa de falha e atraso) |
+| ConnectionSettings | JSON específico do protocolo (simulador: falhas e atraso; Modbus: endereço e serial; MQTT: conexão e QoS) |
 | PollingIntervalMs, TimeoutMs, RetryCount, ReconnectIntervalMs | comunicação |
 | Enabled, CreatedAt, UpdatedAt | |
 
@@ -100,9 +101,22 @@ alteração, duplicação e exclusão de cadastro. Índice por `Timestamp`.
 | Enabled, StoreHistory, AllowWrite (padrão 0), AlarmsEnabled | |
 | StorageTargets | reservado para a etapa 5 |
 | Simulation | JSON do sinal simulado (tipo, mínimo, máximo, período, taxa de falha) |
+| ProtocolSettings | JSON específico do protocolo por variável (MQTT: caminho JSON, horário, idade máxima, escrita) — migração 2 |
 | CreatedAt, UpdatedAt | |
 
 Índice: `IX_Variables_DeviceId`.
+
+### MqttConnections (migração 2)
+Brokers externos: `Name` único, `Host`, `Port`, `ClientId`, `UserName`, `ProtectedPassword` (DPAPI /
+AES-GCM, nunca texto puro), TLS (`UseTls`, caminhos da CA e do certificado do cliente,
+`ProtectedClientCertificatePassword`, `AllowUntrustedCertificate`), `KeepAliveSeconds`,
+`CleanSession`, `Qos`, `AutoReconnect`, `ProtocolVersion` (`V500`/`V311`), `Enabled`, datas.
+Excluir é recusado enquanto um dispositivo ou republicação usa a conexão.
+
+### MqttPublications (migração 2)
+Republicações: `Name` único, `ConnectionId` (nulo = broker interno), `VariableIds` (lista JSON),
+`TopicTemplate`, `Qos`, `Retain`, `TriggerMode`, `IntervalMs`, `Format`, `Template`,
+`PublishBadQuality`, `Enabled`, datas.
 
 ## Integridade e backup
 

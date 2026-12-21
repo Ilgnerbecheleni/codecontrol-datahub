@@ -39,8 +39,9 @@ banco, WPF nem protocolos. Ele define *portas* (interfaces como `IDeviceReposito
 | `Infrastructure` | Core, Contracts | PBKDF2, caminhos de dados (`AppPaths`), Serilog + sink em memória para o painel de logs. |
 | `Runtime` | Core, Contracts | Motor de aquisição, drivers, simulador, teste de conexão. |
 | `Protocols.Modbus` | Core, Runtime | Drivers Modbus TCP e RTU (protocolo, codec de tipos, agrupamento, portas seriais compartilhadas). |
+| `Protocols.Mqtt` | Core, Contracts, Runtime | Broker interno, conexões externas, driver MQTT, explorer e republicação (MQTTnet). Implementa `IMqttRuntime`. |
 | `Desktop` | todos acima | WPF: janelas, telas, ViewModels, temas. |
-| `Service` | Application, Infrastructure, Storage, Runtime, Protocols.Modbus | Serviço do Windows: hospeda o motor e o servidor Named Pipes. |
+| `Service` | Application, Infrastructure, Storage, Runtime, Protocols.* | Serviço do Windows: hospeda o motor, o MQTT e o servidor Named Pipes. |
 
 O `Core` também guarda o que é **regra** do Modbus e não depende de rede ou serial: o formato de
 endereço (`ModbusAddress`) e a configuração do dispositivo (`ModbusDeviceSettings`). Assim o editor da
@@ -174,6 +175,31 @@ PipeRuntimeClient ──Named Pipe "CodeControl.DataHub.Runtime"──► Runtim
 > guarda o último resultado num store (tipo React Query com `refetchInterval`). A diferença é o
 > transporte: Named Pipe é um canal do próprio Windows, sem porta TCP aberta e com permissão por
 > usuário, e o C# garante os tipos dos dois lados por compartilhar o mesmo projeto `Contracts`.
+
+### 10. MQTT dentro do motor (etapa 4)
+
+```
+Sensores ──TCP──► MqttBrokerHost ──(em processo, sem TCP)──► MqttDriver ──► AcquisitionEngine
+Broker externo ◄──► ExternalBrokerEndpoint ◄── MqttConnectionHub (1 conexão por broker, contagem de uso)
+AcquisitionEngine ──snapshots──► MqttRepublisher ──► broker interno ou externo
+Interface ──pipe (RuntimeCommand.Mqtt)──► MqttRuntimeService (IMqttRuntime)
+```
+
+- **Uma abstração, dois destinos**: broker interno e conexões externas implementam `IMqttEndpoint`
+  (assinar, publicar, estado). Driver, explorer e republicador não sabem qual dos dois estão usando.
+- **Orientado a eventos**: o driver MQTT guarda a última mensagem de cada tópico e o `DeviceWorker`
+  só publica o que mudou (`ReportsOnlyChanges`); o "sem mensagem há muito tempo" vira STALE pela regra
+  que já existia para todas as variáveis.
+- **Regra no Core, rede no protocolo**: tópicos/curingas, `JsonPath`, decodificação de payload,
+  formatos de republicação e a regra de loop (`MqttLoopGuard`) estão no `Core`, testados sem rede e
+  usados também pelos editores da interface (a prévia do editor roda o mesmo decodificador do driver).
+- **Recarga**: o cadastro MQTT muda pelo `MqttConfigurationService` (permissão + auditoria) →
+  notificação → `ReloadConfiguration` do motor → evento `ConfigurationReloaded` → o MQTT reaplica
+  broker, conexões e republicações (o broker só reinicia se algo da escuta mudou).
+
+> **Comparação com TS:** `IMqttEndpoint` é como uma interface `MessageBus` com duas implementações
+> (in-memory e WebSocket) — o código que consome só conhece a interface, e os testes trocam a
+> implementação sem mock de rede.
 
 ## Fluxo de inicialização
 

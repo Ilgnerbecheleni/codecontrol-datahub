@@ -3,6 +3,28 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.0-etapa4] — 2026-12-21
+
+### Adicionado
+- Projeto `CodeControl.Protocols.Mqtt` com MQTTnet 5.2 (MIT): broker interno, conexões externas,
+  driver MQTT, explorer e republicação, registrado no motor com `AddMqtt()`.
+- Broker interno desligado por padrão, só em 127.0.0.1, autenticação obrigatória, usuários com hash
+  PBKDF2 e permissões por tópico, TLS opcional (PFX), limites de conexões e de tamanho de mensagem.
+- Telas **Broker MQTT**, **MQTT Explorer** e **Comunicação** (brokers externos e republicações), com
+  editores de conexão, republicação e usuário do broker numa moldura de diálogo única (`IEditorDialog`).
+- Variáveis MQTT com caminho JSON, horário de origem, idade máxima, campo ausente e escrita por
+  publicação; seções MQTT nos editores de dispositivo e variável, com teste em payload de exemplo.
+- "Criar variáveis" no explorer: descoberta dos campos do JSON e cadastro em lote (`VariableService.CreateManyAsync`).
+- Republicação com payload valor/JSON/JSON agrupado/template, periódica ou por mudança, e proteção contra loop.
+- Senhas de brokers externos e de certificados protegidas com DPAPI (`ISecretProtector`).
+- Migração 2 do banco: coluna `Variables.ProtocolSettings` e tabelas `MqttConnections` e `MqttPublications`.
+- 91 testes novos (228 no total); o teste de fumaça agora valida MQTT ponta a ponta nos dois modos.
+
+### Alterado
+- Protocolo do pipe na versão 3 (comando `Mqtt`).
+- `IProtocolDriver.ReportsOnlyChanges` (padrão `false`) para drivers orientados a eventos.
+- Menu: Comunicação, Broker MQTT e MQTT Explorer deixam de ser "EM BREVE".
+
 ## [0.3.0-etapa3] — 2026-12-21
 
 ### Adicionado

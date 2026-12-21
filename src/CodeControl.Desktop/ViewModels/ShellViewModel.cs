@@ -34,6 +34,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
     private readonly ConfigDatabase _database;
     private readonly ILogger<ShellViewModel> _logger;
     private readonly DispatcherTimer _timer;
+    private readonly IMqttRuntime _mqtt;
+    private readonly Mqtt.Poller _mqttPoller = new(TimeSpan.FromSeconds(2));
     private int _tick;
     private bool _measuring;
 
@@ -49,8 +51,10 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         AppPaths paths,
         ConfigDatabase database,
         LogPanelViewModel logs,
+        IMqttRuntime mqtt,
         ILogger<ShellViewModel> logger)
     {
+        _mqtt = mqtt;
         _services = services;
         _runtime = runtime;
         _session = session;
@@ -78,6 +82,24 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
     }
 
     public event EventHandler? LogoutRequested;
+
+    /// <summary>Resumo do broker interno na barra de status ("off", "running" ou "error" define a cor).</summary>
+    [ObservableProperty]
+    private string _mqttStatusText = "MQTT: consultando…";
+
+    [ObservableProperty]
+    private string _mqttStatusKind = "off";
+
+    private async Task RefreshMqttStatusAsync()
+    {
+        var status = await _mqtt.GetBrokerStatusAsync();
+        (MqttStatusKind, MqttStatusText) = status switch
+        {
+            { Running: true } => ("running", $"MQTT: {status.ListenAddress}:{status.Port} · {status.ConnectedClients} cliente(s)"),
+            { Enabled: false } => ("off", "MQTT: broker desligado"),
+            _ => ("error", "MQTT: broker parado (veja Broker MQTT)"),
+        };
+    }
 
     public IReadOnlyList<NavigationItem> NavigationItems { get; }
 
@@ -434,6 +456,12 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
             ReadsPerSecondText = stats.ReadsPerSecond.ToString("N0", CultureInfo.CurrentCulture);
             _trend.Sample(stats);
         }
+
+        _mqttPoller.Tick(RefreshMqttStatusAsync, ex =>
+        {
+            MqttStatusKind = "error";
+            MqttStatusText = "MQTT: sem resposta do motor";
+        });
 
         try
         {

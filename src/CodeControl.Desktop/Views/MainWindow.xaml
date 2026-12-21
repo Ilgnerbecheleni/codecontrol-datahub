@@ -457,9 +457,23 @@
                         <Ellipse x:Name="DbDot" Width="7" Height="7" Style="{StaticResource DatabaseDot}" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding DatabaseText}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
                     </StackPanel>
-                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Broker e clientes MQTT chegam na etapa 4">
-                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Brush.Neutral}" VerticalAlignment="Center" />
-                        <TextBlock Text="MQTT: não configurado" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" />
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Broker MQTT interno (detalhes em Conectividade → Broker MQTT)">
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource Brush.Neutral}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MqttStatusKind}" Value="running">
+                                            <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding MqttStatusKind}" Value="error">
+                                            <Setter Property="Fill" Value="{DynamicResource Brush.Danger}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding MqttStatusText}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
                     </StackPanel>
                     <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Espaço usado pelo diretório de dados">
                         <TextBlock Text="&#xEDA2;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />

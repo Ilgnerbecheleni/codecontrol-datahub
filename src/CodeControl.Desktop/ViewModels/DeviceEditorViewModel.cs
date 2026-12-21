@@ -29,7 +29,7 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
         [.. drivers.SupportedProtocols.Order().Select(p => new Option<ProtocolType>(p, p.DisplayName()))];
 
     public string ProtocolNote => IsMqtt
-        ? "MQTT não faz leitura cíclica: cada variável assina um tópico e é atualizada quando chega mensagem. O intervalo abaixo serve de referência para marcar STALE (3× o intervalo, se a variável não definir outro limite)."
+        ? "MQTT não faz leitura cíclica: cada variável assina um tópico e é atualizada quando chega mensagem. O intervalo de aquisição serve de referência para marcar STALE (3× o intervalo, se a variável não definir outro limite)."
         : string.Empty;
 
     public ObservableCollection<MqttSourceOption> MqttSources { get; } = [];

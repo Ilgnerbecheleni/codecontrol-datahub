@@ -159,8 +159,7 @@ public sealed partial class MqttImportViewModel(DeviceService devices, VariableS
                     JsonValueKind.Number => DataType.Float64,
                     _ => DataType.String,
                 };
-                var looksLikeTime = field.Path.Contains("time", StringComparison.OrdinalIgnoreCase) || field.Path.Contains("hora", StringComparison.OrdinalIgnoreCase) ||
-                                    field.Path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase) || field.Path.Contains("data", StringComparison.OrdinalIgnoreCase);
+                var looksLikeTime = IsTimestampName(field.Path);
                 if (field.Kind is JsonValueKind.String or JsonValueKind.Number)
                 {
                     TimestampChoices.Add(new Option<string?>(field.Path, $"{field.Path}  ({field.Sample})"));
@@ -190,8 +189,15 @@ public sealed partial class MqttImportViewModel(DeviceService devices, VariableS
                 MqttTopic.SanitizeLevel(topic.Split('/')[^1]), numeric ? DataType.Float64 : DataType.String, DataTypes));
         }
 
-        SelectedTimestamp = TimestampChoices[0];
+        // Campo com cara de horário (ts, timestamp, time…) já vem escolhido; o usuário pode trocar.
+        SelectedTimestamp = TimestampChoices.Skip(1).FirstOrDefault(c => c.Value is { } path && IsTimestampName(path)) ?? TimestampChoices[0];
         UpdateSelection();
+    }
+
+    private static bool IsTimestampName(string path)
+    {
+        var last = path[(path.LastIndexOfAny(['.', '[']) + 1)..].Trim('\'', ']').ToUpperInvariant();
+        return last is "TS" or "TIMESTAMP" or "TIME" or "DATETIME" or "HORA" or "DATAHORA" or "DATA_HORA";
     }
 
     private static string KindText(JsonValueKind kind) => kind switch

@@ -221,7 +221,8 @@ public sealed partial class MqttPublicationEditorViewModel(MqttConfigurationServ
     {
         var term = Filter?.Trim();
         VisibleVariables.Clear();
-        foreach (var row in _all.Where(r => string.IsNullOrEmpty(term) ||
+        // As já selecionadas aparecem primeiro (ordem estável: dispositivo e nome).
+        foreach (var row in _all.OrderByDescending(r => r.IsSelected).Where(r => string.IsNullOrEmpty(term) ||
                                             r.Name.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
                                             r.DeviceName.Contains(term, StringComparison.CurrentCultureIgnoreCase)))
         {

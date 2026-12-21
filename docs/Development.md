@@ -46,6 +46,15 @@ padrão (`C:\ProgramData\CodeControl\DataHub`).
 3. Registre o ViewModel no `App.BuildHost`, o `DataTemplate` em `MainWindow.xaml` e a chave em
    `ShellViewModel.CreateDocument` e `NavigationCatalog`.
 4. Inclua a tela no roteiro do `SmokeTest` para ganhar captura e checagem de bindings no CI.
+5. Tela que consulta o motor (ex.: MQTT) usa `Poller` em `Refresh()`: no máximo uma consulta assíncrona
+   em andamento e um intervalo mínimo, sem travar o tick da interface.
+
+### Como adicionar um diálogo de edição
+
+Implemente `IEditorDialog` no ViewModel (título, ícone, erros, salvar/cancelar), crie o conteúdo como
+`UserControl` em `Views/Dialogs/...`, registre o `DataTemplate` em `EditorDialogWindow.xaml` e abra com
+`IDialogService.EditAsync<TViewModel>(vm => vm.InitializeAsync(...))`. A moldura (barra de título,
+banner de erros e botões) é a mesma para todos.
 
 ### Como adicionar um protocolo
 
@@ -61,6 +70,8 @@ padrão (`C:\ProgramData\CodeControl\DataHub`).
 | `UnitTests` | validadores, escala, conversões, simulador, backoff, hash de senha; Modbus: endereços, ordem de bytes, CRC, quadros, agrupamento, escala inversa da escrita |
 | `IntegrationTests` | SQLite real em pasta temporária: repositórios, migrações, autenticação/bloqueio, cadastro com permissões e auditoria, motor de aquisição (GOOD, BAD, STALE, reconexão), fluxo ponta a ponta com reinício |
 | `IntegrationTests` (Modbus) | driver próprio contra o servidor FluentModbus: TCP real em 127.0.0.1 e RTU numa porta serial em memória (`MemorySerialLink`) |
+| `UnitTests` (MQTT) | tópicos e curingas, `JsonPath` e descoberta de campos, decodificação de payload, formatos e tópicos da republicação, configuração do broker, proteção de segredos |
+| `IntegrationTests` (MQTT) | broker MQTTnet real em porta livre de 127.0.0.1 com clientes TCP: autenticação, ACL, driver JSON, retidas, conexão externa compartilhada, escrita, explorer, republicação e loop |
 | Teste de fumaça (`--smoke-test`) | a interface WPF real: abre todas as telas, tema claro, editores; falha em erro de binding |
 
 Bibliotecas: **xunit.v3** e **Shouldly** (`valor.ShouldBe(esperado)`, mensagens de erro legíveis).

@@ -5,12 +5,12 @@ medidores, ESP32…), mostra os valores em tempo real e, nas próximas etapas, a
 publica via MQTT e gera alarmes. Aplicativo **nativo** (C# / .NET 10 / WPF), que funciona **sem
 internet, sem navegador e sem servidor externo**.
 
-> **Estado atual: Etapa 3 (Modbus TCP e RTU).** Protocolos disponíveis: **Modbus TCP**, **Modbus RTU**
-> e o **Simulador** interno. MQTT, histórico, alarmes e relatórios chegam nas próximas etapas — veja o
-> [ROADMAP](ROADMAP.md). As telas desses módulos aparecem no menu como "EM BREVE" e não simulam
-> funcionamento.
+> **Estado atual: Etapa 4 (MQTT).** Protocolos disponíveis: **MQTT** (broker interno e brokers
+> externos), **Modbus TCP**, **Modbus RTU** e o **Simulador** interno. Histórico, alarmes e relatórios
+> chegam nas próximas etapas — veja o [ROADMAP](ROADMAP.md). As telas desses módulos aparecem no menu
+> como "EM BREVE" e não simulam funcionamento.
 
-## O que já funciona (Etapas 1 a 3)
+## O que já funciona (Etapas 1 a 4)
 
 | Recurso | Situação |
 |---|---|
@@ -37,6 +37,13 @@ internet, sem navegador e sem servidor externo**.
 | Vários escravos RTU na mesma porta serial, com fila única | ✅ etapa 3 |
 | Escrita controlada (escrita liberada no cadastro, confirmação, permissão e auditoria) | ✅ etapa 3 |
 | Diagnóstico de tráfego (requisições, timeouts, exceções, bytes; quadros em hexadecimal no log) | ✅ etapa 3 |
+| Broker MQTT interno com autenticação obrigatória, permissões por tópico, TLS opcional e limites | ✅ etapa 4 |
+| Tela do broker: endereço com copiar, clientes conectados (com desconexão), taxas, tópicos, erros | ✅ etapa 4 |
+| Vários brokers externos, uma conexão compartilhada por broker, reconexão com backoff | ✅ etapa 4 |
+| Variáveis MQTT com payload simples ou JSON (`$.energia.ativa`), horário de origem, STALE | ✅ etapa 4 |
+| MQTT Explorer: árvore de tópicos, JSON formatado, histórico, publicação manual auditada | ✅ etapa 4 |
+| Criar variáveis automaticamente a partir de uma mensagem JSON recebida | ✅ etapa 4 |
+| Republicação (gateway) em JSON, valor, JSON agrupado ou template, com proteção contra loop | ✅ etapa 4 |
 
 ## Requisitos
 
@@ -111,6 +118,21 @@ Em outro terminal, abra o DataHub e cadastre um dispositivo **Modbus TCP** com I
 
 Detalhes de endereços, ordem de bytes, agrupamento, RTU e escrita: [docs/Protocols.md](docs/Protocols.md).
 
+## Testar MQTT sem equipamento (etapa 4)
+
+1. **Broker MQTT**: crie um usuário (ex.: `sensor`, senha com 8+ caracteres), marque **Broker
+   habilitado** e salve. O endereço aparece no topo (`mqtt://127.0.0.1:1883`) com botão de copiar.
+2. Publique de qualquer cliente MQTT (ou pelo próprio **MQTT Explorer → Publicar mensagem**) no
+   tópico `fabrica/linha1/sensor1` o payload
+   `{"temperatura": 23.5, "energia": {"ativa": 1520.4}, "ts": "2026-12-21T12:00:00Z"}`.
+3. No **MQTT Explorer**, selecione o tópico e clique em **Criar variáveis**: marque os campos, ajuste
+   nomes/tipos e confirme. As variáveis aparecem em Variáveis e Monitoramento (somente leitura).
+4. Em **Comunicação**, cadastre uma republicação: escolha variáveis do simulador ou do Modbus, o
+   broker de destino e o formato; os tópicos `datahub/...` aparecem no explorer.
+
+Para outro computador conectar, escolha o IP da rede em "Endereço de escuta" (há confirmação) e libere
+a porta no firewall. Detalhes: [docs/Protocols.md](docs/Protocols.md#mqtt-etapa-4).
+
 ## Roteiro de teste manual (primeira entrega)
 
 1. Abra o aplicativo. Na primeira execução aparece **"Bem-vindo ao CodeControl DataHub"**: informe
@@ -164,7 +186,7 @@ src/
   CodeControl.Desktop           Interface WPF (MVVM) — gera CodeControl.DataHub.exe
   CodeControl.Service           Serviço do Windows (motor + Named Pipes)
   CodeControl.Protocols.Modbus  Drivers Modbus TCP e RTU
-  CodeControl.Protocols.Mqtt    (etapa 4)
+  CodeControl.Protocols.Mqtt    Broker interno, brokers externos, driver, explorer, republicação
   CodeControl.Alarms            (etapa 7)   CodeControl.Reporting      (etapa 6)
 tests/
   CodeControl.UnitTests         regras de domínio, escala, simulador, backoff, senhas
@@ -191,6 +213,8 @@ Todas gratuitas, mantidas e com licença compatível com uso comercial:
 | System.IO.Ports 10 | Porta serial (Modbus RTU) | MIT |
 | xunit.v3 + Shouldly (só testes) | Testes | Apache 2.0 / BSD-3 |
 | FluentModbus 5.3 (só testes e `tools/`) | Servidor Modbus independente para validar o driver | MIT |
+| MQTTnet 5.2 + MQTTnet.Server 5.2 | Cliente e broker MQTT | MIT |
+| System.Security.Cryptography.ProtectedData 10 | DPAPI para senhas de brokers externos | MIT |
 
 Sem Electron, WebView, Docker, Python ou componentes pagos.
 

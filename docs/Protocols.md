@@ -166,8 +166,79 @@ registrador (`HR:10.3`) é recusada, porque exigiria ler, alterar e regravar o r
 gravável, `CO:0` bomba, `DI:0` alarme, `IR:0` tensão. É uma ferramenta de desenvolvimento, não faz
 parte do produto.
 
-## MQTT (planejado — etapa 4)
+## MQTT (etapa 4)
 
-- Biblioteca: MQTTnet (MIT).
-- Broker integrado **com autenticação obrigatória** (sem acesso anônimo), clientes externos,
-  explorador de tópicos e leitura de payload JSON por caminho.
+Biblioteca: **MQTTnet 5.2** e **MQTTnet.Server 5.2** (MIT, .NET Foundation, publicadas para net10.0;
+`MQTTnet.Server` não traz outras dependências). Tudo roda no motor (serviço ou integrado): a interface
+só consulta e pede operações pelo pipe (`RuntimeCommand.Mqtt`, protocolo v3).
+
+### Broker interno
+
+- **Desligado por padrão**, escutando só em `127.0.0.1:1883`. Expor em outro IP (ou `0.0.0.0`) é uma
+  escolha explícita, com confirmação na tela e aviso enquanto estiver sem TLS.
+- **Autenticação obrigatória**: anônimo desabilitado por padrão; habilitar o broker sem usuários e sem
+  anônimo é recusado. Senhas dos usuários do broker só como hash PBKDF2 (mínimo 8 caracteres).
+- Permissões por usuário e por filtro de tópico (publicar / assinar); anônimo, se ligado, só assina.
+- TLS opcional (porta 8883) com certificado PFX fornecido pelo administrador; senha do PFX protegida
+  (DPAPI). Opção de desligar a porta sem TLS.
+- Limite de conexões, tamanho máximo de mensagem, retenção ligável, sessões persistentes (em memória).
+- O client ID `codecontrol-datahub` é reservado ao próprio DataHub (consumidores internos não usam TCP).
+- Tela **Broker MQTT**: estado, endereço `mqtt://ip:porta` com botão de copiar, interfaces de rede,
+  clientes (client ID, IP, usuário, conexão, atividade, mensagens, bytes) com desconexão confirmada e
+  auditada, mensagens/s de entrada e saída, tópicos, tráfego, recusas e últimos erros.
+
+### Conexões externas
+
+- Vários brokers (tela **Comunicação**): host, porta, client ID, usuário, senha, TLS, CA própria,
+  certificado do cliente, keep alive, clean session, QoS padrão, reconexão automática, MQTT 5.0 ou 3.1.1.
+- **Uma conexão por broker**, compartilhada por todos os dispositivos e republicações (contagem de uso).
+- Reconexão com espera progressiva de 1 s a 60 s com variação aleatória; reassina tudo ao reconectar.
+- Senhas guardadas com DPAPI (escopo da máquina, para o serviço e a interface lerem) ou AES-GCM com
+  chave em `config/secrets.key` fora do Windows. Nunca aparecem em log, auditoria ou tela.
+- "Testar" abre um cliente temporário (sem afetar a conexão em uso).
+
+### Variáveis MQTT
+
+- Dispositivo MQTT escolhe o broker interno ou uma conexão externa e o QoS.
+- Endereço da variável = tópico assinado (curingas `+` e `#` permitidos).
+- Payload simples (texto/número/booleano) ou JSON com caminho: `$.temperatura`, `$.energia.ativa`,
+  `$['nome com espaço']`, `$.leituras[0].valor`. Várias variáveis no mesmo tópico: **o JSON é
+  interpretado uma vez por mensagem**.
+- Conversão de tipos: números aceitam vírgula decimal; booleanos aceitam `true/1/ON/LIGADO/SIM`.
+- Campo ausente: BAD ou "mantém o último valor" (opção). Payload inválido: BAD com o motivo.
+- Horário de origem opcional (`$.ts`, ISO 8601 ou epoch em s/ms); mensagens fora de ordem são
+  descartadas e há idade máxima configurável (descarta retidas antigas).
+- Sem mensagem dentro do limite da variável (padrão: 3 × intervalo do dispositivo) → STALE.
+- O driver é orientado a eventos (`IProtocolDriver.ReportsOnlyChanges`): o ciclo só publica as
+  variáveis que receberam mensagem.
+
+### Escrita
+
+Variável com "Permitir escrita" e tópico de escrita (ou o próprio tópico, se não tiver curingas):
+publica uma vez, com permissão `WriteValues`, confirmação e auditoria. Nunca é reenviada após reconexão.
+
+### MQTT Explorer
+
+Árvore de tópicos do broker interno ou de uma conexão externa (assinatura `#` sob demanda, desligada
+após 3 min sem uso), busca, payload com JSON formatado, QoS, retida, horário, histórico curto
+(20 mensagens por tópico, até 5000 tópicos), publicação manual (confirmação + auditoria) e
+**Criar variáveis**: descobre os campos do JSON, mostra o valor convertido de cada um e cadastra os
+selecionados de uma vez (tudo ou nada), criando o dispositivo se preciso.
+
+### Republicação (gateway)
+
+Publica variáveis de qualquer protocolo no broker interno ou externo: tópico com `{device}`,
+`{variable}` e `{group}`, QoS, retain, periódica / na mudança / ambas, payload valor simples, JSON
+por variável, JSON agrupado ou template (`{{value}}`, `{{device}}`, `{{unit}}`, `{{quality}}`,
+`{{timestamp}}`…; só substituição de texto, nenhum código é executado).
+
+Proteção contra loop em duas camadas: (1) no cadastro, uma variável MQTT não pode ser republicada no
+mesmo broker num tópico coberto pelo filtro que ela assina; (2) em MQTT 5, cada mensagem leva
+`x-codecontrol-hops` e `x-codecontrol-origin`, e mensagens que já passaram por 3 DataHubs não são
+republicadas. Em MQTT 3.1.1 só vale a camada (1).
+
+Exemplo do JSON por variável:
+
+```json
+{"device":"ESP32 Reservatório","variable":"Nível","value":72.4,"unit":"%","quality":"GOOD","timestamp":"2026-12-21T12:00:00.000Z"}
+```

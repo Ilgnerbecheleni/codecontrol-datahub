@@ -108,11 +108,12 @@
                        HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,40,0,0"
                        Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
 
-            <Grid Grid.Column="2">
+            <ScrollViewer x:Name="DetailScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid MinHeight="560" Height="{Binding ViewportHeight, ElementName=DetailScroll}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*" MinHeight="160" />
                     <RowDefinition Height="12" />
-                    <RowDefinition Height="170" />
+                    <RowDefinition Height="150" />
                     <RowDefinition Height="12" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
@@ -218,6 +219,7 @@
                     </StackPanel>
                 </Border>
             </Grid>
+            </ScrollViewer>
         </Grid>
     </DockPanel>
 </UserControl>

@@ -57,7 +57,9 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
   motor de aquisição, monitoramento, painel, diagnósticos, configurações, testes, CI.
 - [x] **Etapa 2** — serviço do Windows + Named Pipes (coleta sem a interface aberta).
 - [x] **Etapa 3** — Modbus TCP e RTU, agrupamento, ordem de bytes, escrita controlada, tráfego.
-- [ ] Etapas 3 a 10 — ver [ROADMAP.md](ROADMAP.md).
+- [x] **Etapa 4** — MQTT: broker interno, brokers externos, driver JSON, explorer, criação automática
+  de variáveis, republicação com proteção contra loop.
+- [ ] Etapas 5 a 10 — ver [ROADMAP.md](ROADMAP.md).
 
 ### Evidências da etapa 1
 
@@ -84,6 +86,17 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - CI no Windows: sobe `tools/CodeControl.ModbusTestServer`, e a interface (motor integrado) e o serviço
   real leem 9 variáveis Modbus, escrevem o setpoint e leem o valor de volta.
 
+### Evidências da etapa 4
+
+- Build: 0 avisos, 0 erros. `dotnet test`: 228 testes (179 unitários, 49 de integração). Novos: tópicos e
+  curingas, JsonPath e descoberta de campos, decodificação de payload, formatos de republicação, ACL,
+  proteção de segredos; integração com broker MQTTnet real via TCP (autenticação, IPv6 desligado, ACL,
+  driver JSON, retidas, timestamps, conexão externa compartilhada, escrita, explorer, republicação,
+  recusa de loop) e operações MQTT pelo pipe.
+- CI no Windows (motor integrado e serviço real): o teste de fumaça liga o broker com usuário, conecta
+  uma conexão "externa" ao próprio broker, publica JSON e texto, confere os valores GOOD
+  (23,5 / 1520,4 / OPERANDO / 61,2), a republicação, o explorer e captura as telas MQTT.
+
 ### Limitações conhecidas
 
 - Qualquer usuário autenticado da máquina pode comandar o serviço pelo pipe (o nome do usuário vai
@@ -93,17 +106,18 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - Modbus RTU sem teste automatizado em hardware RS-485 real; sem RTU-over-TCP nem ASCII.
 - Escrita em bit de registrador não suportada; sem tela de tráfego em tempo real (só contadores e log Debug).
 - Só existe o usuário administrador criado na primeira execução (cadastro de usuários: etapa 8).
-- Sem histórico, alarmes, MQTT, Modbus, exportações ou licenciamento — telas aparecem como
+- MQTT: sessões persistentes e retidas só em memória; republicação sem buffer offline (etapa 5);
+  TLS sem teste automatizado com certificado real; contador de saltos só em MQTT 5; DPAPI no escopo da máquina.
+- Sem histórico, alarmes, exportações ou licenciamento — telas aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
-## Próximos passos (etapa 4: MQTT)
+## Próximos passos (etapa 5: armazenamento)
 
-1. MQTTnet (MIT): confirmar versão estável atual e manutenção antes de adicionar.
-2. Driver cliente MQTT (`IProtocolDriver` assinando tópicos; payload JSON por caminho) em
-   `CodeControl.Protocols.Mqtt`, registrado com `AddMqtt()` como o `AddModbus()`.
-3. Broker integrado com autenticação obrigatória (sem anônimo) e explorador de tópicos.
-4. Publicação dos valores adquiridos em tópicos configuráveis.
+1. Histórico local em SQLite separado do `config.db` (por período), com retenção configurável.
+2. Bancos externos (SQL Server, MySQL/MariaDB, PostgreSQL) com drivers de licença compatível.
+3. Buffer offline (store and forward) — também para a republicação MQTT.
+4. Backups do banco de configurações.
 
 ## Como retomar
 

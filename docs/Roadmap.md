@@ -42,7 +42,7 @@ Limitações conhecidas:
   para recarregar). Centralizar a escrita no serviço fica para quando houver acesso remoto.
 - Atualização por polling (500 ms), não por push; suficiente para a tela, revisar na etapa 6.
 
-## Etapa 3 — Modbus TCP e RTU ✅ (atual)
+## Etapa 3 — Modbus TCP e RTU ✅
 
 Entregue:
 - Implementação própria do protocolo (funções 01–06, 15, 16), TCP (MBAP) e RTU (CRC-16).
@@ -61,11 +61,27 @@ Limitações conhecidas:
 - Escrita em bit de registrador não é suportada (exigiria ler-modificar-gravar sem atomicidade).
 - Sem tela dedicada de tráfego em tempo real: contadores em Diagnósticos e quadros no log Debug.
 
-## Etapa 4 — MQTT
+## Etapa 4 — MQTT ✅ (atual)
 
-- Cliente MQTT (publicação de variáveis e leitura por tópico/JSON).
-- Broker integrado com autenticação obrigatória.
-- MQTT Explorer embutido.
+Entregue:
+- Broker interno (MQTTnet.Server): desligado e restrito a 127.0.0.1 por padrão, autenticação
+  obrigatória, usuários com hash PBKDF2 e permissões por tópico, TLS opcional, limites, retenção.
+- Tela Broker MQTT (estado, endereço com copiar, interfaces, clientes com desconexão, taxas, erros).
+- Conexões com brokers externos compartilhadas, reconexão com backoff e jitter, senhas protegidas (DPAPI).
+- Driver MQTT orientado a eventos: payload simples ou JSON por caminho, várias variáveis por tópico
+  com parse único, timestamp de origem, descarte de mensagens antigas, STALE por variável.
+- Escrita por publicação (permissão, confirmação, auditoria, sem reenvio).
+- MQTT Explorer com criação automática de variáveis a partir de uma mensagem JSON.
+- Republicação (gateway) com 4 formatos, 3 modos e proteção contra loop (cadastro + contador de saltos).
+- Pipe na versão 3. 228 testes (91 novos).
+
+Limitações conhecidas:
+- Sessões persistentes e mensagens retidas do broker ficam só em memória (perdidas ao reiniciar o serviço).
+- Republicação sem buffer offline: mensagens durante a queda do broker de destino não são reenviadas (etapa 5).
+- TLS do broker e das conexões não foi testado com certificado real no CI (só a configuração).
+- Contador de saltos só em MQTT 5 (3.1.1 não tem propriedades de usuário).
+- DPAPI no escopo da máquina: qualquer processo local com acesso ao `config.db` consegue decifrar.
+- Sem MQTT sobre WebSocket e sem bridge broker-a-broker; integração SaaS só preparada (formatos e tópicos).
 
 ## Etapa 5 — Histórico e bancos externos
 

@@ -33,8 +33,9 @@
             <ColumnDefinition Width="420" />
         </Grid.ColumnDefinitions>
 
-        <!-- ===== Estado e clientes ===== -->
-        <DockPanel>
+        <!-- ===== Estado e clientes (rola em janelas baixas; em janelas normais as tabelas ocupam o resto) ===== -->
+        <ScrollViewer x:Name="LeftScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <DockPanel MinHeight="620" Height="{Binding ViewportHeight, ElementName=LeftScroll}">
             <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                 <TextBlock Text="Broker MQTT" Style="{StaticResource Text.PageTitle}" />
                 <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0" TextWrapping="Wrap"
@@ -94,19 +95,19 @@
             <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="-6,-6,-6,6">
                 <Border Style="{StaticResource Border.Card}" Margin="6">
                     <StackPanel>
-                        <TextBlock Text="Clientes conectados" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="Clientes" Style="{StaticResource KpiLabel}" />
                         <TextBlock Text="{Binding ClientsText}" Style="{StaticResource KpiValue}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Border.Card}" Margin="6">
                     <StackPanel>
-                        <TextBlock Text="Mensagens recebidas" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="Recebidas por segundo" Style="{StaticResource KpiLabel}" />
                         <TextBlock Text="{Binding RateInText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource Brush.Accent}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Border.Card}" Margin="6">
                     <StackPanel>
-                        <TextBlock Text="Mensagens entregues" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="Entregues por segundo" Style="{StaticResource KpiLabel}" />
                         <TextBlock Text="{Binding RateOutText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource Brush.Info}" />
                     </StackPanel>
                 </Border>
@@ -118,7 +119,7 @@
                 </Border>
                 <Border Style="{StaticResource Border.Card}" Margin="6">
                     <StackPanel>
-                        <TextBlock Text="Tempo em execução" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="Em execução há" Style="{StaticResource KpiLabel}" />
                         <TextBlock Text="{Binding UptimeText}" Style="{StaticResource KpiValue}" />
                     </StackPanel>
                 </Border>
@@ -185,6 +186,7 @@
                 </Border>
             </Grid>
         </DockPanel>
+        </ScrollViewer>
 
         <!-- ===== Configuração e usuários ===== -->
         <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
