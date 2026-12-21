@@ -39,14 +39,14 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="Root" Background="Transparent" CornerRadius="6" Height="36">
+                        <Border x:Name="Root" Background="Transparent" CornerRadius="6" Height="34">
                             <Grid>
                                 <Border x:Name="Marker" Width="3" Height="18" CornerRadius="2" HorizontalAlignment="Left"
                                         Background="{DynamicResource Brush.Accent}" Visibility="Collapsed" />
-                                <StackPanel Orientation="Horizontal" Margin="14,0,8,0">
-                                    <TextBlock x:Name="Glyph" Text="{Binding Glyph}" Style="{StaticResource Text.Icon}" Width="20"
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="Glyph" Text="{Binding Glyph}" Style="{StaticResource Text.Icon}" Width="44" TextAlignment="Center"
                                                Foreground="{DynamicResource Brush.TextMuted}" />
-                                    <TextBlock x:Name="Label" Text="{Binding Title}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                    <TextBlock x:Name="Label" Text="{Binding Title}" Margin="2,0,0,0" VerticalAlignment="Center"
                                                Foreground="{DynamicResource Brush.Text}"
                                                Visibility="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
                                 </StackPanel>
@@ -310,13 +310,23 @@
 
                 <Border Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,1,0">
                     <ListBox x:Name="NavList" ItemsSource="{Binding Source={StaticResource NavigationGroups}}"
-                             SelectedItem="{Binding SelectedNavigation}" ItemContainerStyle="{StaticResource NavItem}"
-                             Style="{StaticResource ListBox.Plain}" Padding="0,8" ScrollViewer.VerticalScrollBarVisibility="Auto">
+                             SelectedItem="{Binding SelectedNavigation}" ItemContainerStyle="{StaticResource NavItem}" Padding="0,6">
+                        <ListBox.Style>
+                            <Style TargetType="ListBox" BasedOn="{StaticResource ListBox.Plain}">
+                                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+                                <Style.Triggers>
+                                    <!-- Recolhido, a barra de rolagem roubaria espaço dos ícones; a roda do mouse continua rolando. -->
+                                    <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ListBox.Style>
                         <ListBox.GroupStyle>
                             <GroupStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
-                                        <Grid Margin="22,12,8,4">
+                                        <Grid Margin="22,10,8,3">
                                             <TextBlock Text="{Binding Name}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}"
                                                        Visibility="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
                                             <Border Height="1" Background="{DynamicResource Brush.Border}" Margin="-8,0,0,0"
@@ -336,7 +346,7 @@
                         <RowDefinition x:Name="LogRow" Height="210" MinHeight="0" />
                     </Grid.RowDefinitions>
 
-                    <TabControl Style="{StaticResource TabControl.Documents}" ItemsSource="{Binding Documents}"
+                    <TabControl x:Name="Tabs" SelectionChanged="OnTabSelectionChanged" Style="{StaticResource TabControl.Documents}" ItemsSource="{Binding Documents}"
                                 SelectedItem="{Binding SelectedDocument}" ItemContainerStyle="{StaticResource DocumentTab}" />
 
                     <Grid Grid.Row="0" Visibility="{Binding Documents.Count, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
@@ -391,7 +401,7 @@
                                     </ControlTemplate>
                                 </DataGrid.Template>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Binding="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss.fff}'}" Width="96">
+                                    <DataGridTextColumn Binding="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss.fff}'}" Width="104">
                                         <DataGridTextColumn.ElementStyle>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource Cell.Muted}">
                                                 <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />

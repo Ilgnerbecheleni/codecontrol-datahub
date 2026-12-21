@@ -168,6 +168,23 @@ public partial class MainWindow
         }
     }
 
+    private void OnTabSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, Tabs))
+        {
+            return; // eventos de seleção de listas internas sobem até aqui
+        }
+
+        // A faixa de abas não mostra barra de rolagem: garantimos que a aba ativa fique visível.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (Tabs.ItemContainerGenerator.ContainerFromItem(Tabs.SelectedItem) is FrameworkElement tab)
+            {
+                tab.BringIntoView();
+            }
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     private void OnMinimizeClick(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
     private void OnMaximizeClick(object sender, RoutedEventArgs e) =>

@@ -136,8 +136,8 @@
                         <DataGrid ItemsSource="{Binding Accesses}" Height="320">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Data/hora" Binding="{Binding Time}" Width="140" ElementStyle="{StaticResource Cell.Number}" />
-                                <DataGridTextColumn Header="Usuário" Binding="{Binding UserName}" Width="*" ElementStyle="{StaticResource Cell.Text}" />
-                                <DataGridTemplateColumn Header="Resultado" Width="1.3*">
+                                <DataGridTextColumn Header="Usuário" Binding="{Binding UserName}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTemplateColumn Header="Resultado" Width="1.3*" MinWidth="143">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock x:Name="Result" Text="{Binding Result}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
@@ -150,7 +150,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Máquina" Binding="{Binding Machine}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTextColumn Header="Máquina" Binding="{Binding Machine}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>
@@ -167,7 +167,7 @@
                                 <DataGridTextColumn Header="Data/hora" Binding="{Binding Time}" Width="140" ElementStyle="{StaticResource Cell.Number}" />
                                 <DataGridTextColumn Header="Usuário" Binding="{Binding UserName}" Width="90" ElementStyle="{StaticResource Cell.Text}" />
                                 <DataGridTextColumn Header="Ação" Binding="{Binding Action}" Width="110" ElementStyle="{StaticResource Cell.Text}" />
-                                <DataGridTextColumn Header="Item" Binding="{Binding Entity}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTextColumn Header="Item" Binding="{Binding Entity}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
                             </DataGrid.Columns>
                         </DataGrid>
                     </DockPanel>

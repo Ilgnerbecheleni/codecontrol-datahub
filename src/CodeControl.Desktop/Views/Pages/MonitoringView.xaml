@@ -78,13 +78,13 @@
         <Grid>
             <DataGrid ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" MouseDoubleClick="OnDoubleClick" RowHeight="36">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Dispositivo" Binding="{Binding DeviceName}" Width="1.2*" ElementStyle="{StaticResource Cell.Muted}" />
-                    <DataGridTextColumn Header="Variável" Binding="{Binding Name}" Width="1.6*" ElementStyle="{StaticResource Cell.Text}" />
-                    <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Dispositivo" Binding="{Binding DeviceName}" Width="1.2*" MinWidth="132" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Variável" Binding="{Binding Name}" Width="1.6*" MinWidth="176" ElementStyle="{StaticResource Cell.Text}" />
+                    <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
                     <DataGridTemplateColumn Header="Valor" Width="150" CellTemplate="{StaticResource Template.ValueCell}" SortMemberPath="NumericValue" />
                     <DataGridTextColumn Header="Valor bruto" Binding="{Binding RawText}" Width="100" ElementStyle="{StaticResource Cell.Number}" />
                     <DataGridTemplateColumn Header="Qualidade" Width="135" CellTemplate="{StaticResource Template.QualityBadge}" SortMemberPath="QualityText" />
-                    <DataGridTextColumn Header="Timestamp" Binding="{Binding TimestampText}" Width="115" ElementStyle="{StaticResource Cell.Number}" />
+                    <DataGridTextColumn Header="Timestamp" Binding="{Binding TimestampText}" Width="125" ElementStyle="{StaticResource Cell.Number}" />
                     <DataGridTextColumn Header="Idade" Binding="{Binding AgeText}" Width="80" ElementStyle="{StaticResource Cell.Number}" />
                     <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="75" ElementStyle="{StaticResource Cell.Muted}" />
                 </DataGrid.Columns>

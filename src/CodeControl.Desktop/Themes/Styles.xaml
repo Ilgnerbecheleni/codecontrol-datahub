@@ -758,7 +758,8 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <Border Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1">
-                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <!-- Barra oculta: a aba selecionada é trazida à vista pela janela (BringIntoView). -->
+                            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                                 <TabPanel x:Name="HeaderPanel" IsItemsHost="True" Margin="6,6,6,0" />
                             </ScrollViewer>
                         </Border>

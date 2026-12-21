@@ -95,7 +95,7 @@ public sealed class TrendChart : FrameworkElement
             var y = 2 + (height * i / 4);
             drawingContext.DrawLine(gridPen, new Point(labelWidth, y), new Point(ActualWidth, y));
             var label = new FormattedText(
-                (max * (4 - i) / 4).ToString("N0", CultureInfo.CurrentCulture),
+                (max * (4 - i) / 4).ToString(max >= 1000 ? "N0" : "0.##", CultureInfo.CurrentCulture),
                 CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 10, LabelBrush, dpi);
             drawingContext.DrawText(label, new Point(labelWidth - label.Width - 6, y - (label.Height / 2)));
         }

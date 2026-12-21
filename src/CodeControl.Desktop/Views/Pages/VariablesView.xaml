@@ -62,10 +62,10 @@
             <DataGrid ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" MouseDoubleClick="OnDoubleClick">
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Header="" Width="34" CellTemplate="{StaticResource Template.EnabledCell}" />
-                    <DataGridTextColumn Header="Dispositivo" Binding="{Binding DeviceName}" Width="1.2*" ElementStyle="{StaticResource Cell.Muted}" />
-                    <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.6*" ElementStyle="{StaticResource Cell.Text}" />
-                    <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
-                    <DataGridTextColumn Header="Endereço / sinal" Binding="{Binding Address}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Dispositivo" Binding="{Binding DeviceName}" Width="1.2*" MinWidth="132" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.6*" MinWidth="176" ElementStyle="{StaticResource Cell.Text}" />
+                    <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Endereço / sinal" Binding="{Binding Address}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
                     <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="75" ElementStyle="{StaticResource Cell.Muted}" />
                     <DataGridTextColumn Header="Unid." Binding="{Binding Unit}" Width="60" ElementStyle="{StaticResource Cell.Muted}" />
                     <DataGridTextColumn Header="Escala" Binding="{Binding ScalingText}" Width="95" ElementStyle="{StaticResource Cell.Muted}" />

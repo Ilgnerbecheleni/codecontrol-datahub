@@ -87,11 +87,24 @@
             </Grid.RowDefinitions>
 
             <!-- Cabeçalho + ações -->
-            <DockPanel Margin="0,0,0,12">
-                <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="10" Background="{DynamicResource Brush.BrandGradient}" Margin="0,0,14,0">
-                    <TextBlock Text="&#xE772;" Style="{StaticResource Text.Icon}" FontSize="20" Foreground="White" />
-                </Border>
-                <Border DockPanel.Dock="Right" Style="{StaticResource Border.PageToolbar}" VerticalAlignment="Center">
+            <StackPanel Margin="0,0,0,12">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="10" Background="{DynamicResource Brush.BrandGradient}" Margin="0,0,14,0">
+                        <TextBlock Text="&#xE772;" Style="{StaticResource Text.Icon}" FontSize="20" Foreground="White" />
+                    </Border>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{Binding SelectedDevice.Name}" Style="{StaticResource Text.PageTitle}" FontSize="20" />
+                            <ContentControl Content="{Binding SelectedNode}" ContentTemplate="{StaticResource Template.StateBadge}" Margin="12,2,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource Text.Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding SelectedNode.ProtocolText, Mode=OneWay}" />
+                            <Run Text="·" />
+                            <Run Text="{Binding SelectedDevice.Description, Mode=OneWay, TargetNullValue='sem descrição'}" />
+                        </TextBlock>
+                    </StackPanel>
+                </DockPanel>
+                <Border Style="{StaticResource Border.PageToolbar}" HorizontalAlignment="Left" Margin="0,12,0,0">
                     <StackPanel Orientation="Horizontal">
                         <Button Style="{StaticResource Button.Toolbar}" Command="{Binding TestConnectionCommand}" ToolTip="Executa uma leitura de teste das variáveis do dispositivo">
                             <StackPanel Orientation="Horizontal">
@@ -138,18 +151,7 @@
                         </Button>
                     </StackPanel>
                 </Border>
-                <StackPanel VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="{Binding SelectedDevice.Name}" Style="{StaticResource Text.PageTitle}" FontSize="20" />
-                        <ContentControl Content="{Binding SelectedNode}" ContentTemplate="{StaticResource Template.StateBadge}" Margin="12,2,0,0" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <TextBlock Style="{StaticResource Text.Muted}">
-                        <Run Text="{Binding SelectedNode.ProtocolText, Mode=OneWay}" />
-                        <Run Text="·" />
-                        <Run Text="{Binding SelectedDevice.Description, Mode=OneWay, TargetNullValue='sem descrição'}" />
-                    </TextBlock>
-                </StackPanel>
-            </DockPanel>
+            </StackPanel>
 
             <!-- Resultado do teste de conexão -->
             <Border Grid.Row="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" BorderThickness="1"
@@ -301,9 +303,9 @@
                               MouseDoubleClick="OnVariableDoubleClick">
                         <DataGrid.Columns>
                             <DataGridTemplateColumn Header="" Width="34" CellTemplate="{StaticResource Template.EnabledCell}" />
-                            <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="2*" ElementStyle="{StaticResource Cell.Text}" />
-                            <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
-                            <DataGridTextColumn Header="Endereço / sinal" Binding="{Binding Address}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="2*" MinWidth="220" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Endereço / sinal" Binding="{Binding Address}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
                             <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="80" ElementStyle="{StaticResource Cell.Muted}" />
                             <DataGridTemplateColumn Header="Valor" Width="140" CellTemplate="{StaticResource Template.ValueCell}" SortMemberPath="NumericValue" />
                             <DataGridTemplateColumn Header="Qualidade" Width="130" CellTemplate="{StaticResource Template.QualityBadge}" SortMemberPath="QualityText" />

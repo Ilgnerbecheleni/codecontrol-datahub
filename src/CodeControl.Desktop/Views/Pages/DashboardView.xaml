@@ -143,20 +143,20 @@
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Border.Card}">
                     <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock DockPanel.Dock="Right" Text="últimos 2 minutos" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                             <TextBlock Text="Taxa de leituras" Style="{StaticResource Text.Section}" />
-                        </DockPanel>
+                            <TextBlock Text="últimos 2 minutos" Style="{StaticResource Text.Caption}" />
+                        </StackPanel>
                         <controls:TrendChart Height="190" Values="{Binding RateSeries}" Unit="leituras/s"
                                              Stroke="{DynamicResource Brush.Accent}" GridBrush="{DynamicResource Brush.Border}" LabelBrush="{DynamicResource Brush.TextMuted}" />
                     </DockPanel>
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource Border.Card}">
                     <DockPanel>
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                            <TextBlock DockPanel.Dock="Right" Text="por amostra de 1 s" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                             <TextBlock Text="Falhas de comunicação" Style="{StaticResource Text.Section}" />
-                        </DockPanel>
+                            <TextBlock Text="por amostra de 1 s" Style="{StaticResource Text.Caption}" />
+                        </StackPanel>
                         <controls:TrendChart Height="190" Values="{Binding ErrorSeries}" Unit="falhas"
                                              Stroke="{DynamicResource Brush.Danger}" GridBrush="{DynamicResource Brush.Border}" LabelBrush="{DynamicResource Brush.TextMuted}" />
                     </DockPanel>

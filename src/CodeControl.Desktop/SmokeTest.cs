@@ -37,6 +37,7 @@ namespace CodeControl.Desktop;
 internal sealed class SmokeTest : IDisposable
 {
     private const string Password = "Smoke2026Teste";
+    private static readonly Size FullHd = new(1440, 900);
     private readonly List<string> _failures = [];
     private readonly StringBuilder _report = new();
     private readonly BindingErrorListener _bindingErrors = new();
@@ -154,26 +155,34 @@ internal sealed class SmokeTest : IDisposable
         {
             shell.Open(pages[i]);
             await Task.Delay(1500);
-            await CaptureAsync(window, $"{10 + i:00}-{pages[i]}.png");
+            await CaptureAsync(window, $"{10 + i:00}-{pages[i]}.png", FullHd);
         }
 
         // 6) Tema claro e menu recolhido.
         theme.Apply(AppTheme.Light);
         shell.Open("overview");
         await Task.Delay(1200);
-        await CaptureAsync(window, "20-overview-claro.png");
+        await CaptureAsync(window, "20-overview-claro.png", FullHd);
         shell.Open("monitoring");
         await Task.Delay(1000);
-        await CaptureAsync(window, "21-monitoring-claro.png");
+        await CaptureAsync(window, "21-monitoring-claro.png", FullHd);
         theme.Apply(AppTheme.Dark);
 
         shell.ToggleSidebarCommand.Execute(null);
         shell.ToggleLogPanelCommand.Execute(null);
         shell.Open("devices");
         await Task.Delay(1000);
-        await CaptureAsync(window, "22-menu-recolhido-logs.png");
+        await CaptureAsync(window, "22-menu-recolhido-logs.png", FullHd);
         shell.ToggleSidebarCommand.Execute(null);
         shell.ToggleLogPanelCommand.Execute(null);
+
+        // Tamanho real da janela no agente de CI (tela pequena), para conferir o layout compacto.
+        shell.Open("devices");
+        await Task.Delay(800);
+        await CaptureAsync(window, "23-dispositivos-compacto.png");
+        shell.Open("monitoring");
+        await Task.Delay(800);
+        await CaptureAsync(window, "24-monitoramento-compacto.png");
 
         // 7) Editores (abertos sem modal só para captura; nada é salvo).
         var devices = await services.GetRequiredService<DeviceService>().ListAsync();
@@ -282,13 +291,29 @@ internal sealed class SmokeTest : IDisposable
         dialog.Close();
     }
 
-    private async Task CaptureAsync(Window window, string file)
+    /// <summary>
+    /// Captura a janela. Com <paramref name="layoutSize"/>, o conteúdo é medido e arranjado nesse tamanho
+    /// antes da captura: os agentes de CI têm tela pequena (1024×768) e o Windows limita a janela a ela.
+    /// </summary>
+    private async Task CaptureAsync(Window window, string file, Size? layoutSize = null)
     {
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         window.UpdateLayout();
+        FrameworkElement target = window;
+        if (layoutSize is { } size && window.Content is FrameworkElement content)
+        {
+            target = content;
+            content.Measure(size);
+            content.Arrange(new Rect(size));
+            content.UpdateLayout();
+            await Dispatcher.Yield(DispatcherPriority.Background);
+            content.Measure(size);
+            content.Arrange(new Rect(size));
+        }
+
         var dpi = VisualTreeHelper.GetDpi(window);
-        var width = (int)Math.Ceiling(window.ActualWidth * dpi.DpiScaleX);
-        var height = (int)Math.Ceiling(window.ActualHeight * dpi.DpiScaleY);
+        var width = (int)Math.Ceiling(target.ActualWidth * dpi.DpiScaleX);
+        var height = (int)Math.Ceiling(target.ActualHeight * dpi.DpiScaleY);
         if (width <= 0 || height <= 0)
         {
             RecordFailure($"{file}: janela sem tamanho para captura.");
@@ -296,7 +321,7 @@ internal sealed class SmokeTest : IDisposable
         }
 
         var bitmap = new RenderTargetBitmap(width, height, dpi.PixelsPerInchX, dpi.PixelsPerInchY, PixelFormats.Pbgra32);
-        bitmap.Render(window);
+        bitmap.Render(target);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         await using (var stream = File.Create(Path.Combine(OutputDirectory, file)))
@@ -305,6 +330,10 @@ internal sealed class SmokeTest : IDisposable
         }
 
         Log($"Captura: {file} ({width}×{height})");
+        if (!ReferenceEquals(target, window))
+        {
+            target.InvalidateMeasure(); // devolve o conteúdo ao tamanho real da janela
+        }
     }
 
     private static async Task<bool> WaitAsync(Func<bool> condition, TimeSpan timeout)

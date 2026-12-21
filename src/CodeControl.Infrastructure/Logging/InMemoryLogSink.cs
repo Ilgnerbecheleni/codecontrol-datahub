@@ -1,6 +1,7 @@
 using CodeControl.Contracts;
 using Serilog.Core;
 using Serilog.Events;
+using Serilog.Formatting.Display;
 
 namespace CodeControl.Infrastructure.Logging;
 
@@ -10,6 +11,9 @@ namespace CodeControl.Infrastructure.Logging;
 /// </summary>
 public sealed class InMemoryLogSink(int capacity = 2000) : ILogEventSink, ILogFeed
 {
+    // ":l" escreve textos sem aspas (o próprio modelo da mensagem já decide se quer aspas).
+    private static readonly MessageTemplateTextFormatter MessageFormatter = new("{Message:lj}", System.Globalization.CultureInfo.CurrentCulture);
+
     private readonly Queue<LogEntry> _entries = new(capacity);
     private readonly Lock _gate = new();
     private long _sequence;
@@ -29,7 +33,7 @@ public sealed class InMemoryLogSink(int capacity = 2000) : ILogEventSink, ILogFe
             logEvent.Timestamp,
             Map(logEvent.Level),
             category,
-            logEvent.RenderMessage(System.Globalization.CultureInfo.CurrentCulture),
+            RenderMessage(logEvent),
             logEvent.Exception?.ToString());
 
         lock (_gate)
@@ -68,4 +72,11 @@ public sealed class InMemoryLogSink(int capacity = 2000) : ILogEventSink, ILogFe
         LogEventLevel.Error => LogSeverity.Error,
         _ => LogSeverity.Critical,
     };
+
+    private static string RenderMessage(LogEvent logEvent)
+    {
+        using var writer = new StringWriter(System.Globalization.CultureInfo.CurrentCulture);
+        MessageFormatter.Format(logEvent, writer);
+        return writer.ToString();
+    }
 }

@@ -55,6 +55,25 @@ public sealed class AcquisitionTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ValueWithoutUpdates_BecomesStale_AndRecoversWhenReadingResumes()
+    {
+        var device = (await _env.Get<DeviceService>().CreateAsync(TestEnvironment.SimulatedDevice())).Value;
+        var variable = TestEnvironment.SimulatedVariable(device.Id, "Pressão");
+        variable.StaleTimeoutMs = 300;
+        (await _env.Get<VariableService>().CreateAsync(variable)).IsSuccess.ShouldBeTrue();
+
+        await Runtime.StartAsync();
+        await Eventually.GetAsync(() => Runtime.GetVariableSnapshots().Single(), s => s.Quality == DataQuality.Good);
+
+        // Pausado, ninguém lê o dispositivo: o último valor envelhece e deve ser marcado STALE.
+        await Runtime.PauseAsync();
+        await Eventually.GetAsync(() => Runtime.GetVariableSnapshots().Single(), s => s.Quality == DataQuality.Stale);
+
+        await Runtime.StartAsync();
+        await Eventually.GetAsync(() => Runtime.GetVariableSnapshots().Single(), s => s.Quality == DataQuality.Good);
+    }
+
+    [Fact]
     public async Task Pause_StopsReading_UntilResumed()
     {
         var device = (await _env.Get<DeviceService>().CreateAsync(TestEnvironment.SimulatedDevice())).Value;
