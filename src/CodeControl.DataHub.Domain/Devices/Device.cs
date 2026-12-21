@@ -32,6 +32,13 @@ public sealed class Device : Entity<DeviceId>
         Status = DeviceStatus.Inactive;
     }
 
+    /// <summary>Usado só pelo EF Core ao materializar do banco.</summary>
+    private Device()
+    {
+        Name = null!;
+        Type = null!;
+    }
+
     public string Name { get; private set; }
 
     public string Type { get; private set; }

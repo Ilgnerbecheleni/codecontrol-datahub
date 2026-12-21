@@ -19,6 +19,14 @@ public sealed class Variable : Entity<VariableId>
         Scaling = definition.Scaling ?? Scaling.Identity;
     }
 
+    /// <summary>Usado só pelo EF Core ao materializar do banco.</summary>
+    private Variable()
+    {
+        Name = null!;
+        Address = null!;
+        Scaling = null!;
+    }
+
     public string Name { get; private set; }
 
     public string? Unit { get; private set; }
