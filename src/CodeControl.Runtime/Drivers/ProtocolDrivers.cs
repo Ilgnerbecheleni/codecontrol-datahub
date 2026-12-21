@@ -1,0 +1,63 @@
+using CodeControl.Core.Devices;
+using CodeControl.Core.Values;
+using CodeControl.Core.Variables;
+
+namespace CodeControl.Runtime.Drivers;
+
+/// <summary>Valor como veio do equipamento, antes da conversão de engenharia.</summary>
+public sealed record DriverReadResult(Guid VariableId, VariableValue RawValue, DataQuality Quality, DateTimeOffset? SourceTimestamp = null, string? Error = null)
+{
+    public static DriverReadResult Failed(Guid variableId, string error, DataQuality quality = DataQuality.Bad) =>
+        new(variableId, VariableValue.None, quality, null, error);
+}
+
+/// <summary>
+/// Contrato comum de todo protocolo (seção 31 da especificação). Um driver por dispositivo;
+/// o motor de aquisição não conhece detalhes de Modbus, MQTT ou do simulador.
+/// Uma exceção em <see cref="ConnectAsync"/> ou <see cref="ReadAsync"/> significa perda de comunicação
+/// (o motor reconecta). Falha de uma variável isolada volta como <see cref="DataQuality.Bad"/> no resultado.
+/// </summary>
+public interface IProtocolDriver : IAsyncDisposable
+{
+    bool IsConnected { get; }
+
+    Task ConnectAsync(CancellationToken ct);
+
+    Task DisconnectAsync(CancellationToken ct);
+
+    Task<IReadOnlyList<DriverReadResult>> ReadAsync(IReadOnlyList<Variable> variables, CancellationToken ct);
+}
+
+/// <summary>Fábrica de drivers de um protocolo. Adicionar um protocolo = registrar um novo provider no DI.</summary>
+public interface IProtocolDriverProvider
+{
+    ProtocolType Protocol { get; }
+
+    IProtocolDriver Create(Device device);
+}
+
+public interface IProtocolDriverRegistry
+{
+    IReadOnlyCollection<ProtocolType> SupportedProtocols { get; }
+
+    bool Supports(ProtocolType protocol);
+
+    IProtocolDriver Create(Device device);
+}
+
+public sealed class ProtocolDriverRegistry(IEnumerable<IProtocolDriverProvider> providers) : IProtocolDriverRegistry
+{
+    private readonly Dictionary<ProtocolType, IProtocolDriverProvider> _providers = providers.ToDictionary(p => p.Protocol);
+
+    public IReadOnlyCollection<ProtocolType> SupportedProtocols => _providers.Keys;
+
+    public bool Supports(ProtocolType protocol) => _providers.ContainsKey(protocol);
+
+    public IProtocolDriver Create(Device device)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        return _providers.TryGetValue(device.Protocol, out var provider)
+            ? provider.Create(device)
+            : throw new NotSupportedException($"Não há driver instalado para {device.Protocol.DisplayName()} nesta versão.");
+    }
+}

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Reservado para a etapa 6. Mantido vazio de propósito: nenhuma dependência é adicionada antes de ser usada. -->
+  <ItemGroup>
+    <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
+  </ItemGroup>
+
+</Project>

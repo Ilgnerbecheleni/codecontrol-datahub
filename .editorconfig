@@ -14,12 +14,11 @@ indent_size = 2
 dotnet_diagnostic.CA1716.severity = none
 dotnet_diagnostic.CA1000.severity = none
 dotnet_diagnostic.CA1720.severity = none
+# "Permission" é termo do domínio de segurança.
+dotnet_diagnostic.CA1711.severity = none
 
 [tests/**.cs]
 # Nomes de teste no estilo Metodo_Cenario_Resultado.
 dotnet_diagnostic.CA1707.severity = none
-
-[src/*Migrations*/Migrations/**.cs]
-# Código gerado pelo EF Core.
-generated_code = true
-dotnet_analyzer_diagnostic.severity = none
+# Testes curtos: o cancelamento do xUnit não é necessário em cada chamada.
+dotnet_diagnostic.xUnit1051.severity = none
