@@ -52,6 +52,42 @@ jobs:
           Write-Host "Código de saída: $($p.ExitCode)"
           exit $p.ExitCode
 
+      # Etapa 2: o motor roda no serviço do Windows real e a interface conversa com ele por Named Pipe.
+      - name: Publicar e instalar o serviço do Windows
+        shell: pwsh
+        run: |
+          dotnet publish src/CodeControl.Service -c Release -r win-x64 --self-contained false -o "$env:RUNNER_TEMP/datahub-service"
+          $data = Join-Path $env:RUNNER_TEMP "datahub-dados"
+          ./scripts/install-service.ps1 -ExePath "$env:RUNNER_TEMP/datahub-service/CodeControl.DataHub.Service.exe" -DataDir $data
+          "DATAHUB_DATA=$data" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Get-Service CodeControlDataHub | Format-List Name, Status, StartType
+
+      - name: Teste de fumaça com o serviço do Windows
+        shell: pwsh
+        run: |
+          $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
+          $out = Join-Path $PWD "smoke-output/servico"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service" -PassThru -Wait
+          if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
+          Write-Host "Código de saída da interface: $($p.ExitCode)"
+          # Fechar a interface não pode parar a aquisição.
+          Start-Sleep -Seconds 2
+          $status = (Get-Service CodeControlDataHub).Status
+          Write-Host "Serviço após fechar a interface: $status"
+          if ($status -ne "Running") { exit 1 }
+          exit $p.ExitCode
+
+      - name: Log do serviço e desinstalação
+        if: always()
+        shell: pwsh
+        run: |
+          $failed = $false
+          try { ./scripts/uninstall-service.ps1 } catch { Write-Host "Falha ao desinstalar: $_"; $failed = $true }
+          if ($env:DATAHUB_DATA -and (Test-Path "$env:DATAHUB_DATA/logs")) {
+            Get-ChildItem "$env:DATAHUB_DATA/logs" -Filter "service*" | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_.FullName -Tail 80 }
+          }
+          if ($failed) { exit 1 }
+
       - name: Publicar capturas como artefato
         if: always()
         uses: actions/upload-artifact@v5

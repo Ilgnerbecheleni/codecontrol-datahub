@@ -1,3 +1,5 @@
+using CodeControl.Contracts;
+using CodeControl.Contracts.Ipc;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
@@ -8,27 +10,38 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 
-// CodeControl DataHub - serviço de aquisição.
+// CodeControl DataHub - serviço de aquisição (hospeda o motor e atende a interface por Named Pipes).
 // Desenvolvimento: `dotnet run --project src/CodeControl.Service` (modo console, Ctrl+C para parar).
-// Produção: registrado como Windows Service (etapa 2 traz instalação e comunicação por Named Pipes).
+// Produção: instalado como serviço do Windows por scripts/install-service.ps1.
+// Argumentos: --data-dir <pasta>  --pipe-name <nome>  --debug
 var paths = AppPaths.Resolve(args);
-Log.Logger = LoggingSetup.Create(paths.Logs, "service", memorySink: null);
+var memorySink = new InMemoryLogSink();
+Log.Logger = LoggingSetup.Create(paths.Logs, "service", memorySink, debug: args.Contains("--debug"));
 
 try
 {
     var builder = Host.CreateApplicationBuilder(args);
-    builder.Services.AddWindowsService(o => o.ServiceName = "CodeControl DataHub");
+    builder.Services.AddWindowsService(o => o.ServiceName = "CodeControlDataHub");
     builder.Services.AddSerilog();
+    builder.Services.AddSingleton<ILogFeed>(memorySink);
     builder.Services.AddInfrastructure(paths);
     builder.Services.AddConfigStorage(paths.ConfigDatabase);
     builder.Services.AddRuntime(o =>
     {
         o.AutoStart = true;
-        o.HostDescription = "Serviço";
+        o.RestoreLastState = true;
+        o.HostKind = RuntimeHostKind.Service;
+        o.HostDescription = "Serviço do Windows";
+    });
+    builder.Services.AddRuntimePipeServer(o =>
+    {
+        o.PipeName = RuntimeProtocol.ResolvePipeName(args);
+        o.DataDirectory = paths.Root;
     });
 
     using var host = builder.Build();
     host.Services.GetRequiredService<ConfigDatabaseMigrator>().Migrate();
+    Log.Information("Serviço CodeControl DataHub iniciando. Dados em {DataDir}.", paths.Root);
     await host.RunAsync();
     return 0;
 }

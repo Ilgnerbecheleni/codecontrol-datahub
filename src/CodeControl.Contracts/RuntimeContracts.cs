@@ -4,9 +4,34 @@ using CodeControl.Core.Values;
 namespace CodeControl.Contracts;
 
 // Contratos entre a interface (Desktop) e o motor de aquisição (Runtime).
-// Na etapa 1 o Runtime roda no mesmo processo da interface; na etapa 2 ele passa para o
-// CodeControl.Service e estes mesmos contratos trafegam por Named Pipes. Por isso são só
+// O motor pode rodar no CodeControl.Service (padrão a partir da etapa 2, acesso por Named Pipes)
+// ou dentro da própria interface (modo integrado). Estes contratos são os mesmos nos dois casos:
 // records imutáveis (fáceis de serializar) e uma interface assíncrona.
+
+/// <summary>Onde o motor de aquisição está executando.</summary>
+public enum RuntimeHostKind
+{
+    /// <summary>No processo da interface: fechar a interface para a coleta.</summary>
+    Embedded,
+
+    /// <summary>No serviço do Windows, acessado por Named Pipes: a coleta continua sem a interface.</summary>
+    Service,
+}
+
+/// <summary>Estado da ligação entre a interface e o motor (sempre conectado no modo integrado).</summary>
+public sealed record RuntimeConnectionInfo(
+    RuntimeHostKind Kind,
+    bool IsConnected,
+    string Endpoint,
+    string? ServerVersion,
+    int? ServerProcessId,
+    DateTimeOffset? ServerStartedAt,
+    double? LastRoundTripMs,
+    long Reconnects,
+    string? LastError);
+
+/// <summary>Resultado de "Testar conexão" (leitura única, fora do ciclo de aquisição).</summary>
+public sealed record ConnectionTestResult(bool Success, string Message, double? ElapsedMs, int GoodValues, int BadValues);
 
 public enum AcquisitionState
 {
@@ -77,6 +102,8 @@ public interface IRuntimeClient
     /// <summary>Indica onde o motor roda (ex.: "Integrado à interface" ou "Serviço do Windows").</summary>
     string HostDescription { get; }
 
+    RuntimeHostKind HostKind { get; }
+
     event EventHandler<AcquisitionStateChangedEventArgs>? StateChanged;
 
     Task StartAsync(CancellationToken ct = default);
@@ -93,6 +120,14 @@ public interface IRuntimeClient
     IReadOnlyList<DeviceRuntimeStatus> GetDeviceStatuses();
 
     RuntimeStatistics GetStatistics();
+
+    RuntimeConnectionInfo GetConnectionInfo();
+
+    /// <summary>
+    /// Conecta ao dispositivo, lê as variáveis uma vez e desconecta. Executado pelo motor (no serviço,
+    /// quando for o caso): a interface nunca abre comunicação com equipamentos.
+    /// </summary>
+    Task<ConnectionTestResult> TestConnectionAsync(Guid deviceId, CancellationToken ct = default);
 }
 
 public enum LogSeverity

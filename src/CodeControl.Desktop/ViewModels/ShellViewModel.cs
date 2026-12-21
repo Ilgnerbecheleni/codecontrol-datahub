@@ -144,6 +144,10 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
 
     public string RuntimeHostText => _runtime.HostDescription;
 
+    /// <summary>Falso quando a interface perdeu a conexão com o serviço (o motor pode continuar rodando lá).</summary>
+    [ObservableProperty]
+    private bool _runtimeConnected = true;
+
     public void Start()
     {
         foreach (var key in _layout.Current.OpenDocuments.Distinct())
@@ -408,6 +412,12 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
     {
         _tick++;
         ClockText = DateTime.Now.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.CurrentCulture);
+        RuntimeConnected = _runtime.GetConnectionInfo().IsConnected;
+        OnPropertyChanged(nameof(RuntimeHostText));
+        if (AcquisitionState != _runtime.State)
+        {
+            OnAcquisitionStateChanged();
+        }
         Logs.Flush();
 
         var statuses = _runtime.GetDeviceStatuses();

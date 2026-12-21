@@ -7,7 +7,9 @@ using CodeControl.Contracts;
 using CodeControl.Desktop.Services;
 using CodeControl.Desktop.ViewModels;
 using CodeControl.Desktop.Views;
+using CodeControl.Application.Security;
 using CodeControl.Infrastructure;
+using CodeControl.Infrastructure.Ipc;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Runtime;
@@ -42,17 +44,35 @@ public partial class App
 
         try
         {
-            var paths = smokeTest?.Paths ?? AppPaths.Resolve(e.Args);
+            // 1) Onde está o motor? Procura o serviço do Windows; sem ele, usa o motor integrado.
+            var selection = RuntimeSelection.Parse(e.Args);
+            var server = selection.Mode == RuntimeMode.Embedded ? null : await PipeRuntimeClient.ProbeAsync(selection.PipeName, TimeSpan.FromSeconds(1.5));
+            var useService = server is not null || selection.Mode == RuntimeMode.Service;
+
+            // 2) Mesma pasta de dados do serviço (o cadastro é compartilhado), salvo se o usuário indicou outra.
+            var explicitDataDir = e.Args.Contains("--data-dir") || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(AppPaths.EnvironmentVariable));
+            var paths = smokeTest?.Paths
+                        ?? (!explicitDataDir && server is { DataDirectory.Length: > 0 } ? new AppPaths(server.DataDirectory) : AppPaths.Resolve(e.Args));
             var memorySink = new InMemoryLogSink();
             Log.Logger = LoggingSetup.Create(paths.Logs, "desktop", memorySink, debug: e.Args.Contains("--debug"));
 
             DispatcherUnhandledException += OnDispatcherUnhandledException;
             TaskScheduler.UnobservedTaskException += (_, args) => Log.Error(args.Exception, "Exceção não observada em tarefa assíncrona.");
 
-            _host = BuildHost(e.Args, paths, memorySink, smokeTest is null ? LayoutStore.DefaultPath : Path.Combine(paths.Root, "layout.json"));
+            var description = useService ? null
+                : selection.Mode == RuntimeMode.Embedded ? "Integrado à interface" : "Integrado à interface (serviço não encontrado)";
+            _host = BuildHost(e.Args, paths, memorySink, smokeTest is null ? LayoutStore.DefaultPath : Path.Combine(paths.Root, "layout.json"), useService ? selection.PipeName : null, description);
 
             await Task.Run(() => _host.Services.GetRequiredService<ConfigDatabaseMigrator>().Migrate());
             await _host.StartAsync();
+            if (_host.Services.GetService<PipeRuntimeClient>() is { } client)
+            {
+                await client.ConnectAsync();
+            }
+
+            Log.Information(
+                useService ? "Motor de aquisição: serviço do Windows (pipe {Pipe})." : "Motor de aquisição: integrado à interface (pipe {Pipe} sem resposta ou modo integrado).",
+                selection.PipeName);
 
             var notifier = _host.Services.GetRequiredService<IConfigurationChangeNotifier>();
             var runtime = _host.Services.GetRequiredService<IRuntimeClient>();
@@ -99,15 +119,32 @@ public partial class App
         }
     }
 
-    private static IHost BuildHost(string[] args, AppPaths paths, InMemoryLogSink memorySink, string layoutFile)
+    private static IHost BuildHost(string[] args, AppPaths paths, InMemoryLogSink memorySink, string layoutFile, string? servicePipe, string? embeddedDescription)
     {
         var builder = Host.CreateApplicationBuilder(args);
         builder.Services.AddSerilog();
-        builder.Services.AddSingleton<ILogFeed>(memorySink);
         builder.Services.AddInfrastructure(paths);
         builder.Services.AddConfigStorage(paths.ConfigDatabase);
         builder.Services.AddApplication();
-        builder.Services.AddRuntime(o => o.HostDescription = "Integrado à interface");
+        if (servicePipe is not null)
+        {
+            // Motor no serviço: a interface só tem o cliente do pipe (nenhum driver de comunicação ativo aqui).
+            builder.Services.AddSingleton(sp => new PipeRuntimeClient(
+                new PipeRuntimeClientOptions
+                {
+                    PipeName = servicePipe,
+                    CurrentUser = () => sp.GetRequiredService<IUserSession>().Current?.UserName,
+                },
+                sp.GetRequiredService<ILogger<PipeRuntimeClient>>()));
+            builder.Services.AddSingleton<IRuntimeClient>(sp => sp.GetRequiredService<PipeRuntimeClient>());
+            builder.Services.AddSingleton<ILogFeed>(sp => new CompositeLogFeed(memorySink, sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddProtocolCatalog();
+        }
+        else
+        {
+            builder.Services.AddSingleton<ILogFeed>(memorySink);
+            builder.Services.AddRuntime(o => o.HostDescription = embeddedDescription ?? "Integrado à interface");
+        }
 
         builder.Services.AddSingleton<ThemeService>();
         builder.Services.AddSingleton(sp => new LayoutStore(sp.GetRequiredService<ILogger<LayoutStore>>(), layoutFile));
@@ -169,7 +206,14 @@ public partial class App
             {
                 // Encerramento seguro: o RuntimeHostedService para a aquisição e fecha as conexões.
                 await _host.StopAsync(TimeSpan.FromSeconds(10));
-                _host.Dispose();
+                if (_host is IAsyncDisposable asyncHost)
+                {
+                    await asyncHost.DisposeAsync(); // o cliente do pipe só tem descarte assíncrono
+                }
+                else
+                {
+                    _host.Dispose();
+                }
             }
         }
         catch (Exception ex)

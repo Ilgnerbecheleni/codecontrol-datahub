@@ -430,6 +430,9 @@
                 <DockPanel Margin="12,0" LastChildFill="False">
                     <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Estado do motor de aquisição e onde ele executa">
                         <Ellipse x:Name="StatusDot" Width="7" Height="7" Style="{StaticResource AcquisitionDot}" VerticalAlignment="Center" />
+                        <TextBlock Text="&#xE7BA;" Style="{StaticResource Text.Icon}" FontSize="11" Margin="6,0,0,0" Foreground="{DynamicResource Brush.Danger}"
+                                   ToolTip="Sem conexão com o serviço. A interface tenta reconectar automaticamente."
+                                   Visibility="{Binding RuntimeConnected, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
                         <TextBlock Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center">
                             <Run Text="{Binding AcquisitionText, Mode=OneWay}" /><Run Text=" · " Foreground="{DynamicResource Brush.TextMuted}" /><Run Text="{Binding RuntimeHostText, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" />
                         </TextBlock>
