@@ -59,6 +59,35 @@ public static class ValueConverter
             : Bad("Conversão de engenharia produziu um valor inválido.");
     }
 
+    /// <summary>
+    /// Escrita: converte o valor de engenharia digitado pelo operador no valor bruto do tipo da variável.
+    /// Retorna a mensagem de erro (em português) quando o valor não cabe no tipo.
+    /// </summary>
+    public static (VariableValue Raw, string? Error) ToRaw(Variable variable, VariableValue engineering)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        switch (variable.DataType)
+        {
+            case DataType.Boolean:
+                return engineering.AsDouble() is { } b ? (VariableValue.FromBoolean(b != 0), null) : (VariableValue.None, "Informe verdadeiro ou falso.");
+            case DataType.String:
+                return engineering.Kind == ValueKind.Text ? (engineering, null) : (VariableValue.FromText(engineering.ToString()), null);
+            case DataType.DateTime:
+                return (VariableValue.None, "Escrita de data/hora não é suportada.");
+        }
+
+        if (engineering.AsDouble() is not { } number || !double.IsFinite(number))
+        {
+            return (VariableValue.None, "Informe um número válido.");
+        }
+
+        var raw = EngineeringScaling.Invert(variable, number);
+        var typed = double.IsFinite(raw) ? CoerceToType(variable.DataType, raw) : null;
+        return typed is { } value
+            ? (VariableValue.FromNumber(value), null)
+            : (VariableValue.None, $"O valor {number} resulta em {raw} bruto, fora da faixa do tipo {variable.DataType}.");
+    }
+
     /// <summary>Ajusta o bruto ao tipo: inteiros são arredondados; fora da faixa retorna nulo.</summary>
     public static double? CoerceToType(DataType type, double value)
     {

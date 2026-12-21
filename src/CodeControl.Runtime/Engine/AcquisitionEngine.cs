@@ -87,6 +87,56 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
         return await new ConnectionTester(_drivers).TestAsync(device, variables, ct).ConfigureAwait(false);
     }
 
+    public async Task<WriteValueResult> WriteValueAsync(Guid variableId, VariableValue value, string user, CancellationToken ct = default)
+    {
+        // Sempre relê o cadastro: a interface pode estar desatualizada, e a regra vale no motor.
+        var variable = await _variables.GetAsync(variableId, ct).ConfigureAwait(false);
+        if (variable is null)
+        {
+            return new WriteValueResult(false, "Variável não encontrada.");
+        }
+
+        if (!variable.AllowWrite)
+        {
+            return new WriteValueResult(false, $"A variável '{variable.Name}' é somente leitura. Libere a escrita no cadastro da variável.");
+        }
+
+        if (!variable.Enabled)
+        {
+            return new WriteValueResult(false, $"A variável '{variable.Name}' está desabilitada.");
+        }
+
+        var (raw, error) = ValueConverter.ToRaw(variable, value);
+        if (error is not null)
+        {
+            return new WriteValueResult(false, error);
+        }
+
+        DeviceWorker? worker;
+        lock (_workers)
+        {
+            _workers.TryGetValue(variable.DeviceId, out worker);
+        }
+
+        if (worker is null || _state != AcquisitionState.Running)
+        {
+            return new WriteValueResult(false, "A aquisição precisa estar em execução e o dispositivo conectado para escrever.");
+        }
+
+        try
+        {
+            await worker.WriteAsync(variable, raw, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            LogWriteFailed(_logger, ex, variable.Name, user);
+            return new WriteValueResult(false, $"Falha na escrita: {ex.Message}");
+        }
+
+        LogWritten(_logger, variable.Name, value.ToString(), raw.ToString(), user);
+        return new WriteValueResult(true, $"Valor {value.Format(variable.Decimals)} gravado em '{variable.Name}'.");
+    }
+
     public async Task StartAsync(CancellationToken ct = default)
     {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
@@ -235,7 +285,7 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
             else
             {
                 var state = !device.Enabled ? DeviceConnectionState.Disabled : DeviceConnectionState.Disconnected;
-                result.Add(new DeviceRuntimeStatus(device.Id, device.Name, device.Protocol, state, null, null, 0, 0, null));
+                result.Add(new DeviceRuntimeStatus(device.Id, device.Name, device.Protocol, state, null, null, 0, 0, null, null, DeviceEndpoint.Describe(device)));
             }
         }
 
@@ -498,4 +548,10 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
             return new ConfigurationView(devices, pairs, byDevice);
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Escrita em '{VariableName}' gravada: {Value} (bruto {Raw}) por {User}.")]
+    private static partial void LogWritten(ILogger logger, string variableName, string value, string raw, string user);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Escrita em '{VariableName}' por {User} falhou.")]
+    private static partial void LogWriteFailed(ILogger logger, Exception exception, string variableName, string user);
 }

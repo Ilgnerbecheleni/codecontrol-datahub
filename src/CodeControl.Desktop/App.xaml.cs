@@ -12,6 +12,7 @@ using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Ipc;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
+using CodeControl.Protocols.Modbus;
 using CodeControl.Runtime;
 using CodeControl.Storage;
 using CodeControl.Storage.Sqlite;
@@ -139,11 +140,13 @@ public partial class App
             builder.Services.AddSingleton<IRuntimeClient>(sp => sp.GetRequiredService<PipeRuntimeClient>());
             builder.Services.AddSingleton<ILogFeed>(sp => new CompositeLogFeed(memorySink, sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddProtocolCatalog();
+            builder.Services.AddModbus();
         }
         else
         {
             builder.Services.AddSingleton<ILogFeed>(memorySink);
             builder.Services.AddRuntime(o => o.HostDescription = embeddedDescription ?? "Integrado à interface");
+            builder.Services.AddModbus();
         }
 
         builder.Services.AddSingleton<ThemeService>();
@@ -162,6 +165,7 @@ public partial class App
         builder.Services.AddTransient<SettingsViewModel>();
         builder.Services.AddTransient<DeviceEditorViewModel>();
         builder.Services.AddTransient<VariableEditorViewModel>();
+        builder.Services.AddTransient<WriteValueViewModel>();
         return builder.Build();
     }
 

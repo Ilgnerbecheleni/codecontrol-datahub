@@ -1,9 +1,20 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Reservado para a etapa 3. Mantido vazio de propósito: nenhuma dependência é adicionada antes de ser usada. -->
+  <!--
+    Driver Modbus TCP e RTU com implementação própria do protocolo (ver docs/Protocols.md, "Por que
+    implementação própria"). Única dependência externa: System.IO.Ports (Microsoft, MIT) para a serial.
+  -->
   <ItemGroup>
     <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
     <ProjectReference Include="..\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CodeControl.UnitTests" />
   </ItemGroup>
 
 </Project>

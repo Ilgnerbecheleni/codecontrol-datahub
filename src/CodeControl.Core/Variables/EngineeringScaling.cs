@@ -17,6 +17,18 @@ public static class EngineeringScaling
         };
     }
 
+    /// <summary>Operação inversa (engenharia → bruto), usada na escrita.</summary>
+    public static double Invert(Variable variable, double engineering)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        return variable.ScalingMode switch
+        {
+            ScalingMode.FactorOffset => (engineering - variable.Offset) / variable.Factor,
+            ScalingMode.Linear => ApplyLinear(engineering, variable.EngineeringMin, variable.EngineeringMax, variable.RawMin, variable.RawMax),
+            _ => engineering,
+        };
+    }
+
     /// <summary>ValorFinal = (ValorBruto × Fator) + Offset.</summary>
     public static double ApplyFactorOffset(double raw, double factor, double offset) => (raw * factor) + offset;
 

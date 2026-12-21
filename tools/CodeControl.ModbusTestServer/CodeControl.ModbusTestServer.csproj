@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Ferramenta de desenvolvimento/teste: um escravo Modbus TCP com valores que variam, para testar o
+    DataHub sem hardware. NÃO faz parte do produto instalado. Usa FluentModbus (MIT) como servidor,
+    uma implementação independente do driver do DataHub.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>CodeControl.ModbusTestServer</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FluentModbus" Version="5.3.2" />
+  </ItemGroup>
+
+</Project>

@@ -17,6 +17,7 @@
             <conv:LogSeverityToBrushConverter x:Key="SeverityToBrush" />
             <conv:DisplayTextConverter x:Key="DisplayText" />
             <conv:FractionToStarConverter x:Key="FractionToStar" />
+            <conv:InvertBoolConverter x:Key="InvertBool" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

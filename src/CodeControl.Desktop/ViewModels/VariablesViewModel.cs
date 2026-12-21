@@ -211,7 +211,7 @@ public sealed partial class MonitoringViewModel(
     private Option<DataQuality?>? _selectedQuality;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CopyValueCommand), nameof(EditCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CopyValueCommand), nameof(EditCommand), nameof(WriteValueCommand))]
     private VariableRow? _selected;
 
     [ObservableProperty]
@@ -257,6 +257,23 @@ public sealed partial class MonitoringViewModel(
     }
 
     private bool HasSelection() => Selected is not null;
+
+    private bool CanWriteValue() => Selected?.Variable.AllowWrite == true;
+
+    /// <summary>Escrita controlada (só variáveis com escrita liberada no cadastro).</summary>
+    [RelayCommand(CanExecute = nameof(CanWriteValue))]
+    private async Task WriteValueAsync()
+    {
+        if (Selected is not { } row || await VariableService.GetAsync(row.Id) is not { } fresh)
+        {
+            return;
+        }
+
+        if (dialogs.WriteValue(fresh, row.DeviceName, row.ValueText) is { } message)
+        {
+            dialogs.ShowInfo("Valor gravado", message);
+        }
+    }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void CopyValue()

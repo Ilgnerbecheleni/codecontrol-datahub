@@ -5,6 +5,7 @@ using CodeControl.Core.Simulation;
 using CodeControl.Core.Variables;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Paths;
+using CodeControl.Protocols.Modbus;
 using CodeControl.Runtime;
 using CodeControl.Storage;
 using CodeControl.Storage.Sqlite;
@@ -42,6 +43,7 @@ public sealed class TestEnvironment : IAsyncDisposable
         services.AddConfigStorage(paths.ConfigDatabase);
         services.AddApplication();
         services.AddRuntime();
+        services.AddModbus();
         configure?.Invoke(services);
         var provider = services.BuildServiceProvider();
         provider.GetRequiredService<ConfigDatabaseMigrator>().Migrate();

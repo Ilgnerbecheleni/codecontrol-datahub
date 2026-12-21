@@ -42,12 +42,21 @@ jobs:
         shell: pwsh
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
+      # Etapa 3: escravo Modbus TCP de teste (ferramenta em tools/) para a interface e o serviço lerem de verdade.
+      - name: Iniciar servidor Modbus de teste
+        shell: pwsh
+        run: |
+          $exe = "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe"
+          Start-Process -FilePath $exe -ArgumentList "--port", "1502" -RedirectStandardOutput "$env:RUNNER_TEMP/modbus-test.log"
+          Start-Sleep -Seconds 2
+          Get-Content "$env:RUNNER_TEMP/modbus-test.log"
+
       - name: Teste de fumaça da interface (WPF)
         shell: pwsh
         run: |
           $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
           $out = Join-Path $PWD "smoke-output"
-          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"" -PassThru -Wait
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--modbus-test", "127.0.0.1:1502" -PassThru -Wait
           if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
           Write-Host "Código de saída: $($p.ExitCode)"
           exit $p.ExitCode
@@ -67,7 +76,7 @@ jobs:
         run: |
           $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
           $out = Join-Path $PWD "smoke-output/servico"
-          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service" -PassThru -Wait
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service", "--modbus-test", "127.0.0.1:1502" -PassThru -Wait
           if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
           Write-Host "Código de saída da interface: $($p.ExitCode)"
           # Fechar a interface não pode parar a aquisição.

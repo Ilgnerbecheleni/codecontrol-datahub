@@ -133,6 +133,12 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
         return response.Test ?? new ConnectionTestResult(false, "O serviço não retornou o resultado do teste.", null, 0, 0);
     }
 
+    public async Task<WriteValueResult> WriteValueAsync(Guid variableId, VariableValue value, string user, CancellationToken ct = default)
+    {
+        var response = await SendAsync(RuntimeCommand.Write, ct, variableId: variableId, value: value).ConfigureAwait(false);
+        return response.Write ?? new WriteValueResult(false, response.Error ?? "O serviço não retornou o resultado da escrita.");
+    }
+
     public IReadOnlyList<VariableSnapshot> GetVariableSnapshots()
     {
         var last = _last;
@@ -210,7 +216,8 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
         await PollOnceAsync(ct).ConfigureAwait(false);
     }
 
-    private async Task<RuntimeResponse> SendAsync(RuntimeCommand command, CancellationToken ct, long logsAfter = 0, Guid? deviceId = null)
+    private async Task<RuntimeResponse> SendAsync(
+        RuntimeCommand command, CancellationToken ct, long logsAfter = 0, Guid? deviceId = null, Guid? variableId = null, VariableValue? value = null)
     {
         if (!_connected)
         {
@@ -221,7 +228,7 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
             }
         }
 
-        var request = new RuntimeRequest(RuntimeProtocol.Version, Interlocked.Increment(ref _nextId), command, _options.CurrentUser(), logsAfter, deviceId);
+        var request = new RuntimeRequest(RuntimeProtocol.Version, Interlocked.Increment(ref _nextId), command, _options.CurrentUser(), logsAfter, deviceId, variableId, value);
         await _io.WaitAsync(ct).ConfigureAwait(false);
         try
         {

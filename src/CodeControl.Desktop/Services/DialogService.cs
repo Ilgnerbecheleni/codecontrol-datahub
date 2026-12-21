@@ -20,6 +20,9 @@ public interface IDialogService
 
     /// <summary>Abre o editor de variável. Retorna a variável salva ou null se cancelado.</summary>
     Task<Variable?> EditVariableAsync(Variable? variable, Guid? deviceId);
+
+    /// <summary>Abre a escrita controlada de valor. Retorna a mensagem de sucesso ou null se cancelado.</summary>
+    string? WriteValue(Variable variable, string deviceName, string currentValue);
 }
 
 public sealed class DialogService(IServiceProvider services) : IDialogService
@@ -55,6 +58,15 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         var window = new VariableEditorWindow { DataContext = vm, Owner = ActiveWindow() };
         vm.CloseRequested += (_, ok) => CloseDialog(window, ok);
         return window.ShowDialog() == true ? vm.Saved : null;
+    }
+
+    public string? WriteValue(Variable variable, string deviceName, string currentValue)
+    {
+        var vm = services.GetRequiredService<WriteValueViewModel>();
+        vm.Initialize(variable, deviceName, currentValue);
+        var window = new WriteValueWindow { DataContext = vm, Owner = ActiveWindow() };
+        vm.CloseRequested += (_, ok) => CloseDialog(window, ok);
+        return window.ShowDialog() == true ? vm.ResultMessage : null;
     }
 
     /// <summary>Fecha o diálogo uma única vez (o botão Cancelar com IsCancel e o comando podem disparar juntos).</summary>

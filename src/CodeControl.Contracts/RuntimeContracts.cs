@@ -73,10 +73,25 @@ public sealed record DeviceRuntimeStatus(
     double? LastResponseTimeMs,
     long TotalReads,
     long TotalErrors,
-    string? LastError)
+    string? LastError,
+    DeviceTraffic? Traffic = null,
+    string? Endpoint = null)
 {
     public double SuccessRate => TotalReads + TotalErrors == 0 ? 0 : 100.0 * TotalReads / (TotalReads + TotalErrors);
 }
+
+/// <summary>Contadores de tráfego de um dispositivo (protocolos que os informam, como o Modbus).</summary>
+public sealed record DeviceTraffic(
+    long Requests,
+    long Responses,
+    long Timeouts,
+    long Exceptions,
+    long BytesSent,
+    long BytesReceived,
+    string? LastException);
+
+/// <summary>Resultado de uma escrita no equipamento.</summary>
+public sealed record WriteValueResult(bool Success, string Message);
 
 public sealed record RuntimeStatistics(
     AcquisitionState State,
@@ -128,6 +143,13 @@ public interface IRuntimeClient
     /// quando for o caso): a interface nunca abre comunicação com equipamentos.
     /// </summary>
     Task<ConnectionTestResult> TestConnectionAsync(Guid deviceId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Grava um valor de engenharia numa variável com escrita liberada. O motor confere de novo, no cadastro,
+    /// se a variável aceita escrita, converte para o valor bruto e envia pelo driver do dispositivo.
+    /// Quem chama é responsável pela permissão do usuário e pela auditoria (camada Application).
+    /// </summary>
+    Task<WriteValueResult> WriteValueAsync(Guid variableId, VariableValue value, string user, CancellationToken ct = default);
 }
 
 public enum LogSeverity

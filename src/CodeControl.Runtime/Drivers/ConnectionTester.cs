@@ -31,6 +31,12 @@ public sealed class ConnectionTester(IProtocolDriverRegistry drivers)
             await using (driver.ConfigureAwait(false))
             {
                 await driver.ConnectAsync(timeout.Token).ConfigureAwait(false);
+                if (driver.HandlesRequestTimeouts)
+                {
+                    // O driver limita cada requisição; o teste inteiro pode ter várias.
+                    timeout.CancelAfter(Timeout.InfiniteTimeSpan);
+                }
+
                 var enabled = variables.Where(v => v.Enabled).ToList();
                 var results = enabled.Count == 0 ? [] : await driver.ReadAsync(enabled, timeout.Token).ConfigureAwait(false);
                 await driver.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);

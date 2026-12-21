@@ -203,8 +203,8 @@
                         <TextBlock Text="CONFIGURAÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
                         <UniformGrid Columns="3">
                             <StackPanel>
-                                <TextBlock Text="Grupo" Style="{StaticResource InfoLabel}" />
-                                <TextBlock Text="{Binding SelectedDevice.Group, TargetNullValue='—'}" Style="{StaticResource InfoValue}" />
+                                <TextBlock Text="Endereço" Style="{StaticResource InfoLabel}" />
+                                <TextBlock Text="{Binding EndpointText}" Style="{StaticResource InfoValue}" FontFamily="{StaticResource Font.Mono}" ToolTip="{Binding EndpointText}" />
                             </StackPanel>
                             <StackPanel>
                                 <TextBlock Text="Fabricante / modelo" Style="{StaticResource InfoLabel}" />

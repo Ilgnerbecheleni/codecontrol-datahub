@@ -147,14 +147,22 @@
         <DataGrid ItemsSource="{Binding Devices}">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Dispositivo" Binding="{Binding Name}" Width="1.5*" MinWidth="165" ElementStyle="{StaticResource Cell.Text}" />
-                <DataGridTextColumn Header="Protocolo" Binding="{Binding Protocol}" Width="100" ElementStyle="{StaticResource Cell.Muted}" />
+                <DataGridTextColumn Header="Protocolo" Binding="{Binding Protocol}" Width="115" ElementStyle="{StaticResource Cell.Muted}" />
+                <DataGridTextColumn Header="Endereço" Binding="{Binding Endpoint}" Width="1.3*" MinWidth="150" ElementStyle="{StaticResource Cell.Muted}" />
                 <DataGridTemplateColumn Header="Estado" Width="150" CellTemplate="{StaticResource Template.StateBadge}" SortMemberPath="StateText" />
                 <DataGridTextColumn Header="Última comunicação" Binding="{Binding LastCommunication}" Width="140" ElementStyle="{StaticResource Cell.Number}" />
                 <DataGridTextColumn Header="Resposta" Binding="{Binding ResponseTime}" Width="90" ElementStyle="{StaticResource Cell.Number}" />
                 <DataGridTextColumn Header="Leituras" Binding="{Binding Reads}" Width="90" ElementStyle="{StaticResource Cell.Number}" />
                 <DataGridTextColumn Header="Falhas" Binding="{Binding Errors}" Width="80" ElementStyle="{StaticResource Cell.Number}" />
                 <DataGridTextColumn Header="Sucesso" Binding="{Binding SuccessRate}" Width="80" ElementStyle="{StaticResource Cell.Number}" />
-                <DataGridTextColumn Header="Último erro" Binding="{Binding LastError}" Width="2*" MinWidth="220" ElementStyle="{StaticResource Cell.Muted}" />
+                <DataGridTemplateColumn Header="Req · timeout · exc" Width="140" SortMemberPath="Traffic">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Traffic}" Style="{StaticResource Cell.Number}" ToolTip="{Binding TrafficDetails}" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Último erro" Binding="{Binding LastError}" Width="1.6*" MinWidth="180" ElementStyle="{StaticResource Cell.Muted}" />
             </DataGrid.Columns>
         </DataGrid>
     </DockPanel>

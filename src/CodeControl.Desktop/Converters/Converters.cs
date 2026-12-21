@@ -109,6 +109,14 @@ public sealed class DisplayTextConverter : IValueConverter
 /// Fração 0..1 → GridLength em estrelas, para barras proporcionais sem código na View.
 /// Parâmetro "Rest" devolve o complemento (1 - fração).
 /// </summary>
+/// <summary>Inverte um booleano nos dois sentidos (usado em pares de RadioButton).</summary>
+public sealed class InvertBoolConverter : IValueConverter
+{
+    public object Convert(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
+
+    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => value is not true;
+}
+
 public sealed class FractionToStarConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
