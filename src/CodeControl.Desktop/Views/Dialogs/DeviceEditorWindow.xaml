@@ -100,7 +100,7 @@
                     </UniformGrid>
                     <TextBlock Text="{Binding PendingProtocolsNote}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14" />
 
-                    <StackPanel Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel x:Name="ModbusSection" Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="MODBUS" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
                         <UniformGrid Columns="2" Visibility="{Binding IsModbusTcp, Converter={StaticResource BoolToVisibility}}">
                             <StackPanel Style="{StaticResource Field}">

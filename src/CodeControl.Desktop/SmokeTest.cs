@@ -241,7 +241,7 @@ internal sealed class SmokeTest : IDisposable
         {
             var modbusEditor = services.GetRequiredService<DeviceEditorViewModel>();
             await modbusEditor.InitializeAsync(modbusForEditor);
-            await CaptureDialogAsync(new DeviceEditorWindow { DataContext = modbusEditor, Owner = window }, "33-editor-modbus-tcp.png");
+            await CaptureDialogAsync(new DeviceEditorWindow { DataContext = modbusEditor, Owner = window }, "33-editor-modbus-tcp.png", "ModbusSection");
 
             var modbusVariables = await services.GetRequiredService<VariableService>().ListByDeviceAsync(modbusForEditor.Id);
             var setpoint = modbusVariables.Single(v => v.AllowWrite);
@@ -409,13 +409,19 @@ internal sealed class SmokeTest : IDisposable
         window.Close();
     }
 
-    private async Task CaptureDialogAsync(Window dialog, string file)
+    private async Task CaptureDialogAsync(Window dialog, string file, string? scrollTo = null)
     {
         dialog.WindowStartupLocation = WindowStartupLocation.Manual;
         dialog.Left = 0;
         dialog.Top = 0;
         dialog.Show();
         await Task.Delay(700);
+        if (scrollTo is not null && dialog.FindName(scrollTo) is FrameworkElement target)
+        {
+            target.BringIntoView();
+            await Task.Delay(300);
+        }
+
         await CaptureAsync(dialog, file);
         dialog.Close();
     }
