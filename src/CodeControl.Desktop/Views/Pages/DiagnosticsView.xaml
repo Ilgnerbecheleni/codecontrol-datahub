@@ -1,0 +1,110 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.DiagnosticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="MetricLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
+            <Setter Property="Margin" Value="0,0,0,2" />
+        </Style>
+        <Style x:Key="MetricValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,14" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Diagnósticos" Style="{StaticResource Text.PageTitle}" />
+            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0">
+                <Run Text="Saúde do processo e do motor de aquisição. Motor executando em:" />
+                <Run Text="{Binding HostText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+            </TextBlock>
+        </StackPanel>
+
+        <UniformGrid DockPanel.Dock="Top" Columns="3" Margin="-6,0,-6,12">
+            <Border Style="{StaticResource Border.Card}" Margin="6">
+                <StackPanel>
+                    <TextBlock Text="PROCESSO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <UniformGrid Columns="2">
+                        <StackPanel>
+                            <TextBlock Text="CPU" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding CpuText}" Style="{StaticResource MetricValue}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Memória (working set)" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding MemoryText}" Style="{StaticResource MetricValue}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Memória gerenciada (GC)" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding ManagedMemoryText}" Style="{StaticResource MetricValue}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Threads" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding ThreadsText}" Style="{StaticResource MetricValue}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Tempo em execução" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding UptimeText}" Style="{StaticResource MetricValue}" Margin="0" />
+                        </StackPanel>
+                    </UniformGrid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Border.Card}" Margin="6">
+                <StackPanel>
+                    <TextBlock Text="MOTOR DE AQUISIÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <UniformGrid Columns="2">
+                        <StackPanel>
+                            <TextBlock Text="Estado" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding AcquisitionText}" Style="{StaticResource MetricValue}" FontFamily="{StaticResource Font.UI}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Em execução há" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding AcquisitionUptimeText}" Style="{StaticResource MetricValue}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Taxa" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding RateText}" Style="{StaticResource MetricValue}" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Workers ativos" Style="{StaticResource MetricLabel}" />
+                            <TextBlock Text="{Binding WorkersText}" Style="{StaticResource MetricValue}" />
+                        </StackPanel>
+                    </UniformGrid>
+                    <TextBlock Text="Totais" Style="{StaticResource MetricLabel}" />
+                    <TextBlock Text="{Binding TotalsText}" FontFamily="{StaticResource Font.Mono}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Border.Card}" Margin="6">
+                <StackPanel>
+                    <TextBlock Text="FILA INTERNA (CHANNEL)" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,12" />
+                    <TextBlock Text="Amostras aguardando processamento" Style="{StaticResource MetricLabel}" />
+                    <TextBlock Text="{Binding QueueText}" Style="{StaticResource MetricValue}" Margin="0,0,0,8" />
+                    <ProgressBar Height="6" Minimum="0" Maximum="1" Value="{Binding QueueFraction, Mode=OneWay}" Margin="0,0,0,14"
+                                 Foreground="{DynamicResource Brush.Accent}" Background="{DynamicResource Brush.Surface}" BorderThickness="0" />
+                    <TextBlock Text="Amostras descartadas (fila cheia)" Style="{StaticResource MetricLabel}" />
+                    <TextBlock Text="{Binding DroppedText}" Style="{StaticResource MetricValue}" />
+                    <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap"
+                               Text="A fila é limitada e descarta as amostras mais antigas quando cheia, para nunca bloquear a leitura dos dispositivos." />
+                </StackPanel>
+            </Border>
+        </UniformGrid>
+
+        <TextBlock DockPanel.Dock="Top" Text="Dispositivos" Style="{StaticResource Text.Section}" Margin="0,0,0,8" />
+        <DataGrid ItemsSource="{Binding Devices}">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Dispositivo" Binding="{Binding Name}" Width="1.5*" ElementStyle="{StaticResource Cell.Text}" />
+                <DataGridTextColumn Header="Protocolo" Binding="{Binding Protocol}" Width="100" ElementStyle="{StaticResource Cell.Muted}" />
+                <DataGridTemplateColumn Header="Estado" Width="150" CellTemplate="{StaticResource Template.StateBadge}" SortMemberPath="StateText" />
+                <DataGridTextColumn Header="Última comunicação" Binding="{Binding LastCommunication}" Width="140" ElementStyle="{StaticResource Cell.Number}" />
+                <DataGridTextColumn Header="Resposta" Binding="{Binding ResponseTime}" Width="90" ElementStyle="{StaticResource Cell.Number}" />
+                <DataGridTextColumn Header="Leituras" Binding="{Binding Reads}" Width="90" ElementStyle="{StaticResource Cell.Number}" />
+                <DataGridTextColumn Header="Falhas" Binding="{Binding Errors}" Width="80" ElementStyle="{StaticResource Cell.Number}" />
+                <DataGridTextColumn Header="Sucesso" Binding="{Binding SuccessRate}" Width="80" ElementStyle="{StaticResource Cell.Number}" />
+                <DataGridTextColumn Header="Último erro" Binding="{Binding LastError}" Width="2*" ElementStyle="{StaticResource Cell.Muted}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

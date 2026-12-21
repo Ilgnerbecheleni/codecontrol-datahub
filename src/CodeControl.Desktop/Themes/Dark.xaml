@@ -1,0 +1,53 @@
+<!-- Paleta Dark. Todas as telas usam DynamicResource, então trocar este dicionário troca o tema em tempo real. -->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="Color.Background">#10141B</Color>
+    <Color x:Key="Color.Surface">#171D27</Color>
+    <Color x:Key="Color.Panel">#1E2633</Color>
+    <Color x:Key="Color.PanelHover">#263042</Color>
+    <Color x:Key="Color.Border">#303A49</Color>
+    <Color x:Key="Color.Text">#F1F5F9</Color>
+    <Color x:Key="Color.TextMuted">#94A3B8</Color>
+    <Color x:Key="Color.Input">#131922</Color>
+    <Color x:Key="Color.Selection">#1F3A63</Color>
+    <Color x:Key="Color.Elevated">#232C3B</Color>
+    <Color x:Key="Color.Accent">#2684FF</Color>
+    <Color x:Key="Color.AccentHover">#4A99FF</Color>
+    <Color x:Key="Color.AccentPressed">#1A6FE0</Color>
+    <Color x:Key="Color.Success">#22C55E</Color>
+    <Color x:Key="Color.Danger">#EF4444</Color>
+    <Color x:Key="Color.Warning">#F59E0B</Color>
+    <Color x:Key="Color.Info">#38BDF8</Color>
+    <Color x:Key="Color.Neutral">#64748B</Color>
+
+    <SolidColorBrush x:Key="Brush.Background" Color="{StaticResource Color.Background}" />
+    <SolidColorBrush x:Key="Brush.Surface" Color="{StaticResource Color.Surface}" />
+    <SolidColorBrush x:Key="Brush.Panel" Color="{StaticResource Color.Panel}" />
+    <SolidColorBrush x:Key="Brush.PanelHover" Color="{StaticResource Color.PanelHover}" />
+    <SolidColorBrush x:Key="Brush.Border" Color="{StaticResource Color.Border}" />
+    <SolidColorBrush x:Key="Brush.Text" Color="{StaticResource Color.Text}" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="{StaticResource Color.TextMuted}" />
+    <SolidColorBrush x:Key="Brush.Input" Color="{StaticResource Color.Input}" />
+    <SolidColorBrush x:Key="Brush.Selection" Color="{StaticResource Color.Selection}" />
+    <SolidColorBrush x:Key="Brush.Elevated" Color="{StaticResource Color.Elevated}" />
+    <SolidColorBrush x:Key="Brush.Accent" Color="{StaticResource Color.Accent}" />
+    <SolidColorBrush x:Key="Brush.AccentHover" Color="{StaticResource Color.AccentHover}" />
+    <SolidColorBrush x:Key="Brush.AccentPressed" Color="{StaticResource Color.AccentPressed}" />
+    <SolidColorBrush x:Key="Brush.AccentSoft" Color="#2684FF" Opacity="0.16" />
+    <SolidColorBrush x:Key="Brush.Success" Color="{StaticResource Color.Success}" />
+    <SolidColorBrush x:Key="Brush.SuccessSoft" Color="#22C55E" Opacity="0.15" />
+    <SolidColorBrush x:Key="Brush.Danger" Color="{StaticResource Color.Danger}" />
+    <SolidColorBrush x:Key="Brush.DangerSoft" Color="#EF4444" Opacity="0.15" />
+    <SolidColorBrush x:Key="Brush.Warning" Color="{StaticResource Color.Warning}" />
+    <SolidColorBrush x:Key="Brush.WarningSoft" Color="#F59E0B" Opacity="0.15" />
+    <SolidColorBrush x:Key="Brush.Info" Color="{StaticResource Color.Info}" />
+    <SolidColorBrush x:Key="Brush.Neutral" Color="{StaticResource Color.Neutral}" />
+    <SolidColorBrush x:Key="Brush.NeutralSoft" Color="#64748B" Opacity="0.18" />
+    <SolidColorBrush x:Key="Brush.TextOnAccent" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.Overlay" Color="#000000" Opacity="0.45" />
+
+    <LinearGradientBrush x:Key="Brush.BrandGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#2F8CFF" Offset="0" />
+        <GradientStop Color="#144FC4" Offset="1" />
+    </LinearGradientBrush>
+</ResourceDictionary>

@@ -1,0 +1,82 @@
+<!--
+    Peças visuais compartilhadas pelas telas (badges de qualidade/estado, cabeçalho de página, KPI).
+    Os conversores são declarados aqui de novo porque um StaticResource dentro de um dicionário
+    mesclado só enxerga o próprio dicionário (e os anteriores) no momento do carregamento.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:conv="clr-namespace:CodeControl.Desktop.Converters">
+    <conv:QualityToBrushConverter x:Key="Local.QualityToBrush" />
+    <conv:DeviceStateToBrushConverter x:Key="Local.DeviceStateToBrush" />
+
+    <!-- Badge de qualidade da variável (DataContext = VariableRow). -->
+    <DataTemplate x:Key="Template.QualityBadge">
+        <Border Style="{StaticResource Border.Badge}" Background="{Binding Quality, Converter={StaticResource Local.QualityToBrush}, ConverterParameter=Soft}">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{Binding Quality, Converter={StaticResource Local.QualityToBrush}}" />
+                <TextBlock Text="{Binding QualityText}" Margin="6,0,0,0" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{Binding Quality, Converter={StaticResource Local.QualityToBrush}}" />
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- Badge de estado do dispositivo (DataContext com State + StateText). -->
+    <DataTemplate x:Key="Template.StateBadge">
+        <Border Style="{StaticResource Border.Badge}" Background="{Binding State, Converter={StaticResource Local.DeviceStateToBrush}, ConverterParameter=Soft}">
+            <StackPanel Orientation="Horizontal">
+                <Ellipse Width="6" Height="6" VerticalAlignment="Center" Fill="{Binding State, Converter={StaticResource Local.DeviceStateToBrush}}" />
+                <TextBlock Text="{Binding StateText}" Margin="6,0,0,0" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{Binding State, Converter={StaticResource Local.DeviceStateToBrush}}" />
+            </StackPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- Valor de engenharia em destaque nas tabelas (valor + unidade). -->
+    <DataTemplate x:Key="Template.ValueCell">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <TextBlock Text="{Binding ValueText}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" FontSize="13" />
+            <TextBlock Text="{Binding Unit}" Margin="5,0,0,0" Foreground="{DynamicResource Brush.TextMuted}" FontSize="11" VerticalAlignment="Bottom" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Bolinha de habilitado/desabilitado nas tabelas. -->
+    <DataTemplate x:Key="Template.EnabledCell">
+        <TextBlock x:Name="Icon" Style="{StaticResource Text.Icon}" FontSize="12" Text="&#xE73E;" Foreground="{DynamicResource Brush.Success}" ToolTip="Habilitada" />
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Enabled}" Value="False">
+                <Setter TargetName="Icon" Property="Text" Value="&#xE711;" />
+                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+                <Setter TargetName="Icon" Property="ToolTip" Value="Desabilitada" />
+            </DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <Style x:Key="Text.Kpi" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+    </Style>
+
+    <!-- Ícone em quadrado arredondado (cartões e cabeçalhos). Tag = cor. -->
+    <Style x:Key="Border.IconTile" TargetType="Border">
+        <Setter Property="Width" Value="36" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+    </Style>
+
+    <!-- Barra de ferramentas de página (fica acima das tabelas). -->
+    <Style x:Key="Border.PageToolbar" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="6,4" />
+    </Style>
+
+    <Style x:Key="Separator.Vertical" TargetType="Border">
+        <Setter Property="Width" Value="1" />
+        <Setter Property="Margin" Value="6,6" />
+        <Setter Property="Background" Value="{DynamicResource Brush.Border}" />
+    </Style>
+</ResourceDictionary>

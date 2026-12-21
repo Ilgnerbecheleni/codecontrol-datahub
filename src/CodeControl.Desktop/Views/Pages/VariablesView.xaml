@@ -1,0 +1,95 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.VariablesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="16">
+        <!-- Cabeçalho -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource Button.Primary}" Command="{Binding NewCommand}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                        <TextBlock Text="Nova variável" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Variáveis" Style="{StaticResource Text.PageTitle}" />
+                <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0">
+                    <Run Text="Cadastro de todas as variáveis. Por segurança, toda variável nasce" /><Run Text=" somente leitura" FontWeight="SemiBold" /><Run Text="." />
+                </TextBlock>
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Filtros e ações -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource Border.PageToolbar}" Margin="0,0,0,10">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,8,0" Style="{StaticResource Text.Caption}">
+                    <Run Text="{Binding VisibleCount, Mode=OneWay}" /><Run Text=" de " /><Run Text="{Binding Rows.Count, Mode=OneWay}" /><Run Text=" variáveis" />
+                </TextBlock>
+                <Grid DockPanel.Dock="Left" Width="280" Margin="2,0,8,0">
+                    <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="30,0,8,0" ToolTip="Busca por nome, dispositivo, grupo ou endereço" />
+                    <TextBlock Text="&#xE721;" Style="{StaticResource Text.Icon}" FontSize="12" HorizontalAlignment="Left" Margin="10,0,0,0"
+                               Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False" />
+                    <TextBlock Text="Buscar variáveis…" Margin="31,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False"
+                               Visibility="{Binding Search, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                </Grid>
+                <ComboBox DockPanel.Dock="Left" Width="220" ItemsSource="{Binding DeviceFilters}" SelectedItem="{Binding SelectedDeviceFilter}" DisplayMemberPath="Name" />
+                <Border DockPanel.Dock="Left" Style="{StaticResource Separator.Vertical}" Margin="10,6" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Style="{StaticResource Button.Toolbar}" Command="{Binding EditCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE70F;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                            <TextBlock Text="Editar" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource Button.Toolbar}" Command="{Binding DuplicateCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8C8;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                            <TextBlock Text="Duplicar" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource Button.Toolbar}" Command="{Binding DeleteCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74D;" Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{DynamicResource Brush.Danger}" />
+                            <TextBlock Text="Excluir" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <DataGrid ItemsSource="{Binding View}" SelectedItem="{Binding Selected}" MouseDoubleClick="OnDoubleClick">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="" Width="34" CellTemplate="{StaticResource Template.EnabledCell}" />
+                    <DataGridTextColumn Header="Dispositivo" Binding="{Binding DeviceName}" Width="1.2*" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.6*" ElementStyle="{StaticResource Cell.Text}" />
+                    <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Endereço / sinal" Binding="{Binding Address}" Width="*" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="75" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Unid." Binding="{Binding Unit}" Width="60" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Escala" Binding="{Binding ScalingText}" Width="95" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Intervalo" Binding="{Binding IntervalText}" Width="80" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Histórico" Binding="{Binding HistoryText}" Width="75" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTemplateColumn Header="Valor atual" Width="130" CellTemplate="{StaticResource Template.ValueCell}" SortMemberPath="NumericValue" />
+                    <DataGridTemplateColumn Header="Qualidade" Width="125" CellTemplate="{StaticResource Template.QualityBadge}" SortMemberPath="QualityText" />
+                </DataGrid.Columns>
+                <DataGrid.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Editar…" Command="{Binding EditCommand}" />
+                        <MenuItem Header="Duplicar" Command="{Binding DuplicateCommand}" />
+                        <Separator />
+                        <MenuItem Header="Excluir…" Command="{Binding DeleteCommand}" />
+                    </ContextMenu>
+                </DataGrid.ContextMenu>
+            </DataGrid>
+
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="&#xE8FD;" Style="{StaticResource Text.Icon}" FontSize="32" Foreground="{DynamicResource Brush.TextMuted}" />
+                <TextBlock Text="Nenhuma variável cadastrada" Style="{StaticResource Text.Section}" HorizontalAlignment="Center" Margin="0,12,0,4" />
+                <TextBlock Text="Cadastre um dispositivo e adicione variáveis a ele." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                <Button Style="{StaticResource Button.Primary}" Content="Nova variável" Command="{Binding NewCommand}" HorizontalAlignment="Center" Margin="0,14,0,0" />
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

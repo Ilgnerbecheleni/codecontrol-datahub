@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<IProtocolDriverRegistry, ProtocolDriverRegistry>();
         services.AddSingleton<IProtocolDriverProvider, SimulatorDriverProvider>();
+        services.AddSingleton<ConnectionTester>();
         services.AddSingleton<AcquisitionEngine>();
         services.AddSingleton<IRuntimeClient>(sp => sp.GetRequiredService<AcquisitionEngine>());
         services.AddHostedService<RuntimeHostedService>();

@@ -1,0 +1,203 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using CodeControl.Application;
+using CodeControl.Application.Configuration;
+using CodeControl.Contracts;
+using CodeControl.Desktop.Services;
+using CodeControl.Desktop.ViewModels;
+using CodeControl.Desktop.Views;
+using CodeControl.Infrastructure;
+using CodeControl.Infrastructure.Logging;
+using CodeControl.Infrastructure.Paths;
+using CodeControl.Runtime;
+using CodeControl.Storage;
+using CodeControl.Storage.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Serilog;
+
+namespace CodeControl.Desktop;
+
+/// <summary>
+/// Ponto de entrada. Monta o Generic Host (DI, logs, hosted services) e conduz o fluxo:
+/// primeira execução/login → janela principal → logout ou encerramento.
+/// Na etapa 1 o motor de aquisição roda neste processo; a interface nunca fala com equipamentos:
+/// ela usa apenas <see cref="IRuntimeClient"/>, que na etapa 2 passa a ser atendido pelo serviço via Named Pipes.
+/// </summary>
+public partial class App
+{
+    private IHost? _host;
+    private MainWindow? _mainWindow;
+    private SmokeTest? _smokeTest;
+
+    public IServiceProvider Services => _host?.Services ?? throw new InvalidOperationException("Host não iniciado.");
+
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        base.OnStartup(e);
+        var smokeTest = _smokeTest = SmokeTest.TryParse(e.Args);
+
+        try
+        {
+            var paths = smokeTest?.Paths ?? AppPaths.Resolve(e.Args);
+            var memorySink = new InMemoryLogSink();
+            Log.Logger = LoggingSetup.Create(paths.Logs, "desktop", memorySink, debug: e.Args.Contains("--debug"));
+
+            DispatcherUnhandledException += OnDispatcherUnhandledException;
+            TaskScheduler.UnobservedTaskException += (_, args) => Log.Error(args.Exception, "Exceção não observada em tarefa assíncrona.");
+
+            _host = BuildHost(e.Args, paths, memorySink, smokeTest is null ? LayoutStore.DefaultPath : Path.Combine(paths.Root, "layout.json"));
+
+            await Task.Run(() => _host.Services.GetRequiredService<ConfigDatabaseMigrator>().Migrate());
+            await _host.StartAsync();
+
+            var notifier = _host.Services.GetRequiredService<IConfigurationChangeNotifier>();
+            var runtime = _host.Services.GetRequiredService<IRuntimeClient>();
+            notifier.Changed += async (_, _) =>
+            {
+                try
+                {
+                    await runtime.ReloadConfigurationAsync();
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Falha ao recarregar o cadastro no motor de aquisição.");
+                }
+            };
+
+            var layout = _host.Services.GetRequiredService<LayoutStore>().Load();
+            _host.Services.GetRequiredService<ThemeService>().Apply(layout.Theme);
+            Log.Information("{Product} {Version} iniciado. Dados em {DataDir}.", AppInfo.ProductName, AppInfo.Version, paths.Root);
+
+            if (smokeTest is not null)
+            {
+                var exitCode = await smokeTest.RunAsync(this, _host.Services);
+                smokeTest.Dispose();
+                await ShutdownAsync(exitCode);
+                return;
+            }
+
+            await ShowLoginAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Falha ao iniciar o CodeControl DataHub.");
+            if (smokeTest is not null)
+            {
+                Console.Error.WriteLine(ex);
+                await ShutdownAsync(1);
+                return;
+            }
+
+            MessageBox.Show(
+                $"Não foi possível iniciar o CodeControl DataHub.\n\n{ex.Message}\n\nDetalhes foram gravados no log.",
+                AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Error);
+            await ShutdownAsync(1);
+        }
+    }
+
+    private static IHost BuildHost(string[] args, AppPaths paths, InMemoryLogSink memorySink, string layoutFile)
+    {
+        var builder = Host.CreateApplicationBuilder(args);
+        builder.Services.AddSerilog();
+        builder.Services.AddSingleton<ILogFeed>(memorySink);
+        builder.Services.AddInfrastructure(paths);
+        builder.Services.AddConfigStorage(paths.ConfigDatabase);
+        builder.Services.AddApplication();
+        builder.Services.AddRuntime(o => o.HostDescription = "Integrado à interface");
+
+        builder.Services.AddSingleton<ThemeService>();
+        builder.Services.AddSingleton(sp => new LayoutStore(sp.GetRequiredService<ILogger<LayoutStore>>(), layoutFile));
+        builder.Services.AddSingleton<RuntimeTrend>();
+        builder.Services.AddSingleton<IDialogService, DialogService>();
+        builder.Services.AddSingleton<INavigatorAccessor, NavigatorAccessor>();
+        builder.Services.AddSingleton<LogPanelViewModel>();
+        builder.Services.AddTransient<LoginViewModel>();
+        builder.Services.AddTransient<ShellViewModel>();
+        builder.Services.AddTransient<DashboardViewModel>();
+        builder.Services.AddTransient<DevicesViewModel>();
+        builder.Services.AddTransient<VariablesViewModel>();
+        builder.Services.AddTransient<MonitoringViewModel>();
+        builder.Services.AddTransient<DiagnosticsViewModel>();
+        builder.Services.AddTransient<SettingsViewModel>();
+        builder.Services.AddTransient<DeviceEditorViewModel>();
+        builder.Services.AddTransient<VariableEditorViewModel>();
+        return builder.Build();
+    }
+
+    internal async Task ShowLoginAsync()
+    {
+        var vm = Services.GetRequiredService<LoginViewModel>();
+        await vm.InitializeAsync();
+        var login = new LoginWindow(vm);
+        MainWindow = login;
+        if (login.ShowDialog() == true)
+        {
+            ShowMain();
+        }
+        else
+        {
+            await ShutdownAsync(0);
+        }
+    }
+
+    internal MainWindow ShowMain()
+    {
+        var shell = Services.GetRequiredService<ShellViewModel>();
+        Services.GetRequiredService<INavigatorAccessor>().Navigator = shell;
+        _mainWindow = new MainWindow(shell, Services.GetRequiredService<LayoutStore>(), Services.GetRequiredService<IDialogService>(), Services.GetRequiredService<IRuntimeClient>());
+        shell.LogoutRequested += async (_, _) =>
+        {
+            _mainWindow.CloseForLogout();
+            await ShowLoginAsync();
+        };
+        _mainWindow.ExitRequested += async (_, _) => await ShutdownAsync(0);
+        MainWindow = _mainWindow;
+        _mainWindow.Show();
+        shell.Start();
+        return _mainWindow;
+    }
+
+    internal async Task ShutdownAsync(int exitCode)
+    {
+        try
+        {
+            if (_host is not null)
+            {
+                // Encerramento seguro: o RuntimeHostedService para a aquisição e fecha as conexões.
+                await _host.StopAsync(TimeSpan.FromSeconds(10));
+                _host.Dispose();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Erro ao encerrar o host.");
+        }
+        finally
+        {
+            Log.Information("CodeControl DataHub encerrado.");
+            await Log.CloseAndFlushAsync();
+            Shutdown(exitCode);
+        }
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        // Nunca ocultar: registrar e mostrar. O aplicativo continua rodando (a aquisição segue em background).
+        Log.Error(e.Exception, "Erro não tratado na interface.");
+        e.Handled = true;
+        if (_smokeTest is not null)
+        {
+            // Sem janela modal no teste automatizado: o erro entra no relatório e o teste falha.
+            _smokeTest.RecordFailure($"Exceção não tratada na interface: {e.Exception}");
+            return;
+        }
+
+        MessageBox.Show(
+            $"Ocorreu um erro inesperado na interface:\n\n{e.Exception.Message}\n\nO erro foi registrado no log. A aquisição continua em execução.",
+            AppInfo.ProductName, MessageBoxButton.OK, MessageBoxImage.Error);
+    }
+}

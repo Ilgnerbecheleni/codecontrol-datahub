@@ -1,0 +1,70 @@
+# Integração contínua: compila e testa tudo no Windows (o WPF só executa no Windows),
+# roda o teste de fumaça da interface real e publica as capturas de tela.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md", "docs/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write # necessário só para publicar as capturas no branch ci-screenshots
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restaurar
+        run: dotnet restore CodeControl.DataHub.sln
+
+      - name: Compilar (Release, avisos como erro)
+        run: dotnet build CodeControl.DataHub.sln -c Release --no-restore
+
+      - name: Testes unitários e de integração
+        run: dotnet test --solution CodeControl.DataHub.sln -c Release --no-build
+
+      - name: Teste de fumaça da interface (WPF)
+        shell: pwsh
+        run: |
+          $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
+          $out = Join-Path $PWD "smoke-output"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"" -PassThru -Wait
+          if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
+          Write-Host "Código de saída: $($p.ExitCode)"
+          exit $p.ExitCode
+
+      - name: Publicar capturas como artefato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: smoke-output/
+          if-no-files-found: ignore
+
+      # As capturas também vão para um branch órfão, para poderem ser vistas direto no GitHub.
+      - name: Publicar capturas no branch ci-screenshots
+        if: always() && github.event_name == 'push'
+        shell: pwsh
+        run: |
+          if (-not (Test-Path smoke-output)) { exit 0 }
+          Set-Location smoke-output
+          git init -q -b ci-screenshots
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          "Capturas do teste de fumaça — commit $env:GITHUB_SHA ($env:GITHUB_REF_NAME)" | Out-File -Encoding utf8 README.md
+          git add -A
+          git commit -q -m "Capturas do teste de fumaça ($env:GITHUB_SHA)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-screenshots

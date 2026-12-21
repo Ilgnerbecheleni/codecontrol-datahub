@@ -22,3 +22,7 @@ dotnet_diagnostic.CA1711.severity = none
 dotnet_diagnostic.CA1707.severity = none
 # Testes curtos: o cancelamento do xUnit não é necessário em cada chamada.
 dotnet_diagnostic.xUnit1051.severity = none
+
+[src/CodeControl.Desktop/ViewModels/**.cs]
+# Propriedades usadas em {Binding} precisam ser de instância, mesmo quando não leem estado.
+dotnet_diagnostic.CA1822.severity = none

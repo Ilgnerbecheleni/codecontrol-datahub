@@ -1,0 +1,255 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.DashboardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:CodeControl.Desktop.Controls">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="24,20,24,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- Cabeçalho -->
+            <DockPanel Margin="0,0,0,18">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource Button.Base}" Command="{Binding NewDeviceCommand}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                            <TextBlock Text="Novo dispositivo" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource Button.Base}" Command="{Binding OpenCommand}" CommandParameter="monitoring">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE7F4;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                            <TextBlock Text="Abrir monitoramento" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Visão geral" Style="{StaticResource Text.PageTitle}" />
+                    <TextBlock Style="{StaticResource Text.Muted}" Margin="0,4,0,0">
+                        <Run Text="Estado da aquisição:" />
+                        <Run Text="{Binding AcquisitionText, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Brush.Text}" />
+                        <Run Text=" · indicadores atualizados a cada 0,5 s a partir do motor de aquisição" />
+                    </TextBlock>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Estado vazio: orienta o primeiro uso -->
+            <Border Grid.Row="1" Style="{StaticResource Border.Card}" Padding="28" Margin="0,0,0,18"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Left" Width="64" Height="64" CornerRadius="16" Background="{DynamicResource Brush.BrandGradient}" Margin="0,0,24,0" VerticalAlignment="Top">
+                        <TextBlock Text="&#xE772;" Style="{StaticResource Text.Icon}" FontSize="28" Foreground="White" />
+                    </Border>
+                    <StackPanel>
+                        <TextBlock Text="Comece cadastrando um dispositivo" Style="{StaticResource Text.Section}" FontSize="17" />
+                        <TextBlock Style="{StaticResource Text.Muted}" Margin="0,6,0,14" MaxWidth="720" HorizontalAlignment="Left">
+                            Nesta etapa o protocolo disponível é o <Bold>Simulador</Bold>: ele gera sinais (aleatório, senoide, rampa, pulso, contador e constante)
+                            identificados como simulados, para validar cadastro, aquisição e monitoramento sem hardware. Modbus e MQTT chegam nas próximas etapas.
+                        </TextBlock>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Style="{StaticResource Button.Primary}" Command="{Binding NewDeviceCommand}" Margin="0,0,8,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                                    <TextBlock Text="Cadastrar dispositivo simulado" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource Button.Base}" Command="{Binding OpenCommand}" CommandParameter="devices" Content="Ir para Dispositivos" />
+                        </StackPanel>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Indicadores -->
+            <UniformGrid Grid.Row="2" Columns="5" Margin="-6,0,-6,12">
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource Border.IconTile}">
+                                <TextBlock Text="&#xE772;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                            </Border>
+                            <TextBlock Text="Dispositivos" Style="{StaticResource Text.Muted}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding TotalDevices}" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" />
+                        <TextBlock Style="{StaticResource Text.Caption}">
+                            <Run Text="{Binding OnlineDevices, Mode=OneWay}" Foreground="{DynamicResource Brush.Success}" /><Run Text=" online · " /><Run Text="{Binding OfflineDevices, Mode=OneWay}" Foreground="{DynamicResource Brush.Danger}" /><Run Text=" com falha/offline" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource Border.IconTile}" Background="{DynamicResource Brush.SuccessSoft}">
+                                <TextBlock Text="&#xE8FD;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Success}" />
+                            </Border>
+                            <TextBlock Text="Variáveis" Style="{StaticResource Text.Muted}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding TotalVariables}" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" />
+                        <TextBlock Style="{StaticResource Text.Caption}">
+                            <Run Text="{Binding FailingVariables, Mode=OneWay}" Foreground="{DynamicResource Brush.Warning}" /><Run Text=" com qualidade ruim ou desatualizada" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource Border.IconTile}" Background="{DynamicResource Brush.WarningSoft}">
+                                <TextBlock Text="&#xE9D9;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Warning}" />
+                            </Border>
+                            <TextBlock Text="Leituras por segundo" Style="{StaticResource Text.Muted}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding ReadsPerSecond}" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" />
+                        <TextBlock Style="{StaticResource Text.Caption}">
+                            <Run Text="{Binding TotalReads, Mode=OneWay}" /><Run Text=" leituras desde o início" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource Border.IconTile}" Background="{DynamicResource Brush.NeutralSoft}">
+                                <TextBlock Text="&#xEDA2;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Neutral}" />
+                            </Border>
+                            <TextBlock Text="Armazenamento" Style="{StaticResource Text.Muted}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding StorageUsed}" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" />
+                        <TextBlock Text="configurações, logs e backups locais" Style="{StaticResource Text.Caption}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Style="{StaticResource Border.IconTile}" Background="{DynamicResource Brush.DangerSoft}">
+                                <TextBlock Text="&#xEA8F;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Danger}" />
+                            </Border>
+                            <TextBlock Text="Alarmes ativos" Style="{StaticResource Text.Muted}" />
+                        </DockPanel>
+                        <TextBlock Text="—" Style="{StaticResource Text.Kpi}" Margin="0,-8,0,0" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <TextBlock Text="módulo de alarmes previsto para a etapa 7" Style="{StaticResource Text.Caption}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <!-- Gráficos -->
+            <Grid Grid.Row="3" Margin="0,0,0,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Style="{StaticResource Border.Card}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <TextBlock DockPanel.Dock="Right" Text="últimos 2 minutos" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="Taxa de leituras" Style="{StaticResource Text.Section}" />
+                        </DockPanel>
+                        <controls:TrendChart Height="190" Values="{Binding RateSeries}" Unit="leituras/s"
+                                             Stroke="{DynamicResource Brush.Accent}" GridBrush="{DynamicResource Brush.Border}" LabelBrush="{DynamicResource Brush.TextMuted}" />
+                    </DockPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource Border.Card}">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <TextBlock DockPanel.Dock="Right" Text="por amostra de 1 s" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="Falhas de comunicação" Style="{StaticResource Text.Section}" />
+                        </DockPanel>
+                        <controls:TrendChart Height="190" Values="{Binding ErrorSeries}" Unit="falhas"
+                                             Stroke="{DynamicResource Brush.Danger}" GridBrush="{DynamicResource Brush.Border}" LabelBrush="{DynamicResource Brush.TextMuted}" />
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- Listas -->
+            <Grid Grid.Row="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="1.3*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Style="{StaticResource Border.Card}">
+                    <StackPanel>
+                        <TextBlock Text="Dispositivos por protocolo" Style="{StaticResource Text.Section}" Margin="0,0,0,12" />
+                        <TextBlock Text="Nenhum dispositivo cadastrado." Style="{StaticResource Text.Muted}"
+                                   Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVisibility}}" />
+                        <ItemsControl ItemsSource="{Binding Protocols}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,12">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding Name}" />
+                                        </DockPanel>
+                                        <Grid Height="6" Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="{Binding Fraction, Converter={StaticResource FractionToStar}}" />
+                                                <ColumnDefinition Width="{Binding Fraction, Converter={StaticResource FractionToStar}, ConverterParameter=Rest}" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.ColumnSpan="2" CornerRadius="3" Background="{DynamicResource Brush.Surface}" />
+                                            <Border CornerRadius="3" Background="{DynamicResource Brush.Accent}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource Border.Card}">
+                    <StackPanel>
+                        <TextBlock Text="Dispositivos com problema" Style="{StaticResource Text.Section}" Margin="0,0,0,12" />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding HasProblems, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                            <TextBlock Text="&#xE73E;" Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{DynamicResource Brush.Success}" />
+                            <TextBlock Text="Nenhuma falha de comunicação registrada." Style="{StaticResource Text.Muted}" Margin="8,0,0,0" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding ProblemDevices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,10">
+                                        <Ellipse DockPanel.Dock="Left" Width="8" Height="8" Margin="0,5,10,0" VerticalAlignment="Top"
+                                                 Fill="{Binding RawState, Converter={StaticResource DeviceStateToBrush}}" />
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding State}" Style="{StaticResource Text.Caption}" Margin="8,0,0,0" />
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding LastError}" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" ToolTip="{Binding LastError}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="4" Style="{StaticResource Border.Card}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <TextBlock DockPanel.Dock="Right" Text="do log do aplicativo" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="Eventos recentes" Style="{StaticResource Text.Section}" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding RecentEvents}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" FontFamily="{StaticResource Font.Mono}" FontSize="11"
+                                                   Foreground="{DynamicResource Brush.TextMuted}" Width="62" />
+                                        <Border DockPanel.Dock="Left" Width="3" CornerRadius="1.5" Margin="0,1,10,1"
+                                                Background="{Binding Severity, Converter={StaticResource SeverityToBrush}}" />
+                                        <TextBlock Text="{Binding Message}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Message}" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

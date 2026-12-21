@@ -1,0 +1,313 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CodeControl.Application.Devices;
+using CodeControl.Application.Variables;
+using CodeControl.Core.Devices;
+using CodeControl.Core.Simulation;
+using CodeControl.Core.Variables;
+using CodeControl.Desktop.Converters;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace CodeControl.Desktop.ViewModels;
+
+public sealed record DeviceOption(Guid Id, string Name, ProtocolType Protocol)
+{
+    public override string ToString() => Name;
+}
+
+public sealed partial class VariableEditorViewModel(VariableService variables, DeviceService devices) : ObservableObject
+{
+    private Variable? _original;
+
+    public event EventHandler<bool>? CloseRequested;
+
+    public Variable? Saved { get; private set; }
+
+    public ObservableCollection<string> Errors { get; } = [];
+
+    public ObservableCollection<DeviceOption> Devices { get; } = [];
+
+    public IReadOnlyList<Option<DataType>> DataTypes { get; } =
+        [.. Enum.GetValues<DataType>().Select(t => new Option<DataType>(t, t.ToString()))];
+
+    public IReadOnlyList<Option<ScalingMode>> ScalingModes { get; } =
+        [.. Enum.GetValues<ScalingMode>().Select(m => new Option<ScalingMode>(m, DisplayText.For(m)))];
+
+    public IReadOnlyList<Option<SimulatorSignalType>> Signals { get; } =
+        [.. Enum.GetValues<SimulatorSignalType>().Select(s => new Option<SimulatorSignalType>(s, DisplayText.For(s)))];
+
+    [ObservableProperty]
+    private string _windowTitle = "Nova variável";
+
+    [ObservableProperty]
+    private bool _isNew = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSimulator))]
+    private DeviceOption? _selectedDevice;
+
+    [ObservableProperty]
+    private string _name = string.Empty;
+
+    [ObservableProperty]
+    private string? _description;
+
+    [ObservableProperty]
+    private string? _group;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNumeric), nameof(Preview))]
+    private Option<DataType>? _selectedDataType;
+
+    [ObservableProperty]
+    private string? _address;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string? _unit;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _decimals = "2";
+
+    [ObservableProperty]
+    private string? _minValue;
+
+    [ObservableProperty]
+    private string? _maxValue;
+
+    [ObservableProperty]
+    private string? _acquisitionIntervalMs;
+
+    [ObservableProperty]
+    private string? _staleTimeoutMs;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFactorOffset), nameof(IsLinear), nameof(Preview))]
+    private Option<ScalingMode>? _selectedScaling;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _factor = "1";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _offset = "0";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _rawMin = "0";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _rawMax = "27648";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _engineeringMin = "0";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _engineeringMax = "100";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    private string _previewRaw = "13824";
+
+    [ObservableProperty]
+    private bool _enabled = true;
+
+    [ObservableProperty]
+    private Option<SimulatorSignalType>? _selectedSignal;
+
+    [ObservableProperty]
+    private string _simulationMin = "0";
+
+    [ObservableProperty]
+    private string _simulationMax = "100";
+
+    [ObservableProperty]
+    private string _simulationPeriod = "30";
+
+    [ObservableProperty]
+    private string _simulationFailureRate = "0";
+
+    [ObservableProperty]
+    private string? _auditInfo;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    private bool _isSaving;
+
+    public bool IsSimulator => SelectedDevice?.Protocol == ProtocolType.Simulator;
+
+    public bool IsNumeric => SelectedDataType?.Value.IsNumeric() ?? false;
+
+    public bool IsFactorOffset => SelectedScaling?.Value == ScalingMode.FactorOffset;
+
+    public bool IsLinear => SelectedScaling?.Value == ScalingMode.Linear;
+
+    /// <summary>Pré-visualização da conversão de engenharia com um valor bruto de exemplo.</summary>
+    public string Preview
+    {
+        get
+        {
+            if (!IsNumeric)
+            {
+                return "Conversão de engenharia só se aplica a tipos numéricos.";
+            }
+
+            if (!FormParser.TryParseDouble(PreviewRaw, out var raw))
+            {
+                return "Informe um valor bruto numérico para testar.";
+            }
+
+            var probe = new Variable { ScalingMode = SelectedScaling?.Value ?? ScalingMode.None };
+            if (!FormParser.TryParseDouble(Factor, out var factor) || !FormParser.TryParseDouble(Offset, out var offset) ||
+                !FormParser.TryParseDouble(RawMin, out var rawMin) || !FormParser.TryParseDouble(RawMax, out var rawMax) ||
+                !FormParser.TryParseDouble(EngineeringMin, out var engMin) || !FormParser.TryParseDouble(EngineeringMax, out var engMax))
+            {
+                return "Corrija os parâmetros de conversão.";
+            }
+
+            if (probe.ScalingMode == ScalingMode.Linear && rawMin == rawMax)
+            {
+                return "Bruto mínimo e máximo não podem ser iguais.";
+            }
+
+            probe.Factor = factor;
+            probe.Offset = offset;
+            probe.RawMin = rawMin;
+            probe.RawMax = rawMax;
+            probe.EngineeringMin = engMin;
+            probe.EngineeringMax = engMax;
+            var decimals = int.TryParse(Decimals, out var d) ? Math.Clamp(d, 0, 10) : 2;
+            var result = EngineeringScaling.Apply(probe, raw);
+            return $"Bruto {raw.ToString(CultureInfo.CurrentCulture)}  →  {result.ToString("N" + decimals, CultureInfo.CurrentCulture)} {Unit}".TrimEnd();
+        }
+    }
+
+    public async Task InitializeAsync(Variable? variable, Guid? deviceId)
+    {
+        foreach (var device in await devices.ListAsync())
+        {
+            Devices.Add(new DeviceOption(device.Id, device.Name, device.Protocol));
+        }
+
+        SelectedDataType = DataTypes.First(t => t.Value == DataType.Float32);
+        SelectedScaling = ScalingModes[0];
+        SelectedSignal = Signals.First(s => s.Value == SimulatorSignalType.Sine);
+        SelectedDevice = Devices.FirstOrDefault(d => d.Id == (variable?.DeviceId ?? deviceId)) ?? Devices.FirstOrDefault();
+        _original = variable;
+        if (variable is null)
+        {
+            return;
+        }
+
+        IsNew = false;
+        WindowTitle = $"Editar variável — {variable.Name}";
+        Name = variable.Name;
+        Description = variable.Description;
+        Group = variable.Group;
+        SelectedDataType = DataTypes.First(t => t.Value == variable.DataType);
+        Address = variable.Address;
+        Unit = variable.Unit;
+        Decimals = variable.Decimals.ToString(CultureInfo.CurrentCulture);
+        MinValue = FormParser.Format(variable.MinValue);
+        MaxValue = FormParser.Format(variable.MaxValue);
+        AcquisitionIntervalMs = variable.AcquisitionIntervalMs?.ToString(CultureInfo.CurrentCulture);
+        StaleTimeoutMs = variable.StaleTimeoutMs?.ToString(CultureInfo.CurrentCulture);
+        SelectedScaling = ScalingModes.First(m => m.Value == variable.ScalingMode);
+        Factor = FormParser.Format(variable.Factor);
+        Offset = FormParser.Format(variable.Offset);
+        RawMin = FormParser.Format(variable.RawMin);
+        RawMax = FormParser.Format(variable.RawMax);
+        EngineeringMin = FormParser.Format(variable.EngineeringMin);
+        EngineeringMax = FormParser.Format(variable.EngineeringMax);
+        Enabled = variable.Enabled;
+        if (variable.Simulation is { } sim)
+        {
+            SelectedSignal = Signals.First(s => s.Value == sim.Signal);
+            SimulationMin = FormParser.Format(sim.Minimum);
+            SimulationMax = FormParser.Format(sim.Maximum);
+            SimulationPeriod = FormParser.Format(sim.PeriodSeconds);
+            SimulationFailureRate = FormParser.Format(sim.FailureRatePercent);
+        }
+
+        AuditInfo = $"Criada em {variable.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm} · Alterada em {variable.UpdatedAt.ToLocalTime():dd/MM/yyyy HH:mm} · ID {variable.Id}";
+    }
+
+    private bool CanSave() => !IsSaving;
+
+    [RelayCommand(CanExecute = nameof(CanSave))]
+    private async Task SaveAsync()
+    {
+        var p = new FormParser();
+        var variable = _original is null ? new Variable() : new Variable { Id = _original.Id };
+        variable.DeviceId = SelectedDevice?.Id ?? Guid.Empty;
+        variable.Name = Name;
+        variable.Description = Description;
+        variable.Group = Group;
+        variable.DataType = SelectedDataType?.Value ?? DataType.Float32;
+        variable.Address = Address;
+        variable.Unit = Unit;
+        variable.Decimals = p.Int(Decimals, "Casas decimais", 2);
+        variable.MinValue = p.OptionalDouble(MinValue, "Valor mínimo");
+        variable.MaxValue = p.OptionalDouble(MaxValue, "Valor máximo");
+        variable.AcquisitionIntervalMs = p.OptionalInt(AcquisitionIntervalMs, "Intervalo de aquisição");
+        variable.StaleTimeoutMs = p.OptionalInt(StaleTimeoutMs, "Limite sem atualização");
+        variable.ScalingMode = SelectedScaling?.Value ?? ScalingMode.None;
+        variable.Factor = p.Double(Factor, "Fator", 1);
+        variable.Offset = p.Double(Offset, "Offset");
+        variable.RawMin = p.Double(RawMin, "Bruto mínimo");
+        variable.RawMax = p.Double(RawMax, "Bruto máximo");
+        variable.EngineeringMin = p.Double(EngineeringMin, "Engenharia mínima");
+        variable.EngineeringMax = p.Double(EngineeringMax, "Engenharia máxima");
+        variable.Enabled = Enabled;
+
+        // Campos das próximas etapas são preservados como estavam.
+        variable.StorageIntervalMs = _original?.StorageIntervalMs;
+        variable.Deadband = _original?.Deadband ?? 0;
+        variable.StoreHistory = _original?.StoreHistory ?? false;
+        variable.AllowWrite = _original?.AllowWrite ?? false;
+        variable.AlarmsEnabled = _original?.AlarmsEnabled ?? false;
+        variable.StorageTargets = _original?.StorageTargets;
+
+        variable.Simulation = IsSimulator
+            ? new SimulatorSignalSettings(
+                SelectedSignal?.Value ?? SimulatorSignalType.Sine,
+                p.Double(SimulationMin, "Mínimo do sinal"),
+                p.Double(SimulationMax, "Máximo do sinal", 100),
+                p.Double(SimulationPeriod, "Período do sinal", 30),
+                p.Double(SimulationFailureRate, "Taxa de falhas de leitura"))
+            : _original?.Simulation;
+
+        if (p.Errors.Count > 0)
+        {
+            ErrorList.Show(Errors, p.Errors);
+            return;
+        }
+
+        IsSaving = true;
+        try
+        {
+            var result = IsNew ? await variables.CreateAsync(variable) : await variables.UpdateAsync(variable);
+            if (result.IsFailure)
+            {
+                ErrorList.Show(Errors, ErrorList.Messages(result));
+                return;
+            }
+
+            Saved = result.Value;
+            CloseRequested?.Invoke(this, true);
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    [RelayCommand]
+    private void Cancel() => CloseRequested?.Invoke(this, false);
+}
