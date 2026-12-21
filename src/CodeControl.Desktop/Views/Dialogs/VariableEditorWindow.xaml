@@ -59,7 +59,7 @@
                             <ComboBox ItemsSource="{Binding DataTypes}" SelectedItem="{Binding SelectedDataType}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource Field}">
-                            <TextBlock Text="Endereço ou tópico" Style="{StaticResource Text.Label}" />
+                            <TextBlock Text="{Binding AddressLabel}" Style="{StaticResource Text.Label}" />
                             <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding AddressHint}" FontFamily="{StaticResource Font.Mono}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource Field}">
@@ -101,6 +101,52 @@
                         <CheckBox Content="Permitir escrita no equipamento" IsChecked="{Binding AllowWrite}" />
                         <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="24,2,0,0"
                                    Text="Toda variável nasce somente leitura. Com a escrita liberada, usuários com permissão podem gravar valores (com confirmação e registro na auditoria). Só bobinas e registradores de retenção aceitam escrita." />
+                    </StackPanel>
+                    <StackPanel x:Name="MqttSection" Visibility="{Binding IsMqtt, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="MQTT — LEITURA DO PAYLOAD" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,4,0,10" />
+                        <TextBlock Text="{Binding AddressHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,-4,16,12" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Caminho no JSON" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding JsonPath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                                         ToolTip="Ex.: $.temperatura, $.energia.ativa, $.leituras[0].valor. Em branco: o payload inteiro é o valor." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Caminho do horário de origem" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding TimestampPath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                                         ToolTip="Opcional. ISO 8601 ou epoch (s/ms). Mensagens mais antigas que a última aceita são ignoradas." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Idade máxima da mensagem (ms)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxMessageAgeMs, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Com horário de origem: descarta medições mais velhas que isso (ex.: retidas antigas). Em branco: sem limite." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                                <CheckBox Content="Campo ausente mantém o último valor" IsChecked="{Binding IgnoreMissingField}" Margin="0,0,0,8"
+                                          ToolTip="Desmarcado: mensagem sem o campo deixa a variável BAD." />
+                            </StackPanel>
+                        </UniformGrid>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Testar com um payload de exemplo" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding SamplePayload, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" VerticalContentAlignment="Top" />
+                            <Border Margin="0,6,0,0" Padding="10,6" CornerRadius="6" Background="{DynamicResource Brush.Surface}">
+                                <TextBlock Text="{Binding MqttPreview}" FontFamily="{StaticResource Font.Mono}" TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="MQTT — ESCRITA (PUBLICAÇÃO)" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,4,0,10" />
+                        <CheckBox Content="Permitir escrita (publicar valor)" IsChecked="{Binding AllowWrite}" Margin="0,0,16,8" />
+                        <UniformGrid Columns="2" Visibility="{Binding AllowWrite, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Tópico de escrita" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding WriteTopic, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                                         ToolTip="Em branco: publica no próprio tópico (só se ele não tiver curingas). Ex.: fabrica/linha1/setpoint/set" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                                <CheckBox Content="Publicar como retida" IsChecked="{Binding WriteRetain}" Margin="0,0,0,8" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14"
+                                   Text="A escrita publica uma única vez, com confirmação e registro na auditoria; não é reenviada automaticamente após reconexão." />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Field}">
                         <TextBlock Text="Descrição" Style="{StaticResource Text.Label}" />

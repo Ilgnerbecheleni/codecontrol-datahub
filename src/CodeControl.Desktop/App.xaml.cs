@@ -6,6 +6,7 @@ using CodeControl.Application.Configuration;
 using CodeControl.Contracts;
 using CodeControl.Desktop.Services;
 using CodeControl.Desktop.ViewModels;
+using CodeControl.Desktop.ViewModels.Mqtt;
 using CodeControl.Desktop.Views;
 using CodeControl.Application.Security;
 using CodeControl.Infrastructure;
@@ -13,6 +14,7 @@ using CodeControl.Infrastructure.Ipc;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Protocols.Modbus;
+using CodeControl.Protocols.Mqtt;
 using CodeControl.Runtime;
 using CodeControl.Storage;
 using CodeControl.Storage.Sqlite;
@@ -141,12 +143,15 @@ public partial class App
             builder.Services.AddSingleton<ILogFeed>(sp => new CompositeLogFeed(memorySink, sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddProtocolCatalog();
             builder.Services.AddModbus();
+            builder.Services.AddMqttProtocolCatalog();
+            builder.Services.AddSingleton<IMqttRuntime>(sp => new PipeMqttRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
         }
         else
         {
             builder.Services.AddSingleton<ILogFeed>(memorySink);
             builder.Services.AddRuntime(o => o.HostDescription = embeddedDescription ?? "Integrado à interface");
             builder.Services.AddModbus();
+            builder.Services.AddMqtt();
         }
 
         builder.Services.AddSingleton<ThemeService>();
@@ -166,6 +171,13 @@ public partial class App
         builder.Services.AddTransient<DeviceEditorViewModel>();
         builder.Services.AddTransient<VariableEditorViewModel>();
         builder.Services.AddTransient<WriteValueViewModel>();
+        builder.Services.AddTransient<MqttBrokerViewModel>();
+        builder.Services.AddTransient<MqttExplorerViewModel>();
+        builder.Services.AddTransient<CommunicationViewModel>();
+        builder.Services.AddTransient<MqttConnectionEditorViewModel>();
+        builder.Services.AddTransient<MqttPublicationEditorViewModel>();
+        builder.Services.AddTransient<MqttBrokerUserEditorViewModel>();
+        builder.Services.AddTransient<MqttImportViewModel>();
         return builder.Build();
     }
 

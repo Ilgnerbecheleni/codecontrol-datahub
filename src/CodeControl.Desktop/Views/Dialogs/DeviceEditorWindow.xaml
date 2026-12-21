@@ -98,7 +98,25 @@
                             <TextBox Text="{Binding ReconnectIntervalMs, UpdateSourceTrigger=PropertyChanged}" ToolTip="Espera inicial; cresce progressivamente (com variação aleatória) até 1 minuto." />
                         </StackPanel>
                     </UniformGrid>
-                    <TextBlock Text="{Binding PendingProtocolsNote}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14" />
+                    <TextBlock Text="{Binding ProtocolNote}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14"
+                               Visibility="{Binding ProtocolNote, Converter={StaticResource BoolToVisibility}}" />
+
+                    <StackPanel x:Name="MqttSection" Visibility="{Binding IsMqtt, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="MQTT" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Broker *" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding MqttSources}" SelectedItem="{Binding SelectedMqttSource}"
+                                          ToolTip="Broker interno do DataHub ou uma conexão externa cadastrada em Comunicação." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="QoS das assinaturas e escritas" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding MqttQosOptions}" SelectedItem="{Binding SelectedMqttQos}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14"
+                                   Text="O endereço de cada variável é o tópico assinado (curingas + e # permitidos). Para ler vários campos de um JSON, crie uma variável por campo com o caminho ($.temperatura) ou use o MQTT Explorer para criá-las automaticamente." />
+                    </StackPanel>
 
                     <StackPanel x:Name="ModbusSection" Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="MODBUS" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />

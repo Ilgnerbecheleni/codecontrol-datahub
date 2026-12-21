@@ -4,6 +4,7 @@ using CodeControl.Application.Devices;
 using CodeControl.Application.Variables;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Modbus;
+using CodeControl.Core.Mqtt;
 using CodeControl.Core.Simulation;
 using CodeControl.Core.Variables;
 using CodeControl.Desktop.Converters;
@@ -45,7 +46,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private bool _isNew = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint))]
+    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsMqtt), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint), nameof(AddressLabel), nameof(MqttPreview))]
     private DeviceOption? _selectedDevice;
 
     [ObservableProperty]
@@ -58,12 +59,77 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private string? _group;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNumeric), nameof(Preview), nameof(AddressInfo), nameof(AddressIsValid))]
+    [NotifyPropertyChangedFor(nameof(IsNumeric), nameof(Preview), nameof(AddressInfo), nameof(AddressIsValid), nameof(MqttPreview))]
     private Option<DataType>? _selectedDataType;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AddressInfo), nameof(AddressIsValid))]
     private string? _address;
+
+    // ---------- MQTT (seção 13) ----------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MqttPreview))]
+    private string? _jsonPath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MqttPreview))]
+    private string? _timestampPath;
+
+    [ObservableProperty]
+    private bool _ignoreMissingField;
+
+    [ObservableProperty]
+    private string? _maxMessageAgeMs;
+
+    [ObservableProperty]
+    private string? _writeTopic;
+
+    [ObservableProperty]
+    private bool _writeRetain;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MqttPreview))]
+    private string _samplePayload = "{\"temperatura\": 23.5, \"energia\": {\"ativa\": 1520.4}, \"ts\": \"2026-01-01T12:00:00Z\"}";
+
+    public bool IsMqtt => SelectedDevice?.Protocol == ProtocolType.Mqtt;
+
+    public string AddressLabel => IsMqtt ? "Tópico *" : "Endereço";
+
+    /// <summary>Resultado do decodificador do driver aplicado ao payload de exemplo: o mesmo código da aquisição.</summary>
+    public string MqttPreview
+    {
+        get
+        {
+            if (!IsMqtt)
+            {
+                return string.Empty;
+            }
+
+            if (!string.IsNullOrWhiteSpace(JsonPath) && !Core.Mqtt.JsonPath.TryParse(JsonPath, out _, out var pathError))
+            {
+                return $"Caminho inválido: {pathError}";
+            }
+
+            using var payload = MqttPayload.Parse(SamplePayload ?? string.Empty);
+            var settings = new MqttVariableSettings { JsonPath = JsonPath, TimestampPath = TimestampPath };
+            var result = MqttPayloadDecoder.Extract(payload, settings, SelectedDataType?.Value ?? DataType.Float64);
+            if (result.Missing)
+            {
+                return "Campo ausente neste payload" + (IgnoreMissingField ? " (a variável mantém o último valor)." : " (a variável fica BAD).");
+            }
+
+            if (!result.Success)
+            {
+                return $"Erro: {result.Error}";
+            }
+
+            var value = PublicationPayload.ValueText(result.Value);
+            return result.SourceTimestamp is { } ts
+                ? $"Valor lido: {value}  ·  horário de origem {ts.ToLocalTime():dd/MM/yyyy HH:mm:ss}"
+                : $"Valor lido: {value}";
+        }
+    }
 
     [ObservableProperty]
     private bool _allowWrite;
@@ -151,7 +217,8 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
 
     public string AddressHint => IsModbus
         ? "Ex.: HR:100, IR:0, CO:5, DI:2 ou 40101 (Modicon). Sufixos: .3 (bit), #10 (texto com 10 registradores), @CDAB (ordem de bytes)."
-        : "Opcional no simulador; obrigatório para MQTT.";
+        : IsMqtt ? "Tópico assinado, ex.: fabrica/linha1/sensor1. Curingas: + (um nível) e # (vários níveis, só no final)."
+        : "Opcional no simulador.";
 
     /// <summary>Interpretação do endereço Modbus, atualizada enquanto o usuário digita.</summary>
     public string? AddressInfo
@@ -261,6 +328,17 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         EngineeringMin = FormParser.Format(variable.EngineeringMin);
         EngineeringMax = FormParser.Format(variable.EngineeringMax);
         Enabled = variable.Enabled;
+        if (SelectedDevice?.Protocol == ProtocolType.Mqtt)
+        {
+            var mqtt = MqttVariableSettings.Read(variable.ProtocolSettingsJson);
+            JsonPath = mqtt.JsonPath;
+            TimestampPath = mqtt.TimestampPath;
+            IgnoreMissingField = mqtt.IgnoreMissingField;
+            MaxMessageAgeMs = mqtt.MaxMessageAgeMs?.ToString(CultureInfo.CurrentCulture);
+            WriteTopic = mqtt.WriteTopic;
+            WriteRetain = mqtt.WriteRetain;
+        }
+
         if (variable.Simulation is { } sim)
         {
             SelectedSignal = Signals.First(s => s.Value == sim.Signal);
@@ -317,6 +395,18 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
                 p.Double(SimulationPeriod, "Período do sinal", 30),
                 p.Double(SimulationFailureRate, "Taxa de falhas de leitura"))
             : _original?.Simulation;
+
+        variable.ProtocolSettingsJson = IsMqtt
+            ? new MqttVariableSettings
+            {
+                JsonPath = string.IsNullOrWhiteSpace(JsonPath) ? null : JsonPath.Trim(),
+                TimestampPath = string.IsNullOrWhiteSpace(TimestampPath) ? null : TimestampPath.Trim(),
+                IgnoreMissingField = IgnoreMissingField,
+                MaxMessageAgeMs = p.OptionalInt(MaxMessageAgeMs, "Idade máxima da mensagem"),
+                WriteTopic = string.IsNullOrWhiteSpace(WriteTopic) ? null : WriteTopic.Trim(),
+                WriteRetain = WriteRetain,
+            }.Write()
+            : _original?.ProtocolSettingsJson;
 
         if (p.Errors.Count > 0)
         {

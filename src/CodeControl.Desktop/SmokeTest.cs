@@ -36,7 +36,7 @@ namespace CodeControl.Desktop;
 /// se as variáveis simuladas não chegarem à qualidade GOOD.
 /// </para>
 /// </summary>
-internal sealed class SmokeTest : IDisposable
+internal sealed partial class SmokeTest : IDisposable
 {
     private const string Password = "Smoke2026Teste";
     private readonly List<string> _failures = [];
@@ -157,6 +157,8 @@ internal sealed class SmokeTest : IDisposable
         // 3) Cadastro pelo serviço de aplicação (mesmas validações dos formulários).
         await SeedAsync(services);
 
+        await SetupMqttAsync(services);
+
         // 4) Aquisição simulada (no serviço do Windows, quando conectado).
         var runtime = services.GetRequiredService<IRuntimeClient>();
         var connection = runtime.GetConnectionInfo();
@@ -173,6 +175,8 @@ internal sealed class SmokeTest : IDisposable
             await CheckModbusAsync(services, runtime, modbusDevice);
         }
 
+        await CheckMqttAsync(services, runtime);
+
         // 5) Janela principal e cada tela.
         var window = app.ShowMain();
         window.WindowState = WindowState.Normal;
@@ -183,7 +187,7 @@ internal sealed class SmokeTest : IDisposable
         var shell = (ShellViewModel)window.DataContext;
         await Task.Delay(2500); // alguns ciclos do gráfico de tendência
 
-        string[] pages = ["overview", "devices", "variables", "monitoring", "diagnostics", "settings", "communication"];
+        string[] pages = ["overview", "devices", "variables", "monitoring", "diagnostics", "settings", "communication", "mqtt", "mqtt-explorer"];
         for (var i = 0; i < pages.Length; i++)
         {
             shell.Open(pages[i]);
@@ -256,8 +260,10 @@ internal sealed class SmokeTest : IDisposable
             await CaptureDialogAsync(new WriteValueWindow { DataContext = write, Owner = window }, "35-escrever-valor.png");
         }
 
+        await CaptureMqttAsync(services, window, shell);
+
         // 8) Persistência: o cadastro relido do banco deve bater com o criado.
-        var expected = _modbusDevice is null ? 11 : 11 + ModbusVariableCount;
+        var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);
         var reloaded = await services.GetRequiredService<VariableService>().ListAsync();
         Check(reloaded.Count == expected, $"Esperadas {expected} variáveis no banco, encontradas {reloaded.Count}.");
         Check(reloaded.Count(v => v.AllowWrite) == (_modbusDevice is null ? 0 : 1), "Só a variável com escrita liberada explicitamente pode aceitar escrita.");

@@ -3,6 +3,9 @@ using CodeControl.Application.Devices;
 using System.Globalization;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Modbus;
+using CodeControl.Core.Mqtt;
+using CodeControl.Application.Mqtt;
+using CodeControl.Desktop.ViewModels.Mqtt;
 using CodeControl.Core.Simulation;
 using CodeControl.Runtime.Drivers;
 using CodeControl.Runtime.Simulator;
@@ -11,7 +14,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace CodeControl.Desktop.ViewModels;
 
-public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtocolDriverRegistry drivers) : ObservableObject
+public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtocolDriverRegistry drivers, MqttConfigurationService mqtt) : ObservableObject
 {
     private Device? _original;
 
@@ -25,7 +28,19 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
     public IReadOnlyList<Option<ProtocolType>> Protocols { get; } =
         [.. drivers.SupportedProtocols.Order().Select(p => new Option<ProtocolType>(p, p.DisplayName()))];
 
-    public string PendingProtocolsNote => "MQTT será liberado na etapa 4.";
+    public string ProtocolNote => IsMqtt
+        ? "MQTT não faz leitura cíclica: cada variável assina um tópico e é atualizada quando chega mensagem. O intervalo abaixo serve de referência para marcar STALE (3× o intervalo, se a variável não definir outro limite)."
+        : string.Empty;
+
+    public ObservableCollection<MqttSourceOption> MqttSources { get; } = [];
+
+    public IReadOnlyList<Option<int>> MqttQosOptions { get; } = QosChoices.All;
+
+    [ObservableProperty]
+    private MqttSourceOption? _selectedMqttSource;
+
+    [ObservableProperty]
+    private Option<int>? _selectedMqttQos;
 
     public IReadOnlyList<Option<ModbusByteOrder>> ByteOrders { get; } =
     [
@@ -107,7 +122,7 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
     private string? _group;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsModbusTcp), nameof(IsModbusRtu), nameof(UnitIdLabel))]
+    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsModbusTcp), nameof(IsModbusRtu), nameof(UnitIdLabel), nameof(IsMqtt), nameof(ProtocolNote))]
     private Option<ProtocolType>? _selectedProtocol;
 
     [ObservableProperty]
@@ -144,18 +159,37 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
 
     public bool IsModbusTcp => SelectedProtocol?.Value == ProtocolType.ModbusTcp;
 
+    public bool IsMqtt => SelectedProtocol?.Value == ProtocolType.Mqtt;
+
+    partial void OnSelectedProtocolChanged(Option<ProtocolType>? value)
+    {
+        // Sensores MQTT costumam publicar a cada vários segundos: um intervalo maior evita STALE falso.
+        if (IsNew && value?.Value == ProtocolType.Mqtt && PollingIntervalMs == "1000")
+        {
+            PollingIntervalMs = "10000";
+        }
+    }
+
     public bool IsModbusRtu => SelectedProtocol?.Value == ProtocolType.ModbusRtu;
 
     public string UnitIdLabel => IsModbusRtu ? "Endereço do escravo (1 a 247) *" : "Unit ID (0 a 255) *";
 
-    public Task InitializeAsync(Device? device)
+    public async Task InitializeAsync(Device? device)
     {
+        MqttSources.Add(new MqttSourceOption(null, "Broker interno do DataHub"));
+        foreach (var connection in await mqtt.ListConnectionsAsync())
+        {
+            MqttSources.Add(new MqttSourceOption(connection.Id, $"{connection.Name} ({connection.Endpoint}){(connection.Enabled ? string.Empty : " · desabilitada")}"));
+        }
+
+        SelectedMqttSource = MqttSources[0];
+        SelectedMqttQos = MqttQosOptions[1];
         _original = device;
         SelectedProtocol = Protocols[0];
         LoadModbus(new ModbusDeviceSettings { PortName = SerialPorts.Count > 0 ? SerialPorts[0] : "COM1" });
         if (device is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         IsNew = false;
@@ -184,8 +218,15 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
             LoadModbus(ModbusDeviceSettings.Read(device.ConnectionSettingsJson));
         }
 
+        if (device.Protocol == ProtocolType.Mqtt)
+        {
+            var settings = MqttDeviceSettings.Read(device.ConnectionSettingsJson);
+            SelectedMqttSource = MqttSources.FirstOrDefault(s => s.Id == settings.ConnectionId)
+                                 ?? new MqttSourceOption(settings.ConnectionId, "(conexão excluída)");
+            SelectedMqttQos = MqttQosOptions.FirstOrDefault(q => q.Value == settings.Qos) ?? MqttQosOptions[1];
+        }
+
         AuditInfo = $"Criado em {device.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm} · Alterado em {device.UpdatedAt.ToLocalTime():dd/MM/yyyy HH:mm} · ID {device.Id}";
-        return Task.CompletedTask;
     }
 
     private bool CanSave() => !IsSaving;
@@ -239,6 +280,11 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
                 LogTraffic = LogTraffic,
             };
             device.ConnectionSettingsJson = modbus.Write();
+        }
+
+        if (IsMqtt)
+        {
+            device.ConnectionSettingsJson = new MqttDeviceSettings { ConnectionId = SelectedMqttSource?.Id, Qos = SelectedMqttQos?.Value ?? 1 }.Write();
         }
 
         if (parser.Errors.Count > 0)

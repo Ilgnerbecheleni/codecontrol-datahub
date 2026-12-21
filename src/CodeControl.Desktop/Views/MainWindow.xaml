@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:CodeControl.Desktop.ViewModels"
         xmlns:pages="clr-namespace:CodeControl.Desktop.Views.Pages"
+        xmlns:mqtt="clr-namespace:CodeControl.Desktop.ViewModels.Mqtt"
         Title="CodeControl DataHub"
         Width="1440" Height="900" MinWidth="1024" MinHeight="640"
         WindowStartupLocation="CenterScreen"
@@ -23,6 +24,9 @@
         <DataTemplate DataType="{x:Type vm:MonitoringViewModel}"><pages:MonitoringView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}"><pages:DiagnosticsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><pages:SettingsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:CommunicationViewModel}"><pages:CommunicationView /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:MqttBrokerViewModel}"><pages:MqttBrokerView /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:MqttExplorerViewModel}"><pages:MqttExplorerView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}"><pages:PlaceholderView /></DataTemplate>
 
         <CollectionViewSource x:Key="NavigationGroups" Source="{Binding NavigationItems}">
