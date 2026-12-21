@@ -18,3 +18,8 @@ dotnet_diagnostic.CA1720.severity = none
 [tests/**.cs]
 # Nomes de teste no estilo Metodo_Cenario_Resultado.
 dotnet_diagnostic.CA1707.severity = none
+
+[src/*Migrations*/Migrations/**.cs]
+# Código gerado pelo EF Core.
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

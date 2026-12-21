@@ -13,7 +13,7 @@
    São GUID v7, ordenados por tempo, bons para índices.
 4. **Objetos de valor com fábrica `Create`** (`Scaling`, `ModbusAddress`, `MqttTopicAddress`,
    `ModbusTcpConnectionSettings`...). O construtor é privado: um objeto inválido não chega a existir.
-5. **Conexão separada do cadastro, mas dentro do agregado.** Ela tem endpoint e tabela próprios,
+5. **Conexão separada do cadastro, mas dentro do agregado.** Ela tem endpoint e coluna JSON próprios,
    mas o Device precisa dela para validar endereços (endereço inicial e função padrão do Modbus)
    e para permitir a ativação.
 6. **Cadastrar nunca conecta.** Todo device nasce `Inactive`. `Activate()` exige conexão e ao menos
@@ -98,3 +98,33 @@
 - BatchingReadingWriter (relógio falso): flush por tamanho, flush por tempo, retry com banco fora, descarte acima do
   limite, flush final no desligamento.
 - Infrastructure: fan-out do barramento, descarte só no consumidor lento, cache com Stale e preservação do último valor.
+
+## Etapa (d): persistência SQLite e PostgreSQL
+
+1. **Um DbContext, dois providers, escolhidos só por configuração.** `DataHub:Persistence:Provider` = `Sqlite`
+   (padrão, arquivo `data/datahub.db`) ou `Postgres`, com `ConnectionString`. Para Postgres a connection string vem de
+   variável de ambiente (`DataHub__Persistence__ConnectionString`), nunca do appsettings versionado.
+2. **Migrations em um assembly por provider** (`Migrations.Sqlite` e `Migrations.Postgres`), que é a abordagem
+   recomendada pelo EF Core quando os tipos de coluna diferem. Cada um tem sua `IDesignTimeDbContextFactory`.
+   Na partida, o `DatabaseInitializer` aplica as migrations (configurável) e liga o modo WAL no SQLite.
+3. **Mapeamento sem atributos no domínio.** Tudo via `IEntityTypeConfiguration`: IDs tipados com conversores,
+   campos privados (`_variables`, `_metadata`) mapeados por nome, conexão e endereço como JSON (formato próprio da
+   Infrastructure, recriado pelas fábricas do domínio na leitura), escala como *complex type* (duas colunas).
+   O domínio só ganhou construtores privados sem parâmetros para o EF.
+4. **Nome único sem diferenciar maiúsculas nos dois bancos.** Coluna `NormalizedName` (preenchida no `SaveChanges`) com
+   índice único. A Application checa antes (mensagem amigável) e o índice garante mesmo em corrida.
+5. **Leituras num modelo de persistência próprio (`ReadingRow`)** com Id sequencial, colunas por tipo de valor e datas em
+   UTC (`DateTime`, porque o SQLite não compara `DateTimeOffset` em consultas). Índices em
+   (DeviceId, VariableId, ReceivedAt) para consultas por período e em ReceivedAt para a retenção.
+6. **Repositório de leituras seguro como singleton.** Usa `IDbContextFactory` (um DbContext curto por operação), porque
+   quem chama é o consumidor em background. Inserção em lote com detecção de mudanças desligada.
+7. **Retenção em lotes.** `RetentionHostedService` roda a cada `RunEvery` e apaga leituras com mais de `Days` dias em
+   lotes de 10 mil (`ExecuteDeleteAsync`), para não segurar locks longos.
+
+### Testes
+
+- A mesma bateria roda contra **SQLite real** (arquivo temporário) e **PostgreSQL real** (Testcontainers, `postgres:17-alpine`):
+  round-trip do device com variáveis, conexão e metadados; nome único sem diferenciar maiúsculas; índice único;
+  alterar/remover variável e exclusão em cascata; gravação em lote e consulta por período e variável; limite;
+  retenção apaga só o que é antigo. Sem Docker, os testes de Postgres são pulados.
+- Seleção de provider só por configuração; `RetentionService` calcula o corte certo e respeita `Enabled`.
