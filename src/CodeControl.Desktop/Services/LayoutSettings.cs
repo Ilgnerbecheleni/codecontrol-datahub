@@ -21,7 +21,7 @@ public sealed class LayoutSettings
 
     public bool LogPanelVisible { get; set; } = true;
 
-    public double LogPanelHeight { get; set; } = 210;
+    public double LogPanelHeight { get; set; } = 180;
 
     public AppTheme Theme { get; set; } = AppTheme.Dark;
 

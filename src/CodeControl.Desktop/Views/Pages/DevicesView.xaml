@@ -78,7 +78,10 @@
                    Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
                    Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
 
-        <Grid Grid.Column="2" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+        <!-- Em janelas baixas a área rola; em janelas normais a tabela ocupa o espaço restante (e continua virtualizada). -->
+        <ScrollViewer x:Name="DetailScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+        <Grid MinHeight="560" Height="{Binding ViewportHeight, ElementName=DetailScroll}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -320,5 +323,6 @@
                 </Grid>
             </DockPanel>
         </Grid>
+        </ScrollViewer>
     </Grid>
 </UserControl>
