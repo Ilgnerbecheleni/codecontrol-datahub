@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Reservado para a etapa 4. Mantido vazio de propósito: nenhuma dependência é adicionada antes de ser usada. -->
+  <ItemGroup>
+    <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
+    <ProjectReference Include="..\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>CodeControl.DataHub.Service</AssemblyName>
+    <RuntimeIdentifiers>win-x64;linux-x64;linux-arm64</RuntimeIdentifiers>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CodeControl.Application\CodeControl.Application.csproj" />
+    <ProjectReference Include="..\CodeControl.Infrastructure\CodeControl.Infrastructure.csproj" />
+    <ProjectReference Include="..\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+    <ProjectReference Include="..\CodeControl.Storage\CodeControl.Storage.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.16" />
+    <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,116 @@
+using CodeControl.Core.Common;
+using CodeControl.Core.Devices;
+using CodeControl.Core.Simulation;
+
+namespace CodeControl.Core.Variables;
+
+/// <summary>Validação de uma variável isolada. Nome único por dispositivo é checado na Application.</summary>
+public static class VariableValidator
+{
+    public static IEnumerable<Error> Validate(Variable variable, ProtocolType protocol)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+
+        if (variable.DeviceId == Guid.Empty)
+        {
+            yield return Error.Validation(nameof(Variable.DeviceId), "Selecione o dispositivo da variável.");
+        }
+
+        if (string.IsNullOrWhiteSpace(variable.Name))
+        {
+            yield return Error.Validation(nameof(Variable.Name), "Informe o nome da variável.");
+        }
+        else if (variable.Name.Trim().Length > Variable.MaxNameLength)
+        {
+            yield return Error.Validation(nameof(Variable.Name), $"O nome deve ter no máximo {Variable.MaxNameLength} caracteres.");
+        }
+
+        if (!Enum.IsDefined(variable.DataType))
+        {
+            yield return Error.Validation(nameof(Variable.DataType), "Tipo de dado inválido.");
+            yield break;
+        }
+
+        if (variable.Address is { Length: > Variable.MaxAddressLength })
+        {
+            yield return Error.Validation(nameof(Variable.Address), $"O endereço deve ter no máximo {Variable.MaxAddressLength} caracteres.");
+        }
+
+        if (protocol != ProtocolType.Simulator && string.IsNullOrWhiteSpace(variable.Address))
+        {
+            yield return Error.Validation(nameof(Variable.Address), "Informe o endereço ou tópico da variável.");
+        }
+
+        if (variable.Unit is { Length: > Variable.MaxUnitLength })
+        {
+            yield return Error.Validation(nameof(Variable.Unit), $"A unidade deve ter no máximo {Variable.MaxUnitLength} caracteres.");
+        }
+
+        if (variable.Decimals is < 0 or > 10)
+        {
+            yield return Error.Validation(nameof(Variable.Decimals), "As casas decimais devem estar entre 0 e 10.");
+        }
+
+        if (variable.MinValue is { } min && variable.MaxValue is { } max && min > max)
+        {
+            yield return Error.Validation(nameof(Variable.MinValue), "O valor mínimo não pode ser maior que o máximo.");
+        }
+
+        foreach (var (field, value) in new[]
+                 {
+                     (nameof(Variable.AcquisitionIntervalMs), variable.AcquisitionIntervalMs),
+                     (nameof(Variable.StorageIntervalMs), variable.StorageIntervalMs),
+                     (nameof(Variable.StaleTimeoutMs), variable.StaleTimeoutMs),
+                 })
+        {
+            if (value is < Device.MinPollingIntervalMs or > Device.MaxPollingIntervalMs)
+            {
+                yield return Error.Validation(field, $"O intervalo deve estar entre {Device.MinPollingIntervalMs} ms e {Device.MaxPollingIntervalMs} ms.");
+            }
+        }
+
+        if (variable.Deadband < 0 || !double.IsFinite(variable.Deadband))
+        {
+            yield return Error.Validation(nameof(Variable.Deadband), "O deadband deve ser um número maior ou igual a zero.");
+        }
+
+        if (variable.ScalingMode != ScalingMode.None && !variable.DataType.IsNumeric())
+        {
+            yield return Error.Validation(nameof(Variable.ScalingMode), "Conversão de engenharia só se aplica a tipos numéricos.");
+        }
+
+        if (variable.ScalingMode == ScalingMode.FactorOffset)
+        {
+            if (!double.IsFinite(variable.Factor) || variable.Factor == 0)
+            {
+                yield return Error.Validation(nameof(Variable.Factor), "O fator multiplicador deve ser um número diferente de zero.");
+            }
+
+            if (!double.IsFinite(variable.Offset))
+            {
+                yield return Error.Validation(nameof(Variable.Offset), "O offset deve ser um número válido.");
+            }
+        }
+
+        if (variable.ScalingMode == ScalingMode.Linear)
+        {
+            if (variable.RawMin == variable.RawMax)
+            {
+                yield return Error.Validation(nameof(Variable.RawMax), "Na escala linear, o bruto mínimo deve ser diferente do bruto máximo.");
+            }
+
+            if (variable.EngineeringMin == variable.EngineeringMax)
+            {
+                yield return Error.Validation(nameof(Variable.EngineeringMax), "Na escala linear, a engenharia mínima deve ser diferente da máxima.");
+            }
+        }
+
+        if (protocol == ProtocolType.Simulator)
+        {
+            foreach (var error in SimulatorSignalSettings.Validate(variable.Simulation))
+            {
+                yield return error;
+            }
+        }
+    }
+}

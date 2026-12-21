@@ -1,0 +1,195 @@
+<Window x:Class="CodeControl.Desktop.Views.Dialogs.VariableEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding WindowTitle}" Width="820" Height="780" MinHeight="480" ResizeMode="CanResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Panel}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,16,14" />
+        </Style>
+    </Window.Resources>
+    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="52" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Background="{DynamicResource Brush.Surface}" LastChildFill="False">
+                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="18,0,12,0" Background="{DynamicResource Brush.AccentSoft}">
+                    <TextBlock Text="&#xE8FD;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                </Border>
+                <TextBlock DockPanel.Dock="Left" Text="{Binding WindowTitle}" Style="{StaticResource Text.Section}" FontSize="15" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Height="52" Content="&#xE8BB;" Command="{Binding CancelCommand}"
+                        WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Fechar" />
+            </DockPanel>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,18,8,8">
+                <StackPanel>
+                    <Border Style="{StaticResource Border.ErrorBanner}" Margin="0,0,16,16" Visibility="{Binding Errors.Count, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="Corrija os campos abaixo:" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ItemsControl ItemsSource="{Binding Errors}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="GERAL" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
+                    <UniformGrid Columns="2">
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Dispositivo *" Style="{StaticResource Text.Label}" />
+                            <ComboBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" IsEnabled="{Binding IsNew}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Nome *" Style="{StaticResource Text.Label}" />
+                            <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Tipo de dado *" Style="{StaticResource Text.Label}" />
+                            <ComboBox ItemsSource="{Binding DataTypes}" SelectedItem="{Binding SelectedDataType}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Endereço ou tópico" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" ToolTip="Opcional no simulador; obrigatório para Modbus e MQTT." />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Unidade de engenharia" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Unit, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: °C, bar, %, A, kW" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Grupo" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Group, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Casas decimais" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Decimals, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                            <CheckBox Content="Habilitada para aquisição" IsChecked="{Binding Enabled}" Margin="0,0,0,8" />
+                        </StackPanel>
+                    </UniformGrid>
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Text="Descrição" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
+                    <TextBlock Text="AQUISIÇÃO E LIMITES" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                    <UniformGrid Columns="2">
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Intervalo de aquisição (ms)" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding AcquisitionIntervalMs, UpdateSourceTrigger=PropertyChanged}" ToolTip="Em branco: usa o intervalo padrão do dispositivo." />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Limite sem atualização (ms)" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding StaleTimeoutMs, UpdateSourceTrigger=PropertyChanged}" ToolTip="Após esse tempo sem leitura, a qualidade vira STALE. Em branco: 3 × intervalo (mínimo 2 s)." />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Valor mínimo (engenharia)" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding MinValue, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Valor máximo (engenharia)" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding MaxValue, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <StackPanel Visibility="{Binding IsNumeric, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="CONVERSÃO DE ENGENHARIA" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Modo" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding ScalingModes}" SelectedItem="{Binding SelectedScaling}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Testar com valor bruto" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding PreviewRaw, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <UniformGrid Columns="2" Visibility="{Binding IsFactorOffset, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Fator multiplicador" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding Factor, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Offset" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding Offset, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <UniformGrid Columns="2" Visibility="{Binding IsLinear, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Bruto mínimo" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding RawMin, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Bruto máximo" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding RawMax, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Engenharia mínima" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding EngineeringMin, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Engenharia máxima" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding EngineeringMax, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <Border Background="{DynamicResource Brush.AccentSoft}" CornerRadius="6" Padding="12,8" Margin="0,0,16,14">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8EF;" Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{DynamicResource Brush.Accent}" />
+                                <TextBlock Text="{Binding Preview}" Margin="10,0,0,0" FontFamily="{StaticResource Font.Mono}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Visibility="{Binding IsSimulator, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="SINAL DO SIMULADOR (VALOR BRUTO)" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Forma do sinal" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding Signals}" SelectedItem="{Binding SelectedSignal}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Período (s)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding SimulationPeriod, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Mínimo / valor constante" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding SimulationMin, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Máximo" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding SimulationMax, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Falhas de leitura simuladas (%)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding SimulationFailureRate, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+
+                    <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,16,8"
+                               Text="Toda variável é somente leitura. Histórico, alarmes e escrita em equipamentos são configurados a partir das etapas 5, 7 e 3." />
+                    <TextBlock Text="{Binding AuditInfo}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,8"
+                               Visibility="{Binding AuditInfo, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="24,12">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancelar" MinWidth="100" Margin="0,0,8,0" IsCancel="True" Command="{Binding CancelCommand}" />
+                    <Button Content="Salvar" MinWidth="120" Style="{StaticResource Button.Primary}" IsDefault="True" Command="{Binding SaveCommand}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

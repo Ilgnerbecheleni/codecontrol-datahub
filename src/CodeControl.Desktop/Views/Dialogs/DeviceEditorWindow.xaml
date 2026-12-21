@@ -1,0 +1,133 @@
+<Window x:Class="CodeControl.Desktop.Views.Dialogs.DeviceEditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding WindowTitle}" Width="760" Height="720" MinHeight="480" ResizeMode="CanResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Panel}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,16,14" />
+        </Style>
+    </Window.Resources>
+    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="52" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Background="{DynamicResource Brush.Surface}" LastChildFill="False">
+                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="18,0,12,0" Background="{DynamicResource Brush.AccentSoft}">
+                    <TextBlock Text="&#xE772;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                </Border>
+                <TextBlock DockPanel.Dock="Left" Text="{Binding WindowTitle}" Style="{StaticResource Text.Section}" FontSize="15" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Height="52" Content="&#xE8BB;" Command="{Binding CancelCommand}"
+                        WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Fechar" />
+            </DockPanel>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="24,18,8,8">
+                <StackPanel>
+                    <Border Style="{StaticResource Border.ErrorBanner}" Margin="0,0,16,16" Visibility="{Binding Errors.Count, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="Corrija os campos abaixo:" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ItemsControl ItemsSource="{Binding Errors}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Text="IDENTIFICAÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
+                    <UniformGrid Columns="2">
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Nome *" Style="{StaticResource Text.Label}" />
+                            <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Grupo / área" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Group, UpdateSourceTrigger=PropertyChanged}" ToolTip="Usado para agrupar na árvore (ex.: Utilidades, Linha 1)" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Fabricante" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Manufacturer, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Modelo" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Localização" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                            <CheckBox Content="Habilitado para aquisição" IsChecked="{Binding Enabled}" Margin="0,0,0,8" />
+                        </StackPanel>
+                    </UniformGrid>
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Text="Descrição" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="56" VerticalContentAlignment="Top" />
+                    </StackPanel>
+
+                    <TextBlock Text="COMUNICAÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                    <UniformGrid Columns="2">
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Protocolo *" Style="{StaticResource Text.Label}" />
+                            <ComboBox ItemsSource="{Binding Protocols}" SelectedItem="{Binding SelectedProtocol}" IsEnabled="{Binding IsNew}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Intervalo de aquisição padrão (ms) *" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding PollingIntervalMs, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Timeout (ms) *" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding TimeoutMs, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Tentativas antes de marcar falha *" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding RetryCount, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Intervalo de reconexão (ms) *" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding ReconnectIntervalMs, UpdateSourceTrigger=PropertyChanged}" ToolTip="Espera inicial; cresce progressivamente (com variação aleatória) até 1 minuto." />
+                        </StackPanel>
+                    </UniformGrid>
+                    <TextBlock Text="{Binding PendingProtocolsNote}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14" />
+
+                    <StackPanel Visibility="{Binding IsSimulator, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="SIMULADOR INTERNO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Falhas de comunicação simuladas (%)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding CommunicationFailureRate, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Probabilidade de cada ciclo perder a comunicação, para testar a reconexão automática." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Atraso de resposta simulado (ms)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding ResponseDelayMs, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14"
+                                   Text="Os valores deste dispositivo são gerados pelo simulador interno e identificados como simulados. O sinal de cada variável (senoide, rampa, pulso...) é definido no cadastro da variável." />
+                    </StackPanel>
+
+                    <TextBlock Text="{Binding AuditInfo}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,16,8"
+                               Visibility="{Binding AuditInfo, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="24,12">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancelar" MinWidth="100" Margin="0,0,8,0" IsCancel="True" Command="{Binding CancelCommand}" />
+                    <Button Content="Salvar" MinWidth="120" Style="{StaticResource Button.Primary}" IsDefault="True" Command="{Binding SaveCommand}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

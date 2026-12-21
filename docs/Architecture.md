@@ -1,0 +1,154 @@
+# Arquitetura
+
+Este documento explica **como** o CodeControl DataHub está organizado e **por que**. Ele foi escrito
+também como material de estudo: quando uma ideia de C#/.NET tem um equivalente no mundo
+JavaScript/TypeScript, a comparação aparece em destaque.
+
+## Visão geral
+
+```
+┌──────────────────────────── CodeControl.Desktop (WPF, MVVM) ───────────────────────────┐
+│ Views (XAML)  ⇄  ViewModels  ──►  Application (casos de uso)  ──►  Core (domínio)       │
+│                     │                         │                                         │
+│                     └──── IRuntimeClient ─────┼───────────────┐                         │
+└───────────────────────────────────────────────┼───────────────┼─────────────────────────┘
+                                                ▼               ▼
+                       Storage (SQLite + Dapper)        Runtime (motor de aquisição)
+                       Infrastructure (senhas, logs)       ├─ DeviceWorker por dispositivo
+                                                           ├─ Channel<AcquiredSample> limitado
+                                                           └─ Drivers: Simulador (Modbus/MQTT depois)
+```
+
+Regra principal (Clean Architecture): **as dependências apontam para dentro**. O `Core` não conhece
+banco, WPF nem protocolos. Ele define *portas* (interfaces como `IDeviceRepository`,
+`IPasswordHasher`) que as camadas de fora implementam.
+
+> **Comparação com TS:** é o mesmo princípio de um backend NestJS bem organizado em que o
+> "domain" não importa nada de `typeorm` ou `express`. A diferença é que em .NET cada camada é um
+> **projeto** (`.csproj`) separado, e o compilador **impede** referências proibidas: se o Core
+> tentar usar o Dapper, simplesmente não compila — não depende de disciplina ou de lint.
+
+## Projetos e responsabilidades
+
+| Projeto | Depende de | Responsabilidade |
+|---|---|---|
+| `Core` | — | Entidades (`Device`, `Variable`, `User`), validadores, `Result`/`Error`, escala de engenharia, conversões, portas de repositório. |
+| `Contracts` | Core | Contratos entre interface e motor: `IRuntimeClient`, `VariableSnapshot`, `DeviceRuntimeStatus`, `ILogFeed`. |
+| `Application` | Core | Casos de uso: `AuthService`, `DeviceService`, `VariableService`, sessão do usuário, permissões, auditoria, notificação de mudança de cadastro. |
+| `Storage` | Core | SQLite (`ConfigDatabase`), migrações versionadas, repositórios com Dapper. |
+| `Infrastructure` | Core, Contracts | PBKDF2, caminhos de dados (`AppPaths`), Serilog + sink em memória para o painel de logs. |
+| `Runtime` | Core, Contracts | Motor de aquisição, drivers, simulador, teste de conexão. |
+| `Desktop` | todos acima | WPF: janelas, telas, ViewModels, temas. |
+| `Service` | Application, Infrastructure, Storage, Runtime | Serviço do Windows (Worker). Mínimo nesta etapa. |
+
+## Decisões importantes (e o motivo)
+
+### 1. A interface não fala com equipamentos
+
+Toda leitura passa pelo **motor de aquisição** (`Runtime`). A interface só conhece
+`IRuntimeClient` — um contrato com `StartAsync`, `GetVariableSnapshots()`, `GetDeviceStatuses()` etc.
+
+Na **etapa 1**, `IRuntimeClient` é implementado pelo próprio `AcquisitionEngine`, no mesmo processo
+da interface (por isso, ao fechar a janela com a aquisição ligada, o aplicativo pede confirmação).
+Na **etapa 2**, o motor passa a rodar no **serviço do Windows** e a interface recebe outra
+implementação de `IRuntimeClient` que conversa por **Named Pipes**. Como as telas dependem só da
+interface, **nenhum ViewModel muda** nessa troca.
+
+> **Comparação com TS:** é como uma tela React que só conhece um hook `useRuntime()`; hoje ele lê
+> de um store local, amanhã de um WebSocket — a tela não percebe.
+
+### 2. Motor de aquisição: um worker por dispositivo + fila limitada
+
+- Cada dispositivo habilitado ganha um `DeviceWorker` (uma `Task` de longa duração) com
+  `PeriodicTimer`. Um dispositivo lento ou fora do ar **não atrasa os outros**.
+- Leituras viram `AcquiredSample` e entram num `Channel<T>` **limitado** (50 000 posições,
+  `DropOldest`). Um consumidor único aplica conversão, escala e qualidade e atualiza o cache de
+  snapshots. Se o consumidor atrasar, descartamos amostras antigas e contamos em "descartadas":
+  **a leitura dos dispositivos nunca bloqueia**.
+- Falhas geram **reconexão com backoff exponencial + jitter** (`BackoffPolicy`), até 1 minuto.
+- Ao alterar o cadastro, o motor recebe `ReloadConfigurationAsync`; ele compara uma "impressão
+  digital" da configuração de cada dispositivo e **só reinicia os workers que mudaram**.
+
+> **Comparação com TS:** `Channel<T>` é parecido com uma fila assíncrona (como um `ReadableStream`
+> com backpressure). A diferença é que em .NET os workers rodam em **threads de verdade** do pool,
+> em paralelo — no Node tudo dividiria o mesmo event loop.
+
+### 3. Qualidade do dado
+
+Cada valor carrega `DataQuality`: `WAITING` (nunca lido), `GOOD`, `BAD` (falha de leitura/conversão),
+`UNCERTAIN`, `STALE` (sem atualização há mais de `max(3 × intervalo, 2 s)` ou o valor configurado),
+`DISCONNECTED` (dispositivo em falha/reconectando) e `DISABLED`. A interface mostra a qualidade
+sempre ao lado do valor — um número sem qualidade pode enganar o operador.
+
+### 4. MVVM na interface
+
+- **View (XAML)**: só layout e bindings. O code-behind existe apenas para o que o WPF não expõe por
+  binding (ex.: `PasswordBox.Password`, seleção do `TreeView`).
+- **ViewModel**: estado e comandos. Usamos o **CommunityToolkit.Mvvm**, que gera o código repetitivo
+  com *source generators*: `[ObservableProperty] private string _name;` vira uma propriedade `Name`
+  que notifica a tela; `[RelayCommand] private Task SaveAsync()` vira `SaveCommand`.
+- **ViewModel-first**: o `ShellViewModel` mantém a lista de abas (`Documents`); cada tipo de
+  ViewModel encontra sua View por `DataTemplate` em `MainWindow.xaml`.
+- A tela é atualizada por um `DispatcherTimer` de **500 ms** que chama `Refresh()` só na aba
+  visível. A frequência visual é **independente** da frequência de aquisição (que pode ser de
+  100 ms), então milhares de variáveis não travam a interface. As tabelas usam virtualização.
+
+> **Comparação com TS:** `[ObservableProperty]` faz o papel do `useState` + re-render; o
+> `DataTemplate` por tipo é como um `switch` que escolhe o componente pelo tipo do objeto.
+> Source generators são parecidos com um plugin do Babel/TS que gera código em tempo de build —
+> mas o código gerado é visível no IDE e checado pelo compilador.
+
+### 5. Resultado explícito em vez de exceção para regra de negócio
+
+Validações e regras retornam `Result`/`Result<T>` com `Error(Code, Message, Kind, Field)`.
+Exceções ficam para o que é realmente excepcional (disco cheio, banco corrompido). A interface
+mostra a mensagem do `Error` ao usuário e marca o campo (`Field`) com problema.
+
+> **Comparação com TS:** é o padrão `{ ok: true, value } | { ok: false, error }` de bibliotecas
+> como `neverthrow`, só que com tipos nominais.
+
+### 6. Segurança
+
+- Sem usuário/senha padrão: na primeira execução o próprio operador cria o administrador.
+- Senhas com **PBKDF2-SHA256, 600 000 iterações, sal aleatório de 16 bytes** (`Rfc2898DeriveBytes`,
+  biblioteca do próprio .NET) e comparação em tempo constante. O formato armazenado inclui o número
+  de iterações, permitindo aumentá-lo no futuro sem invalidar senhas antigas.
+- 5 falhas seguidas bloqueiam o usuário por 5 minutos; a mensagem de erro é sempre genérica
+  ("Usuário ou senha inválidos.") para não revelar quais usuários existem.
+- Logins (sucesso e falha) vão para `AccessLog`; alterações de cadastro para `AuditLog`.
+  **Senhas nunca vão para logs.**
+- Permissões por papel (`Administrator`, `Engineer`, `Operator`, `Viewer`) checadas nos serviços de
+  aplicação, não só na interface.
+- Toda variável nasce **somente leitura** (`AllowWrite = false`) e duplicar uma variável nunca copia
+  a permissão de escrita.
+
+### 7. Host genérico também no WPF
+
+O `App.xaml.cs` monta um `Host` do `Microsoft.Extensions.Hosting` — o mesmo usado em ASP.NET Core e
+no serviço do Windows. Assim, DI, logs e serviços de fundo (`IHostedService`) funcionam igual nos
+dois executáveis, e os métodos `AddApplication()`, `AddConfigStorage()`, `AddRuntime()` são
+compartilhados.
+
+### 8. Gráfico próprio no painel
+
+O painel usa um controle leve (`Controls/TrendChart.cs`, desenhado em `OnRender`). Avaliamos o
+ScottPlot.WPF, mas ele traz OpenTK e SkiaSharp — dependência desnecessária para dois gráficos de
+tendência. Os gráficos históricos completos (zoom, cursores, exportação) chegam na etapa 6, quando
+uma biblioteca de gráficos será avaliada de novo (licença, manutenção e tamanho).
+
+## Fluxo de inicialização
+
+1. `App.OnStartup` resolve a pasta de dados (`AppPaths`), configura o Serilog e monta o host.
+2. `ConfigDatabaseMigrator.Migrate()` cria/atualiza o `config.db` (WAL).
+3. O host inicia: o `RuntimeHostedService` prepara o motor (na interface, `AutoStart = false`).
+4. Primeira execução → tela de criação do administrador; senão → login.
+5. Após login, a `MainWindow` restaura abas, tema e painéis do `layout.json`.
+6. Ao fechar: confirmação se a aquisição estiver ativa → salva layout → `host.StopAsync()` para a
+   aquisição e fecha as conexões → `Log.CloseAndFlush()`.
+
+## Teste de fumaça da interface
+
+`CodeControl.DataHub.exe --smoke-test <pasta>` executa o fluxo da primeira entrega com uma pasta de
+dados temporária, abre todas as telas, salva capturas PNG e falha se houver **erro de binding**,
+exceção na interface ou se as variáveis simuladas não ficarem GOOD. O GitHub Actions roda esse teste
+em `windows-latest` a cada push (veja `.github/workflows/ci.yml`).

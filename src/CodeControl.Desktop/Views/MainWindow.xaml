@@ -1,0 +1,468 @@
+<Window x:Class="CodeControl.Desktop.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:CodeControl.Desktop.ViewModels"
+        xmlns:pages="clr-namespace:CodeControl.Desktop.Views.Pages"
+        Title="CodeControl DataHub"
+        Width="1440" Height="900" MinWidth="1024" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource Brush.Background}"
+        Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13"
+        UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        Icon="/CodeControl.DataHub;component/Assets/datahub.ico">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- Cada ViewModel de aba encontra sua View por tipo (padrão MVVM "ViewModel-first"). -->
+        <DataTemplate DataType="{x:Type vm:DashboardViewModel}"><pages:DashboardView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DevicesViewModel}"><pages:DevicesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:VariablesViewModel}"><pages:VariablesView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MonitoringViewModel}"><pages:MonitoringView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}"><pages:DiagnosticsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><pages:SettingsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}"><pages:PlaceholderView /></DataTemplate>
+
+        <CollectionViewSource x:Key="NavigationGroups" Source="{Binding NavigationItems}">
+            <CollectionViewSource.GroupDescriptions>
+                <PropertyGroupDescription PropertyName="Section" />
+            </CollectionViewSource.GroupDescriptions>
+        </CollectionViewSource>
+
+        <Style x:Key="NavItem" TargetType="ListBoxItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Margin" Value="8,1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ToolTip" Value="{Binding Tooltip}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Root" Background="Transparent" CornerRadius="6" Height="34">
+                            <Grid>
+                                <Border x:Name="Marker" Width="3" Height="18" CornerRadius="2" HorizontalAlignment="Left"
+                                        Background="{DynamicResource Brush.Accent}" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="Glyph" Text="{Binding Glyph}" Style="{StaticResource Text.Icon}" Width="44" TextAlignment="Center"
+                                               Foreground="{DynamicResource Brush.TextMuted}" />
+                                    <TextBlock x:Name="Label" Text="{Binding Title}" Margin="2,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Brush.Text}"
+                                               Visibility="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                                </StackPanel>
+                                <TextBlock x:Name="Soon" Text="EM BREVE" FontSize="9" FontWeight="SemiBold" Margin="0,0,10,0"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}"
+                                           Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.PanelHover}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                                <Setter TargetName="Marker" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+                            </DataTrigger>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsAvailable}" Value="False" />
+                                    <Condition Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="False" />
+                                </MultiDataTrigger.Conditions>
+                                <Setter TargetName="Soon" Property="Visibility" Value="Visible" />
+                            </MultiDataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DocumentTab" TargetType="TabItem">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Tag" Value="{Binding DataContext, RelativeSource={RelativeSource AncestorType=TabControl}}" />
+            <Setter Property="ContextMenu">
+                <Setter.Value>
+                    <ContextMenu DataContext="{Binding PlacementTarget.Tag, RelativeSource={RelativeSource Self}}">
+                        <MenuItem Header="Fechar" Command="{Binding CloseDocumentCommand}"
+                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                        <MenuItem Header="Fechar as outras" Command="{Binding CloseOtherDocumentsCommand}"
+                                  CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                        <MenuItem Header="Fechar todas" Command="{Binding CloseAllDocumentsCommand}" />
+                    </ContextMenu>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Root" Background="Transparent" BorderThickness="1,1,1,0" BorderBrush="Transparent"
+                                CornerRadius="6,6,0,0" Padding="12,0,6,0" Height="34" Margin="0,0,2,0">
+                            <Grid>
+                                <Border x:Name="Accent" Height="2" VerticalAlignment="Top" Margin="-12,-1,-6,0" CornerRadius="2,2,0,0"
+                                        Background="{DynamicResource Brush.Accent}" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{DynamicResource Brush.TextMuted}" />
+                                    <TextBlock x:Name="Title" Text="{Binding Title}" Margin="8,0,6,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" />
+                                    <Button Style="{StaticResource Button.Icon}" Width="22" Height="22" FontSize="9" Content="&#xE711;"
+                                            ToolTip="Fechar aba"
+                                            Command="{Binding DataContext.CloseDocumentCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                            CommandParameter="{Binding}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.PanelHover}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.Background}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Brush.Border}" />
+                                <Setter TargetName="Accent" Property="Visibility" Value="Visible" />
+                                <Setter TargetName="Title" Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="StatusItem" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Margin" Value="0,0,18,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="AcquisitionDot" TargetType="Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource Brush.Neutral}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AcquisitionState}" Value="Running">
+                    <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AcquisitionState}" Value="Paused">
+                    <Setter Property="Fill" Value="{DynamicResource Brush.Warning}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AcquisitionPill" TargetType="Border" BasedOn="{StaticResource Border.Badge}">
+            <Setter Property="Background" Value="{DynamicResource Brush.NeutralSoft}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding AcquisitionState}" Value="Running">
+                    <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding AcquisitionState}" Value="Paused">
+                    <Setter Property="Background" Value="{DynamicResource Brush.WarningSoft}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="DatabaseDot" TargetType="Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DatabaseOk}" Value="False">
+                    <Setter Property="Fill" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="RootBorder" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="44" />
+                <RowDefinition Height="44" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="28" />
+            </Grid.RowDefinitions>
+
+            <!-- ============ Barra de título ============ -->
+            <Grid Background="{DynamicResource Brush.Surface}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" Margin="14,0,8,0" VerticalAlignment="Center">
+                    <Image Source="/CodeControl.DataHub;component/Assets/datahub.ico" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Margin="10,0,0,0" VerticalAlignment="Center" FontSize="14">
+                        <Run Text="CodeControl" FontWeight="SemiBold" /><Run Text=" DataHub" Foreground="{DynamicResource Brush.TextMuted}" />
+                    </TextBlock>
+                </StackPanel>
+                <Menu Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <MenuItem Header="_Arquivo">
+                        <MenuItem Header="Salvar área de trabalho" InputGestureText="Ctrl+S" Command="{Binding SaveWorkspaceCommand}" Icon="&#xE74E;" />
+                        <Separator />
+                        <MenuItem Header="Encerrar sessão" Command="{Binding LogoutCommand}" Icon="&#xE748;" />
+                        <MenuItem Header="Sair" Click="OnExitClick" Icon="&#xE7E8;" />
+                    </MenuItem>
+                    <MenuItem Header="_Editar">
+                        <MenuItem Header="Novo dispositivo" Command="{Binding NewDeviceCommand}" Icon="&#xE710;" />
+                        <MenuItem Header="Nova variável" Command="{Binding NewVariableCommand}" Icon="&#xE710;" />
+                    </MenuItem>
+                    <MenuItem Header="E_xibir">
+                        <MenuItem Header="Menu lateral" InputGestureText="Ctrl+B" Command="{Binding ToggleSidebarCommand}" Icon="&#xE700;" />
+                        <MenuItem Header="Painel de logs" InputGestureText="Ctrl+L" Command="{Binding ToggleLogPanelCommand}" Icon="&#xE7C3;" />
+                        <MenuItem Header="Alternar tema claro/escuro" Command="{Binding ToggleThemeCommand}" Icon="&#xE793;" />
+                        <Separator />
+                        <MenuItem Header="Monitoramento" Command="{Binding NavigateCommand}" CommandParameter="monitoring" Icon="&#xE7F4;" />
+                        <MenuItem Header="Diagnósticos" Command="{Binding NavigateCommand}" CommandParameter="diagnostics" Icon="&#xE9D9;" />
+                    </MenuItem>
+                    <MenuItem Header="_Ferramentas">
+                        <MenuItem Header="Abrir pasta de dados" Command="{Binding OpenDataFolderCommand}" Icon="&#xE8B7;" />
+                        <MenuItem Header="Abrir pasta de logs" Command="{Binding OpenLogsFolderCommand}" Icon="&#xE8B7;" />
+                        <Separator />
+                        <MenuItem Header="Configurações" Command="{Binding NavigateCommand}" CommandParameter="settings" Icon="&#xE713;" />
+                    </MenuItem>
+                    <MenuItem Header="Aj_uda">
+                        <MenuItem Header="Sobre o CodeControl DataHub" Command="{Binding ShowAboutCommand}" Icon="&#xE946;" />
+                    </MenuItem>
+                </Menu>
+
+                <Border Grid.Column="2" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="12,4" CornerRadius="12"
+                        Background="{DynamicResource Brush.Panel}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8B7;" Style="{StaticResource Text.Icon}" FontSize="12" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <TextBlock Text="{Binding ProjectName}" Margin="8,0,0,0" FontSize="12" />
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <Border Width="28" Height="28" CornerRadius="14" Background="{DynamicResource Brush.BrandGradient}">
+                        <TextBlock Text="{Binding UserInitials}" Foreground="White" FontSize="11" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding UserDisplayName}" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding UserRoleText}" Style="{StaticResource Text.Caption}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Grid.Column="4" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Button Style="{StaticResource Button.Caption}" Content="&#xE921;" Click="OnMinimizeClick" ToolTip="Minimizar" />
+                    <Button x:Name="MaximizeButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" Click="OnMaximizeClick" ToolTip="Maximizar" />
+                    <Button Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" Click="OnCloseClick" ToolTip="Fechar" />
+                </StackPanel>
+            </Grid>
+
+            <!-- ============ Barra de comandos ============ -->
+            <Border Grid.Row="1" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,1">
+                <DockPanel Margin="8,0" LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource Button.Icon}" Content="&#xE700;" Command="{Binding ToggleSidebarCommand}" ToolTip="Recolher/expandir menu (Ctrl+B)" />
+                    <Border DockPanel.Dock="Left" Width="1" Margin="6,10" Background="{DynamicResource Brush.Border}" />
+                    <Button DockPanel.Dock="Left" Style="{StaticResource Button.Toolbar}" Command="{Binding SaveWorkspaceCommand}"
+                            ToolTip="Salva o layout da área de trabalho. Os cadastros são gravados ao confirmar cada edição.">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" Style="{StaticResource Text.Icon}" FontSize="14" />
+                            <TextBlock Text="Salvar" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Border DockPanel.Dock="Left" Width="1" Margin="6,10" Background="{DynamicResource Brush.Border}" />
+                    <Button DockPanel.Dock="Left" Style="{StaticResource Button.Toolbar}" Command="{Binding StartAcquisitionCommand}" ToolTip="Iniciar ou retomar a aquisição">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE768;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Success}" />
+                            <TextBlock Text="Iniciar aquisição" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource Button.Toolbar}" Command="{Binding PauseAcquisitionCommand}" ToolTip="Pausar a leitura dos dispositivos (as conexões são mantidas)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE769;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Warning}" />
+                            <TextBlock Text="Pausar" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource Button.Toolbar}" Command="{Binding StopAcquisitionCommand}" ToolTip="Parar a aquisição e desconectar os dispositivos">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE71A;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Danger}" />
+                            <TextBlock Text="Parar" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Border x:Name="StatePill" DockPanel.Dock="Left" Margin="10,0,0,0" Style="{StaticResource AcquisitionPill}">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="StateDot" Width="8" Height="8" Style="{StaticResource AcquisitionDot}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding AcquisitionText, StringFormat='Aquisição: {0}'}" Margin="6,0,0,0" FontSize="12" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE793;" Command="{Binding ToggleThemeCommand}" ToolTip="Alternar tema claro/escuro" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE7C3;" Command="{Binding ToggleLogPanelCommand}" ToolTip="Mostrar/ocultar logs (Ctrl+L)" />
+                    <Border DockPanel.Dock="Right" Width="1" Margin="6,10" Background="{DynamicResource Brush.Border}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Toolbar}" Command="{Binding NewVariableCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                            <TextBlock Text="Nova variável" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Toolbar}" Command="{Binding NewDeviceCommand}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                            <TextBlock Text="Novo dispositivo" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </DockPanel>
+            </Border>
+
+            <!-- ============ Área principal ============ -->
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="SidebarColumn" Width="232" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,1,0">
+                    <ListBox x:Name="NavList" ItemsSource="{Binding Source={StaticResource NavigationGroups}}"
+                             SelectedItem="{Binding SelectedNavigation}" ItemContainerStyle="{StaticResource NavItem}" Padding="0,6">
+                        <ListBox.Style>
+                            <Style TargetType="ListBox" BasedOn="{StaticResource ListBox.Plain}">
+                                <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+                                <Style.Triggers>
+                                    <!-- Recolhido, a barra de rolagem roubaria espaço dos ícones; a roda do mouse continua rolando. -->
+                                    <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                                        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Hidden" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ListBox.Style>
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.HeaderTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="22,10,8,3">
+                                            <TextBlock Text="{Binding Name}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Brush.TextMuted}"
+                                                       Visibility="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                                            <Border Height="1" Background="{DynamicResource Brush.Border}" Margin="-8,0,0,0"
+                                                    Visibility="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </GroupStyle.HeaderTemplate>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
+                    </ListBox>
+                </Border>
+
+                <Grid Grid.Column="1">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" MinHeight="200" />
+                        <RowDefinition x:Name="SplitterRow" Height="5" />
+                        <RowDefinition x:Name="LogRow" Height="180" MinHeight="0" />
+                    </Grid.RowDefinitions>
+
+                    <TabControl x:Name="Tabs" SelectionChanged="OnTabSelectionChanged" Style="{StaticResource TabControl.Documents}" ItemsSource="{Binding Documents}"
+                                SelectedItem="{Binding SelectedDocument}" ItemContainerStyle="{StaticResource DocumentTab}" />
+
+                    <Grid Grid.Row="0" Visibility="{Binding Documents.Count, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8A5;" Style="{StaticResource Text.Icon}" FontSize="40" Foreground="{DynamicResource Brush.TextMuted}" />
+                            <TextBlock Text="Nenhuma tela aberta" Style="{StaticResource Text.Section}" HorizontalAlignment="Center" Margin="0,12,0,4" />
+                            <TextBlock Text="Escolha um item no menu lateral para começar." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+
+                    <GridSplitter x:Name="LogSplitter" Grid.Row="1" HorizontalAlignment="Stretch" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext"
+                                  Background="{DynamicResource Brush.Border}" Cursor="SizeNS" DragCompleted="OnLogSplitterDragCompleted" />
+
+                    <!-- ============ Painel de logs ============ -->
+                    <Border x:Name="LogPanel" Grid.Row="2" Background="{DynamicResource Brush.Surface}" DataContext="{Binding Logs}">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="38" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <DockPanel Margin="10,0" LastChildFill="False">
+                                <TextBlock DockPanel.Dock="Left" Text="&#xE7C3;" Style="{StaticResource Text.Icon}" FontSize="13" Foreground="{DynamicResource Brush.TextMuted}" />
+                                <TextBlock DockPanel.Dock="Left" Text="Logs e eventos" Margin="8,0,14,0" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource Toggle.Chip}" Content="Debug" IsChecked="{Binding ShowDebug}" VerticalAlignment="Center" />
+                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource Toggle.Chip}" Content="Informação" IsChecked="{Binding ShowInformation}" VerticalAlignment="Center" />
+                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource Toggle.Chip}" IsChecked="{Binding ShowWarning}" VerticalAlignment="Center">
+                                    <TextBlock><Run Text="Avisos " /><Run Text="{Binding WarningCount, Mode=OneWay}" Foreground="{DynamicResource Brush.Warning}" /></TextBlock>
+                                </ToggleButton>
+                                <ToggleButton DockPanel.Dock="Left" Style="{StaticResource Toggle.Chip}" IsChecked="{Binding ShowError}" VerticalAlignment="Center">
+                                    <TextBlock><Run Text="Erros " /><Run Text="{Binding ErrorCount, Mode=OneWay}" Foreground="{DynamicResource Brush.Danger}" /></TextBlock>
+                                </ToggleButton>
+                                <ComboBox DockPanel.Dock="Left" Width="140" Margin="8,0,0,0" MinHeight="26" Height="26" VerticalAlignment="Center"
+                                          ItemsSource="{Binding Categories}" SelectedItem="{Binding SelectedCategory}" ToolTip="Filtrar por origem" />
+
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE711;" FontSize="11" ToolTip="Ocultar painel"
+                                        Command="{Binding DataContext.ToggleLogPanelCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE74D;" FontSize="13" ToolTip="Limpar a lista (os arquivos de log são preservados)" Command="{Binding ClearCommand}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE8C8;" FontSize="13" ToolTip="Copiar linha selecionada" Command="{Binding CopySelectedCommand}" />
+                                <TextBox DockPanel.Dock="Right" Width="220" MinHeight="26" Height="26" Padding="6,2" VerticalAlignment="Center" Margin="0,0,6,0"
+                                         Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" ToolTip="Pesquisar nos logs" />
+                                <TextBlock DockPanel.Dock="Right" Text="&#xE721;" Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,8,0" Foreground="{DynamicResource Brush.TextMuted}" />
+                            </DockPanel>
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding Entries}" SelectedItem="{Binding SelectedEntry}" BorderThickness="0,1,0,0"
+                                      RowHeight="24" FontSize="12" HeadersVisibility="None" GridLinesVisibility="None" Background="Transparent">
+                                <DataGrid.Template>
+                                    <ControlTemplate TargetType="DataGrid">
+                                        <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0">
+                                            <ScrollViewer x:Name="DG_ScrollViewer" Focusable="False" CanContentScroll="True">
+                                                <ItemsPresenter />
+                                            </ScrollViewer>
+                                        </Border>
+                                    </ControlTemplate>
+                                </DataGrid.Template>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Binding="{Binding Timestamp, StringFormat='{}{0:HH:mm:ss.fff}'}" Width="104">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Cell.Muted}">
+                                                <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
+                                    <DataGridTemplateColumn Width="70">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding Severity, Converter={StaticResource DisplayText}}" FontWeight="SemiBold"
+                                                           Foreground="{Binding Severity, Converter={StaticResource SeverityToBrush}}" VerticalAlignment="Center" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Binding="{Binding Category}" Width="110" ElementStyle="{StaticResource Cell.Muted}" />
+                                    <DataGridTextColumn Binding="{Binding Message}" Width="*" ElementStyle="{StaticResource Cell.Text}" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- ============ Barra de status ============ -->
+            <Border Grid.Row="3" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0">
+                <DockPanel Margin="12,0" LastChildFill="False">
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Estado do motor de aquisição e onde ele executa">
+                        <Ellipse x:Name="StatusDot" Width="7" Height="7" Style="{StaticResource AcquisitionDot}" VerticalAlignment="Center" />
+                        <TextBlock Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center">
+                            <Run Text="{Binding AcquisitionText, Mode=OneWay}" /><Run Text=" · " Foreground="{DynamicResource Brush.TextMuted}" /><Run Text="{Binding RuntimeHostText, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" />
+                        </TextBlock>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Dispositivos conectados / habilitados">
+                        <TextBlock Text="&#xE772;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <TextBlock Text="{Binding DevicesText, StringFormat='Dispositivos {0}'}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}">
+                        <TextBlock Text="&#xE8FD;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <TextBlock Text="{Binding VariableCount, StringFormat='Variáveis {0}'}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}">
+                        <TextBlock Text="&#xE9D9;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <TextBlock Text="{Binding ReadsPerSecondText, StringFormat='{}{0} leituras/s'}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Banco de configurações (config.db)">
+                        <Ellipse x:Name="DbDot" Width="7" Height="7" Style="{StaticResource DatabaseDot}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding DatabaseText}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Broker e clientes MQTT chegam na etapa 4">
+                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Brush.Neutral}" VerticalAlignment="Center" />
+                        <TextBlock Text="MQTT: não configurado" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Espaço usado pelo diretório de dados">
+                        <TextBlock Text="&#xEDA2;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <TextBlock Text="{Binding StorageText, StringFormat='Dados {0}'}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Version}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" VerticalAlignment="Center" />
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding ClockText}" FontSize="11" Margin="0,0,16,0" VerticalAlignment="Center" FontFamily="{StaticResource Font.Mono}" />
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

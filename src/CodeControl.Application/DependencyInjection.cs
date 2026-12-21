@@ -1,0 +1,22 @@
+using CodeControl.Application.Configuration;
+using CodeControl.Application.Devices;
+using CodeControl.Application.Security;
+using CodeControl.Application.Variables;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace CodeControl.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<IUserSession, UserSession>();
+        services.AddSingleton<IConfigurationChangeNotifier, ConfigurationChangeNotifier>();
+        services.AddSingleton<AuthService>();
+        services.AddSingleton<DeviceService>();
+        services.AddSingleton<VariableService>();
+        return services;
+    }
+}

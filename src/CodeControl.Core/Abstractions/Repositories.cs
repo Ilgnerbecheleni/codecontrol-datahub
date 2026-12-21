@@ -1,0 +1,96 @@
+using CodeControl.Core.Devices;
+using CodeControl.Core.Users;
+using CodeControl.Core.Variables;
+
+namespace CodeControl.Core.Abstractions;
+
+// Portas (interfaces) do domínio. A implementação fica em CodeControl.Storage (SQLite + Dapper).
+// Assim o Core não depende de banco nenhum: é o "D" do SOLID (inversão de dependência).
+
+public interface IDeviceRepository
+{
+    Task<IReadOnlyList<Device>> ListAsync(CancellationToken ct = default);
+
+    Task<Device?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Device device, CancellationToken ct = default);
+
+    Task UpdateAsync(Device device, CancellationToken ct = default);
+
+    /// <summary>Remove o dispositivo e suas variáveis numa única transação.</summary>
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IVariableRepository
+{
+    Task<IReadOnlyList<Variable>> ListAsync(CancellationToken ct = default);
+
+    Task<IReadOnlyList<Variable>> ListByDeviceAsync(Guid deviceId, CancellationToken ct = default);
+
+    Task<Variable?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<int> CountByDeviceAsync(Guid deviceId, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(Guid deviceId, string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Variable variable, CancellationToken ct = default);
+
+    Task AddRangeAsync(IReadOnlyList<Variable> variables, CancellationToken ct = default);
+
+    Task UpdateAsync(Variable variable, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IUserRepository
+{
+    Task<int> CountAsync(CancellationToken ct = default);
+
+    Task<User?> GetByUserNameAsync(string userName, CancellationToken ct = default);
+
+    Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default);
+
+    Task AddAsync(User user, CancellationToken ct = default);
+
+    Task UpdateAsync(User user, CancellationToken ct = default);
+}
+
+public sealed record AuditEntry(
+    DateTimeOffset Timestamp,
+    string? UserName,
+    string Action,
+    string EntityType,
+    string? EntityId,
+    string? Details);
+
+public interface IAuditRepository
+{
+    Task AddAsync(AuditEntry entry, CancellationToken ct = default);
+
+    Task<IReadOnlyList<AuditEntry>> ListRecentAsync(int limit, CancellationToken ct = default);
+}
+
+public sealed record AccessLogEntry(DateTimeOffset Timestamp, string UserName, bool Success, string? Reason, string? Machine);
+
+public interface IAccessLogRepository
+{
+    Task AddAsync(AccessLogEntry entry, CancellationToken ct = default);
+
+    Task<IReadOnlyList<AccessLogEntry>> ListRecentAsync(int limit, CancellationToken ct = default);
+}
+
+public interface ISettingsRepository
+{
+    Task<string?> GetAsync(string key, CancellationToken ct = default);
+
+    Task SetAsync(string key, string value, CancellationToken ct = default);
+}
+
+public interface IPasswordHasher
+{
+    string Hash(string password);
+
+    bool Verify(string password, string hash);
+}
