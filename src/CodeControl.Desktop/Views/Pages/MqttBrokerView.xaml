@@ -101,13 +101,13 @@
                 </Border>
                 <Border Style="{StaticResource Border.Card}" Margin="6">
                     <StackPanel>
-                        <TextBlock Text="Recebidas por segundo" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="Recebidas" Style="{StaticResource KpiLabel}" ToolTip="Mensagens recebidas por segundo" />
                         <TextBlock Text="{Binding RateInText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource Brush.Accent}" />
                     </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Border.Card}" Margin="6">
                     <StackPanel>
-                        <TextBlock Text="Entregues por segundo" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="Entregues" Style="{StaticResource KpiLabel}" ToolTip="Mensagens entregues aos assinantes por segundo" />
                         <TextBlock Text="{Binding RateOutText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource Brush.Info}" />
                     </StackPanel>
                 </Border>
