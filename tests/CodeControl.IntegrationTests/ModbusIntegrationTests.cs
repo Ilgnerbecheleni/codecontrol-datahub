@@ -221,7 +221,10 @@ public sealed class ModbusTcpTests : IAsyncLifetime
         var nobody = await CreateDeviceAsync("Sem servidor", FreePort());
         var failed = await Runtime.TestConnectionAsync(nobody.Id);
         failed.Success.ShouldBeFalse();
-        failed.Message.ShouldStartWith("Falha");
+        // Linux recusa na hora ("Falha: ..."); o Windows insiste no SYN por ~2 s e o timeout vence ("Sem resposta ...").
+        failed.Message.ShouldSatisfyAllConditions(
+            m => m.ShouldNotBeNullOrWhiteSpace(),
+            m => (m.StartsWith("Falha", StringComparison.Ordinal) || m.StartsWith("Sem resposta", StringComparison.Ordinal)).ShouldBeTrue(m));
     }
 
     internal static int FreePort()

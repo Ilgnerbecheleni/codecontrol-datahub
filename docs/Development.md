@@ -58,8 +58,9 @@ padrão (`C:\ProgramData\CodeControl\DataHub`).
 
 | Projeto | O que cobre |
 |---|---|
-| `UnitTests` | validadores, escala, conversões, simulador, backoff, hash de senha |
+| `UnitTests` | validadores, escala, conversões, simulador, backoff, hash de senha; Modbus: endereços, ordem de bytes, CRC, quadros, agrupamento, escala inversa da escrita |
 | `IntegrationTests` | SQLite real em pasta temporária: repositórios, migrações, autenticação/bloqueio, cadastro com permissões e auditoria, motor de aquisição (GOOD, BAD, STALE, reconexão), fluxo ponta a ponta com reinício |
+| `IntegrationTests` (Modbus) | driver próprio contra o servidor FluentModbus: TCP real em 127.0.0.1 e RTU numa porta serial em memória (`MemorySerialLink`) |
 | Teste de fumaça (`--smoke-test`) | a interface WPF real: abre todas as telas, tema claro, editores; falha em erro de binding |
 
 Bibliotecas: **xunit.v3** e **Shouldly** (`valor.ShouldBe(esperado)`, mensagens de erro legíveis).

@@ -4,8 +4,8 @@
 |---|---|---|
 | 1 | Fundação, login, interface, cadastro, simulador, aquisição e monitoramento | ✅ Entregue |
 | 2 | Serviço do Windows + Named Pipes (coleta sem a interface aberta) | ✅ Entregue |
-| 3 | Modbus TCP e RTU | Próxima |
-| 4 | MQTT (cliente, broker integrado, explorer) | Planejada |
+| 3 | Modbus TCP e RTU | ✅ Entregue |
+| 4 | MQTT (cliente, broker integrado, explorer) | Próxima |
 | 5 | Histórico local, bancos externos, buffer offline, backups | Planejada |
 | 6 | Consultas históricas, gráficos, exportações, dashboards | Planejada |
 | 7 | Alarmes e notificações | Planejada |

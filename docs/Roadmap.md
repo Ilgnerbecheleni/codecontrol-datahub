@@ -21,7 +21,7 @@ Entregue:
 Limitações da etapa 1 resolvidas na etapa 2: motor preso ao processo da interface e serviço sem
 canal com a interface. Continua: apenas o usuário administrador (cadastro de usuários na etapa 8).
 
-## Etapa 2 — Serviço do Windows e Named Pipes ✅ (atual)
+## Etapa 2 — Serviço do Windows e Named Pipes ✅
 
 Entregue:
 - Motor de aquisição hospedado no `CodeControl.DataHub.Service`, instalável com
@@ -42,12 +42,24 @@ Limitações conhecidas:
   para recarregar). Centralizar a escrita no serviço fica para quando houver acesso remoto.
 - Atualização por polling (500 ms), não por push; suficiente para a tela, revisar na etapa 6.
 
-## Etapa 3 — Modbus TCP e RTU
+## Etapa 3 — Modbus TCP e RTU ✅ (atual)
 
-- Drivers Modbus TCP e RTU, agrupamento de leituras, ordem de bytes/palavras.
-- Portas seriais compartilhadas com fila única por porta.
-- Escrita controlada (só variáveis com escrita liberada, com confirmação e auditoria).
-- Diagnóstico de tráfego.
+Entregue:
+- Implementação própria do protocolo (funções 01–06, 15, 16), TCP (MBAP) e RTU (CRC-16).
+- Endereços por área (`HR:100`) ou Modicon (`40101`), bits, textos e ordem de bytes por dispositivo/variável.
+- Agrupamento de leituras contíguas com divisão automática quando o equipamento recusa um bloco.
+- Portas seriais compartilhadas com fila única; configuração divergente na mesma porta é recusada.
+- Timeout por requisição; exceção do equipamento = BAD só na variável; timeout/E-S = reconexão.
+- Escrita controlada (variável liberada, permissão, confirmação, auditoria), também pelo pipe (protocolo v2).
+- Diagnóstico de tráfego por dispositivo e log de quadros em hexadecimal.
+- Servidor Modbus de teste em `tools/`; CI lê e escreve nele pela interface e pelo serviço.
+- 137 testes (62 novos), com o driver validado contra um servidor Modbus independente (FluentModbus).
+
+Limitações conhecidas:
+- RTU validado com porta serial em memória (quadros e CRC reais); sem teste automatizado em hardware RS-485.
+- Sem Modbus RTU sobre TCP (encapsulado) nem ASCII; sem as funções 20–24 (arquivos, FIFO, máscara).
+- Escrita em bit de registrador não é suportada (exigiria ler-modificar-gravar sem atomicidade).
+- Sem tela dedicada de tráfego em tempo real: contadores em Diagnósticos e quadros no log Debug.
 
 ## Etapa 4 — MQTT
 

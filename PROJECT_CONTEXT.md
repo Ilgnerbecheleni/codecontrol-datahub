@@ -5,7 +5,7 @@ Documento de contexto para quem (pessoa ou IA) continuar o desenvolvimento. Atua
 ## Objetivo
 
 Concentrador de dados industriais (gateway IoT) **nativo para Windows**: coleta variáveis de
-equipamentos (Modbus TCP/RTU, MQTT e, nesta fase, simulador), monitora em tempo real, armazena
+equipamentos (Modbus TCP/RTU e simulador; MQTT na etapa 4), monitora em tempo real, armazena
 histórico, publica dados, gera alarmes e relatórios. Funciona **offline**, sem navegador, sem
 servidor externo, sem Docker/Python/Electron/WebView e sem componentes pagos.
 
@@ -19,7 +19,8 @@ Público: integradores e equipes de manutenção/automação. Interface 100% em 
 - Testes: xunit.v3 + Shouldly no Microsoft.Testing.Platform.
 - Named Pipes (`System.IO.Pipes` + `System.IO.Pipes.AccessControl`, do próprio .NET) e
   `Microsoft.Extensions.Hosting.WindowsServices` no serviço (etapa 2).
-- Futuro: MQTTnet (etapa 4), Modbus (FluentModbus ou NModbus, etapa 3), biblioteca de gráficos (etapa 6) — sempre validando licença comercial e manutenção antes.
+- Modbus: implementação própria + System.IO.Ports (MIT); FluentModbus (MIT) só em testes e `tools/`.
+- Futuro: MQTTnet (etapa 4), biblioteca de gráficos (etapa 6) — sempre validando licença comercial e manutenção antes.
 
 ## Arquitetura (resumo)
 
@@ -45,12 +46,17 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 | 2026-12-21 | Motor integrado mantido como fallback (`--runtime auto`) | Desenvolvimento sem instalar serviço; máquina sem serviço continua utilizável |
 | 2026-12-21 | Interface e serviço compartilham o `config.db`; interface só pede `Reload` | Menor mudança para a etapa 2; script dá permissão de modificação a Usuários na pasta de dados |
 | 2026-12-21 | Estado desejado da aquisição persistido no serviço | Após reboot ou reinício por falha, a coleta volta ao último estado escolhido |
+| 2026-12-21 | Modbus com implementação própria; FluentModbus só nos testes | NModbus parado em alpha; FluentModbus sem release desde 03/2025; precisamos de timeout por requisição, tráfego, divisão de blocos e fila serial. O servidor FluentModbus valida o driver de forma independente |
+| 2026-12-21 | Endereço Modbus em texto (`HR:100@CDAB`, `40101`) no campo `Address` | Sem migração de banco; formato familiar a integradores; validado no Core |
+| 2026-12-21 | Escrita: permissão + escrita liberada na Application; motor confere de novo | Defesa em profundidade (o pipe ainda não autentica o usuário) |
+| 2026-12-21 | Protocolo do pipe v2 (comando Write) | Versão explícita evita interface e serviço de etapas diferentes conversando errado |
 
 ## Progresso
 
 - [x] **Etapa 1** — fundação, login, interface, cadastro de dispositivos/variáveis, simulador,
   motor de aquisição, monitoramento, painel, diagnósticos, configurações, testes, CI.
 - [x] **Etapa 2** — serviço do Windows + Named Pipes (coleta sem a interface aberta).
+- [x] **Etapa 3** — Modbus TCP e RTU, agrupamento, ordem de bytes, escrita controlada, tráfego.
 - [ ] Etapas 3 a 10 — ver [ROADMAP.md](ROADMAP.md).
 
 ### Evidências da etapa 1
@@ -69,24 +75,35 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - CI no Windows: publica e instala o serviço real com o script, roda a interface com
   `--require-service` e confere que o serviço continua rodando depois que a interface fecha.
 
+### Evidências da etapa 3
+
+- Build: 0 avisos, 0 erros. `dotnet test`: 137 testes (53 unitários de endereços, conversões/ordem de
+  bytes, CRC, quadros e agrupamento; 9 de integração com o servidor FluentModbus via TCP real e via RTU
+  em porta serial em memória: tipos, agrupamento, divisão de bloco, escrita + auditoria, queda e volta do
+  servidor, teste de conexão, dois escravos na mesma porta, timeout).
+- CI no Windows: sobe `tools/CodeControl.ModbusTestServer`, e a interface (motor integrado) e o serviço
+  real leem 9 variáveis Modbus, escrevem o setpoint e leem o valor de volta.
+
 ### Limitações conhecidas
 
 - Qualquer usuário autenticado da máquina pode comandar o serviço pelo pipe (o nome do usuário vai
   só para auditoria). Autorização por perfil: etapa 8.
 - A interface grava o cadastro direto no `config.db` compartilhado; o serviço apenas recarrega.
 - Atualização por polling (500 ms); sem push de eventos.
+- Modbus RTU sem teste automatizado em hardware RS-485 real; sem RTU-over-TCP nem ASCII.
+- Escrita em bit de registrador não suportada; sem tela de tráfego em tempo real (só contadores e log Debug).
 - Só existe o usuário administrador criado na primeira execução (cadastro de usuários: etapa 8).
 - Sem histórico, alarmes, MQTT, Modbus, exportações ou licenciamento — telas aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
-## Próximos passos (etapa 3: Modbus)
+## Próximos passos (etapa 4: MQTT)
 
-1. Avaliar FluentModbus x NModbus (licença comercial, manutenção, suporte a RTU) antes de adicionar.
-2. Driver Modbus TCP e RTU como `IProtocolDriver` em `CodeControl.Protocols.Modbus`, com um
-   `IProtocolDriverProvider` registrado (serviço e motor integrado).
-3. Agrupamento de leituras contíguas, ordem de bytes/palavras, timeouts e reconexão por dispositivo.
-4. Editor de dispositivo/variável com os campos Modbus e testes com servidor Modbus em memória.
+1. MQTTnet (MIT): confirmar versão estável atual e manutenção antes de adicionar.
+2. Driver cliente MQTT (`IProtocolDriver` assinando tópicos; payload JSON por caminho) em
+   `CodeControl.Protocols.Mqtt`, registrado com `AddMqtt()` como o `AddModbus()`.
+3. Broker integrado com autenticação obrigatória (sem anônimo) e explorador de tópicos.
+4. Publicação dos valores adquiridos em tópicos configuráveis.
 
 ## Como retomar
 
