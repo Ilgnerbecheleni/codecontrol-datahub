@@ -231,6 +231,12 @@ public sealed partial class MonitoringViewModel(
 
     partial void OnSelectedQualityChanged(Option<DataQuality?>? value) => ApplyFilter();
 
+    protected override Task LoadAsync()
+    {
+        SelectedQuality ??= QualityFilters[0];
+        return base.LoadAsync();
+    }
+
     protected override bool Matches(VariableRow row) =>
         base.Matches(row) && (SelectedQuality?.Value is not { } q || row.Quality == q);
 

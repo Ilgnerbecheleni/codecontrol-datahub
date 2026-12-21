@@ -309,7 +309,7 @@
                             <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="80" ElementStyle="{StaticResource Cell.Muted}" />
                             <DataGridTemplateColumn Header="Valor" Width="140" CellTemplate="{StaticResource Template.ValueCell}" SortMemberPath="NumericValue" />
                             <DataGridTemplateColumn Header="Qualidade" Width="130" CellTemplate="{StaticResource Template.QualityBadge}" SortMemberPath="QualityText" />
-                            <DataGridTextColumn Header="Atualizado" Binding="{Binding TimestampText}" Width="110" ElementStyle="{StaticResource Cell.Number}" />
+                            <DataGridTextColumn Header="Atualizado" Binding="{Binding TimestampText}" Width="125" ElementStyle="{StaticResource Cell.Number}" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,40,0,0"
