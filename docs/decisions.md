@@ -72,3 +72,29 @@
   reconciliação e escrita).
 - Infrastructure: codec, planner, factory e integração contra um servidor Modbus TCP real em processo
   (tipos mistos, escrita, endereço ilegal, servidor que não responde → Timeout, ninguém escutando).
+
+## Etapa (c): DataHub, barramento, cache e buffer
+
+1. **`DataHubService` implementa `IReadingIngestor`.** É a porta de entrada que os workers já usavam na etapa (b):
+   normaliza, atualiza o cache e publica. Os workers não sabem que existe barramento ou banco.
+2. **Normalização tolerante, mas estrita no tipo.** O conector entrega o valor bruto; o `ReadingNormalizer`
+   converte para o tipo declarado (aceita "12.5" em texto para Float32, "on"/"1" para Bool) e aplica a escala.
+   Valor incompatível (fração em Int32, 40000 em Int16, texto inválido) vira `Bad`, nunca exceção.
+3. **Barramento com `System.Threading.Channels`, uma fila por consumidor (fan-out).** Um consumidor lento não atrasa
+   os outros nem a aquisição. Fila cheia descarta o mais antigo *daquele consumidor* e conta os descartes: preferimos
+   perder um ponto antigo a travar a coleta de todos os devices.
+4. **Cache atualizado direto pelo DataHub.** Não é um consumidor do barramento, para a API sempre ver o valor mais
+   recente mesmo com filas cheias. `Stale` é calculado na consulta (`StaleFactor × intervalo do device`).
+   Uma leitura ruim atualiza a qualidade, mas mantém o último valor bom visível.
+5. **Gravação em lote.** `BatchingReadingWriter` grava quando junta `MaxSize` leituras ou quando a mais antiga do
+   buffer passa de `FlushInterval`. Com o banco fora, segura as leituras e tenta de novo com backoff, até `MaxPending`
+   (acima disso descarta as mais antigas e registra). No desligamento faz um flush final.
+6. **`IReadingRepository` definida agora, implementada na etapa (d).** O writer foi testado com um repositório fake.
+
+### Testes
+
+- Normalizer: escala/offset, faixas de inteiros, texto → número/bool, qualidade ruim passa sem valor, timestamp do device.
+- DataHubService: normaliza, publica e atualiza o cache; ignora variável desconhecida.
+- BatchingReadingWriter (relógio falso): flush por tamanho, flush por tempo, retry com banco fora, descarte acima do
+  limite, flush final no desligamento.
+- Infrastructure: fan-out do barramento, descarte só no consumidor lento, cache com Stale e preservação do último valor.

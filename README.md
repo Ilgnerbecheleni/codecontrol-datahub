@@ -32,7 +32,7 @@ Requer o SDK do .NET 10. Os testes usam xUnit v3 sobre o Microsoft.Testing.Platf
 
 - [x] (a) Domínio e cadastro de devices, variáveis e conexões
 - [x] (b) Conector Modbus TCP (MQTT previsto)
-- [ ] (c) DataHub, barramento interno, cache e buffer
+- [x] (c) DataHub, barramento interno, cache e buffer
 - [ ] (d) Persistência SQLite (padrão) e PostgreSQL
 - [ ] (e) API REST + OpenAPI
 
