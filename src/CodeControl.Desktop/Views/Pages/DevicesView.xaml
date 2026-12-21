@@ -81,7 +81,7 @@
         <!-- Em janelas baixas a área rola; em janelas normais a tabela ocupa o espaço restante (e continua virtualizada). -->
         <ScrollViewer x:Name="DetailScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                       Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
-        <Grid MinHeight="560" Height="{Binding ViewportHeight, ElementName=DetailScroll}">
+        <Grid MinHeight="460" Height="{Binding ViewportHeight, ElementName=DetailScroll}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -309,7 +309,7 @@
                             <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="2*" MinWidth="220" ElementStyle="{StaticResource Cell.Text}" />
                             <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
                             <DataGridTextColumn Header="Endereço / sinal" Binding="{Binding Address}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
-                            <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="80" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="90" ElementStyle="{StaticResource Cell.Muted}" />
                             <DataGridTemplateColumn Header="Valor" Width="140" CellTemplate="{StaticResource Template.ValueCell}" SortMemberPath="NumericValue" />
                             <DataGridTemplateColumn Header="Qualidade" Width="130" CellTemplate="{StaticResource Template.QualityBadge}" SortMemberPath="QualityText" />
                             <DataGridTextColumn Header="Atualizado" Binding="{Binding TimestampText}" Width="125" ElementStyle="{StaticResource Cell.Number}" />

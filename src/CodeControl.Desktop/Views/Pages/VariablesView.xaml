@@ -66,7 +66,7 @@
                     <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.6*" MinWidth="176" ElementStyle="{StaticResource Cell.Text}" />
                     <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
                     <DataGridTextColumn Header="Endereço / sinal" Binding="{Binding Address}" Width="*" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
-                    <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="75" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="90" ElementStyle="{StaticResource Cell.Muted}" />
                     <DataGridTextColumn Header="Unid." Binding="{Binding Unit}" Width="60" ElementStyle="{StaticResource Cell.Muted}" />
                     <DataGridTextColumn Header="Escala" Binding="{Binding ScalingText}" Width="95" ElementStyle="{StaticResource Cell.Muted}" />
                     <DataGridTextColumn Header="Intervalo" Binding="{Binding IntervalText}" Width="80" ElementStyle="{StaticResource Cell.Muted}" />

@@ -86,7 +86,7 @@
                     <DataGridTemplateColumn Header="Qualidade" Width="135" CellTemplate="{StaticResource Template.QualityBadge}" SortMemberPath="QualityText" />
                     <DataGridTextColumn Header="Timestamp" Binding="{Binding TimestampText}" Width="125" ElementStyle="{StaticResource Cell.Number}" />
                     <DataGridTextColumn Header="Idade" Binding="{Binding AgeText}" Width="80" ElementStyle="{StaticResource Cell.Number}" />
-                    <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="75" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="90" ElementStyle="{StaticResource Cell.Muted}" />
                 </DataGrid.Columns>
                 <DataGrid.ContextMenu>
                     <ContextMenu>
