@@ -208,11 +208,14 @@ public sealed class MqttIntegrationTests : IAsyncLifetime
         var vb = await AddVariableAsync(b, "b", "ext/b", DataType.Float32);
         await Mqtt.ReloadAsync();
         await Runtime.StartAsync();
+        await Eventually.GetAsync(() => Device(a.Id).State, s => s is DeviceConnectionState.WaitingData or DeviceConnectionState.Connected);
         await Eventually.GetAsync(() => Device(b.Id).State, s => s is DeviceConnectionState.WaitingData or DeviceConnectionState.Connected);
 
+        // Retidas: a assinatura no broker externo é assíncrona (SUBSCRIBE/SUBACK); uma mensagem comum publicada
+        // antes do SUBACK seria perdida (comportamento normal do MQTT) e deixaria o teste instável.
         var sensor = await ConnectAsync(SensorUser, SensorPassword);
-        await sensor.PublishStringAsync("ext/a", "1.5");
-        await sensor.PublishStringAsync("ext/b", "2.5");
+        await sensor.PublishStringAsync("ext/a", "1.5", MqttQualityOfServiceLevel.AtLeastOnce, retain: true);
+        await sensor.PublishStringAsync("ext/b", "2.5", MqttQualityOfServiceLevel.AtLeastOnce, retain: true);
         var snaps = await Eventually.GetAsync(Snapshots, s => s[va.Id].Quality == DataQuality.Good && s[vb.Id].Quality == DataQuality.Good);
         snaps[vb.Id].Value.Number.ShouldBe(2.5, 0.001);
 
