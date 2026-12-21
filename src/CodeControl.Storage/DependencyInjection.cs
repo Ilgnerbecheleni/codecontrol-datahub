@@ -19,6 +19,8 @@ public static class DependencyInjection
         services.AddSingleton<IAuditRepository, AuditRepository>();
         services.AddSingleton<IAccessLogRepository, AccessLogRepository>();
         services.AddSingleton<ISettingsRepository, SettingsRepository>();
+        services.AddSingleton<IMqttConnectionRepository, MqttConnectionRepository>();
+        services.AddSingleton<IMqttPublicationRepository, MqttPublicationRepository>();
         return services;
     }
 }

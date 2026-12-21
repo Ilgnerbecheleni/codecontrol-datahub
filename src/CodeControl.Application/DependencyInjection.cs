@@ -1,5 +1,6 @@
 using CodeControl.Application.Configuration;
 using CodeControl.Application.Devices;
+using CodeControl.Application.Mqtt;
 using CodeControl.Application.Security;
 using CodeControl.Application.Values;
 using CodeControl.Application.Variables;
@@ -19,6 +20,8 @@ public static class DependencyInjection
         services.AddSingleton<DeviceService>();
         services.AddSingleton<VariableService>();
         services.AddSingleton<ValueWriteService>();
+        services.AddSingleton<MqttConfigurationService>();
+        services.AddSingleton<MqttOperationsService>();
         return services;
     }
 }

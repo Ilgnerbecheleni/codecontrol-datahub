@@ -1,5 +1,6 @@
 using CodeControl.Core.Common;
 using CodeControl.Core.Modbus;
+using CodeControl.Core.Mqtt;
 
 namespace CodeControl.Core.Devices;
 
@@ -88,6 +89,32 @@ public static class DeviceValidator
             else
             {
                 foreach (var error in settings!.Validate(device.Protocol))
+                {
+                    yield return error;
+                }
+            }
+        }
+
+        if (device.Protocol == ProtocolType.Mqtt)
+        {
+            MqttDeviceSettings? mqtt = null;
+            Error? parseError = null;
+            try
+            {
+                mqtt = MqttDeviceSettings.Read(device.ConnectionSettingsJson);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                parseError = Error.Validation(nameof(Device.ConnectionSettingsJson), "A configuração MQTT está corrompida. Edite e salve o dispositivo novamente.");
+            }
+
+            if (parseError is not null)
+            {
+                yield return parseError;
+            }
+            else
+            {
+                foreach (var error in mqtt!.Validate())
                 {
                     yield return error;
                 }

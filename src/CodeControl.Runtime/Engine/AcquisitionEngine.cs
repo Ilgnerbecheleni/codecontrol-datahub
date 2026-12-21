@@ -64,6 +64,9 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
 
     public event EventHandler<AcquisitionStateChangedEventArgs>? StateChanged;
 
+    /// <summary>Disparado depois de cada recarga do cadastro (módulos como o MQTT releem a sua configuração).</summary>
+    public event EventHandler? ConfigurationReloaded;
+
     public AcquisitionState State => _state;
 
     public string HostDescription => _options.HostDescription;
@@ -240,6 +243,8 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
         {
             _gate.Release();
         }
+
+        ConfigurationReloaded?.Invoke(this, EventArgs.Empty);
     }
 
     public IReadOnlyList<VariableSnapshot> GetVariableSnapshots()

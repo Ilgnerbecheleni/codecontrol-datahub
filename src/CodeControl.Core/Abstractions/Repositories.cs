@@ -1,4 +1,5 @@
 using CodeControl.Core.Devices;
+using CodeControl.Core.Mqtt;
 using CodeControl.Core.Users;
 using CodeControl.Core.Variables;
 
@@ -93,4 +94,46 @@ public interface IPasswordHasher
     string Hash(string password);
 
     bool Verify(string password, string hash);
+}
+
+public interface IMqttConnectionRepository
+{
+    Task<IReadOnlyList<MqttConnection>> ListAsync(CancellationToken ct = default);
+
+    Task<MqttConnection?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(MqttConnection connection, CancellationToken ct = default);
+
+    Task UpdateAsync(MqttConnection connection, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IMqttPublicationRepository
+{
+    Task<IReadOnlyList<MqttPublication>> ListAsync(CancellationToken ct = default);
+
+    Task<MqttPublication?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(MqttPublication publication, CancellationToken ct = default);
+
+    Task UpdateAsync(MqttPublication publication, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Protege segredos que o sistema precisa recuperar (senhas de brokers externos, senha de certificados).
+/// Diferente de <see cref="IPasswordHasher"/>, que só confere. Implementação: DPAPI no Windows.
+/// </summary>
+public interface ISecretProtector
+{
+    string Protect(string secret);
+
+    /// <summary>Lança <see cref="System.Security.Cryptography.CryptographicException"/> se o valor não puder ser aberto nesta máquina.</summary>
+    string Unprotect(string protectedSecret);
 }

@@ -196,6 +196,18 @@ public sealed partial class RuntimePipeServer(
                 case RuntimeCommand.Write when request.VariableId is { } variableId && request.Value is { } value:
                     LogCommand(logger, "escrever", request.User ?? "?", osUser);
                     return new RuntimeResponse(request.Id, true, Write: await engine.WriteValueAsync(variableId, value, $"{request.User ?? "?"} (Windows: {osUser})", ct).ConfigureAwait(false));
+                case RuntimeCommand.Mqtt when request.Mqtt is { } mqttRequest:
+                    if (services.GetService<IMqttRuntime>() is not { } mqtt)
+                    {
+                        return new RuntimeResponse(request.Id, false, "O módulo MQTT não está instalado neste serviço.");
+                    }
+
+                    if (mqttRequest.Operation is MqttOperation.Publish or MqttOperation.DisconnectClient)
+                    {
+                        LogCommand(logger, mqttRequest.Operation == MqttOperation.Publish ? "publicar MQTT" : "desconectar cliente MQTT", request.User ?? "?", osUser);
+                    }
+
+                    return new RuntimeResponse(request.Id, true, Mqtt: await MqttRequestDispatcher.DispatchAsync(mqtt, mqttRequest, $"{request.User ?? "?"} (Windows: {osUser})", ct).ConfigureAwait(false));
                 case RuntimeCommand.TestConnection when request.DeviceId is { } id:
                     return new RuntimeResponse(request.Id, true, Test: await engine.TestConnectionAsync(id, ct).ConfigureAwait(false));
                 default:

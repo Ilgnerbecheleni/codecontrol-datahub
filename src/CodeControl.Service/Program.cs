@@ -4,6 +4,7 @@ using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Protocols.Modbus;
+using CodeControl.Protocols.Mqtt;
 using CodeControl.Runtime;
 using CodeControl.Storage;
 using CodeControl.Storage.Sqlite;
@@ -35,6 +36,7 @@ try
         o.HostDescription = "Serviço do Windows";
     });
     builder.Services.AddModbus();
+    builder.Services.AddMqtt();
     builder.Services.AddRuntimePipeServer(o =>
     {
         o.PipeName = RuntimeProtocol.ResolvePipeName(args);

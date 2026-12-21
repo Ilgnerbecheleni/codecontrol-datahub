@@ -38,7 +38,9 @@ public sealed class ConnectionTester(IProtocolDriverRegistry drivers)
                 }
 
                 var enabled = variables.Where(v => v.Enabled).ToList();
-                var results = enabled.Count == 0 ? [] : await driver.ReadAsync(enabled, timeout.Token).ConfigureAwait(false);
+                IReadOnlyList<DriverReadResult> results = enabled.Count == 0 ? []
+                    : driver.ReportsOnlyChanges ? await ListenAsync(driver, enabled, device, ct).ConfigureAwait(false)
+                    : await driver.ReadAsync(enabled, timeout.Token).ConfigureAwait(false);
                 await driver.DisconnectAsync(CancellationToken.None).ConfigureAwait(false);
                 stopwatch.Stop();
 
@@ -55,7 +57,9 @@ public sealed class ConnectionTester(IProtocolDriverRegistry drivers)
                 var bad = enabled.Count - good;
                 var message = enabled.Count == 0
                     ? "Conexão estabelecida. Nenhuma variável habilitada para ler."
-                    : $"Conexão estabelecida. {good} de {enabled.Count} variável(is) lida(s) com sucesso.";
+                    : driver.ReportsOnlyChanges
+                        ? $"Conexão estabelecida. {good} de {enabled.Count} variável(is) receberam mensagem válida em {ListenWindow(device).TotalSeconds:0.#} s (mensagens retidas chegam na hora; as demais, quando o equipamento publicar)."
+                        : $"Conexão estabelecida. {good} de {enabled.Count} variável(is) lida(s) com sucesso.";
                 return new ConnectionTestResult(true, message, stopwatch.Elapsed.TotalMilliseconds, good, bad);
             }
         }
@@ -68,4 +72,27 @@ public sealed class ConnectionTester(IProtocolDriverRegistry drivers)
             return new ConnectionTestResult(false, $"Falha: {ex.Message}", stopwatch.Elapsed.TotalMilliseconds, 0, 0);
         }
     }
+
+    /// <summary>Protocolos orientados a eventos: escuta por uma janela curta, juntando o que chegar.</summary>
+    private static async Task<IReadOnlyList<DriverReadResult>> ListenAsync(IProtocolDriver driver, List<Variable> variables, Device device, CancellationToken ct)
+    {
+        var collected = new Dictionary<Guid, DriverReadResult>();
+        var deadline = DateTimeOffset.UtcNow + ListenWindow(device);
+        while (DateTimeOffset.UtcNow < deadline && collected.Count < variables.Count)
+        {
+            foreach (var result in await driver.ReadAsync(variables, ct).ConfigureAwait(false))
+            {
+                if (result.Quality == DataQuality.Good || !collected.ContainsKey(result.VariableId))
+                {
+                    collected[result.VariableId] = result;
+                }
+            }
+
+            await Task.Delay(100, ct).ConfigureAwait(false);
+        }
+
+        return [.. collected.Values];
+    }
+
+    private static TimeSpan ListenWindow(Device device) => TimeSpan.FromMilliseconds(Math.Clamp(device.TimeoutMs, 500, 5000));
 }

@@ -1,6 +1,7 @@
 using CodeControl.Core.Common;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Modbus;
+using CodeControl.Core.Mqtt;
 using CodeControl.Core.Simulation;
 
 namespace CodeControl.Core.Variables;
@@ -122,6 +123,32 @@ public static class VariableValidator
                 if (variable.AllowWrite && !address.IsWritableArea)
                 {
                     yield return Error.Validation(nameof(Variable.AllowWrite), "Entradas discretas e registradores de entrada são somente leitura no Modbus.");
+                }
+            }
+        }
+
+        if (protocol == ProtocolType.Mqtt)
+        {
+            MqttVariableSettings? mqtt = null;
+            Error? parseError = null;
+            try
+            {
+                mqtt = MqttVariableSettings.Read(variable.ProtocolSettingsJson);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                parseError = Error.Validation(nameof(Variable.ProtocolSettingsJson), "A configuração MQTT da variável está corrompida. Edite e salve novamente.");
+            }
+
+            if (parseError is not null)
+            {
+                yield return parseError;
+            }
+            else
+            {
+                foreach (var error in mqtt!.Validate(variable))
+                {
+                    yield return error;
                 }
             }
         }

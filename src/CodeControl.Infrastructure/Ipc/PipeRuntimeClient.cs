@@ -209,6 +209,13 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
         _io.Dispose();
     }
 
+    /// <summary>Operação MQTT no serviço (usada por <see cref="PipeMqttRuntime"/>).</summary>
+    public async Task<MqttResponse> SendMqttAsync(MqttRequest request, CancellationToken ct = default)
+    {
+        var response = await SendAsync(RuntimeCommand.Mqtt, ct, mqtt: request).ConfigureAwait(false);
+        return response.Mqtt ?? throw new InvalidDataException("O serviço não devolveu a resposta MQTT.");
+    }
+
     private async Task SendCommandAsync(RuntimeCommand command, CancellationToken ct)
     {
         await SendAsync(command, ct).ConfigureAwait(false);
@@ -217,7 +224,7 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
     }
 
     private async Task<RuntimeResponse> SendAsync(
-        RuntimeCommand command, CancellationToken ct, long logsAfter = 0, Guid? deviceId = null, Guid? variableId = null, VariableValue? value = null)
+        RuntimeCommand command, CancellationToken ct, long logsAfter = 0, Guid? deviceId = null, Guid? variableId = null, VariableValue? value = null, MqttRequest? mqtt = null)
     {
         if (!_connected)
         {
@@ -228,7 +235,7 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
             }
         }
 
-        var request = new RuntimeRequest(RuntimeProtocol.Version, Interlocked.Increment(ref _nextId), command, _options.CurrentUser(), logsAfter, deviceId, variableId, value);
+        var request = new RuntimeRequest(RuntimeProtocol.Version, Interlocked.Increment(ref _nextId), command, _options.CurrentUser(), logsAfter, deviceId, variableId, value, mqtt);
         await _io.WaitAsync(ct).ConfigureAwait(false);
         try
         {

@@ -11,6 +11,7 @@ public static class DependencyInjection
     {
         services.AddSingleton(paths);
         services.AddSingleton<IPasswordHasher>(new Pbkdf2PasswordHasher(passwordIterations));
+        services.AddSingleton<ISecretProtector>(new SecretProtector(paths.Config));
         return services;
     }
 }

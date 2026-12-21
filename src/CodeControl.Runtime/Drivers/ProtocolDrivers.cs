@@ -34,6 +34,13 @@ public interface IProtocolDriver : IAsyncDisposable
     /// </summary>
     bool HandlesRequestTimeouts => false;
 
+    /// <summary>
+    /// true em protocolos orientados a eventos (MQTT): <see cref="ReadAsync"/> devolve só as variáveis que
+    /// receberam mensagem desde a última chamada. As demais mantêm o último valor e viram STALE pelo
+    /// tempo limite de atualização da variável, em vez de BAD a cada ciclo.
+    /// </summary>
+    bool ReportsOnlyChanges => false;
+
     /// <summary>Grava um valor <b>bruto</b> no equipamento. Protocolos sem escrita lançam <see cref="NotSupportedException"/>.</summary>
     Task WriteAsync(Variable variable, VariableValue rawValue, CancellationToken ct) =>
         throw new NotSupportedException("Este protocolo não suporta escrita.");

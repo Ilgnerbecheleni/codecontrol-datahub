@@ -72,6 +72,9 @@ public sealed class Variable
     /// <summary>Destinos de armazenamento (Ids separados por vírgula). Usado a partir da etapa 5.</summary>
     public string? StorageTargets { get; set; }
 
+    /// <summary>Configuração específica do protocolo em JSON (MQTT: caminho JSON, timestamp de origem, tópico de escrita).</summary>
+    public string? ProtocolSettingsJson { get; set; }
+
     /// <summary>Configuração do sinal, quando o dispositivo é o simulador interno.</summary>
     public SimulatorSignalSettings? Simulation { get; set; }
 
@@ -112,6 +115,7 @@ public sealed class Variable
         AllowWrite = false, // escrita nunca é herdada: precisa ser habilitada explicitamente
         AlarmsEnabled = AlarmsEnabled,
         StorageTargets = StorageTargets,
+        ProtocolSettingsJson = ProtocolSettingsJson,
         Simulation = Simulation,
     };
 }

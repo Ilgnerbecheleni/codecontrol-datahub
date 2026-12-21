@@ -16,7 +16,7 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         SELECT Id, DeviceId, Name, Description, GroupName, DataType, Address, Unit, Decimals, MinValue, MaxValue,
                AcquisitionIntervalMs, StorageIntervalMs, ScalingMode, Factor, Offset, RawMin, RawMax,
                EngineeringMin, EngineeringMax, Deadband, StaleTimeoutMs, Enabled, StoreHistory, AllowWrite,
-               AlarmsEnabled, StorageTargets, Simulation, CreatedAt, UpdatedAt
+               AlarmsEnabled, StorageTargets, Simulation, ProtocolSettings, CreatedAt, UpdatedAt
         FROM Variables
         """;
 
@@ -24,11 +24,11 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         INSERT INTO Variables (Id, DeviceId, Name, NormalizedName, Description, GroupName, DataType, Address, Unit, Decimals,
             MinValue, MaxValue, AcquisitionIntervalMs, StorageIntervalMs, ScalingMode, Factor, Offset, RawMin, RawMax,
             EngineeringMin, EngineeringMax, Deadband, StaleTimeoutMs, Enabled, StoreHistory, AllowWrite, AlarmsEnabled,
-            StorageTargets, Simulation, CreatedAt, UpdatedAt)
+            StorageTargets, Simulation, ProtocolSettings, CreatedAt, UpdatedAt)
         VALUES (@Id, @DeviceId, @Name, @NormalizedName, @Description, @GroupName, @DataType, @Address, @Unit, @Decimals,
             @MinValue, @MaxValue, @AcquisitionIntervalMs, @StorageIntervalMs, @ScalingMode, @Factor, @Offset, @RawMin, @RawMax,
             @EngineeringMin, @EngineeringMax, @Deadband, @StaleTimeoutMs, @Enabled, @StoreHistory, @AllowWrite, @AlarmsEnabled,
-            @StorageTargets, @Simulation, @CreatedAt, @UpdatedAt);
+            @StorageTargets, @Simulation, @ProtocolSettings, @CreatedAt, @UpdatedAt);
         """;
 
     public Task<IReadOnlyList<Variable>> ListAsync(CancellationToken ct = default) =>
@@ -82,7 +82,7 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
                     RawMin = @RawMin, RawMax = @RawMax, EngineeringMin = @EngineeringMin, EngineeringMax = @EngineeringMax,
                     Deadband = @Deadband, StaleTimeoutMs = @StaleTimeoutMs, Enabled = @Enabled, StoreHistory = @StoreHistory,
                     AllowWrite = @AllowWrite, AlarmsEnabled = @AlarmsEnabled, StorageTargets = @StorageTargets,
-                    Simulation = @Simulation, UpdatedAt = @UpdatedAt
+                    Simulation = @Simulation, ProtocolSettings = @ProtocolSettings, UpdatedAt = @UpdatedAt
                 WHERE Id = @Id;
                 """,
                 ToParameters(variable)),
@@ -122,6 +122,7 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         v.AlarmsEnabled,
         v.StorageTargets,
         Simulation = v.Simulation is null ? null : JsonSerializer.Serialize(v.Simulation, Json),
+        ProtocolSettings = v.ProtocolSettingsJson,
         CreatedAt = v.CreatedAt.ToDb(),
         UpdatedAt = v.UpdatedAt.ToDb(),
     };
@@ -156,6 +157,7 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         AlarmsEnabled = r.AlarmsEnabled != 0,
         StorageTargets = r.StorageTargets,
         Simulation = r.Simulation is null ? null : JsonSerializer.Deserialize<SimulatorSignalSettings>(r.Simulation, Json),
+        ProtocolSettingsJson = r.ProtocolSettings,
         CreatedAt = r.CreatedAt.ToDateTimeOffset(),
         UpdatedAt = r.UpdatedAt.ToDateTimeOffset(),
     };
@@ -217,6 +219,8 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         public string? StorageTargets { get; set; }
 
         public string? Simulation { get; set; }
+
+        public string? ProtocolSettings { get; set; }
 
         public string CreatedAt { get; set; } = string.Empty;
 

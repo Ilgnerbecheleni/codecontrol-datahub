@@ -8,6 +8,7 @@ public enum ConfigurationChangeKind
     VariableAdded,
     VariableUpdated,
     VariableDeleted,
+    MqttChanged,
 }
 
 public sealed class ConfigurationChangedEventArgs(ConfigurationChangeKind kind, Guid entityId) : EventArgs

@@ -6,6 +6,7 @@ using CodeControl.Core.Variables;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Protocols.Modbus;
+using CodeControl.Protocols.Mqtt;
 using CodeControl.Runtime;
 using CodeControl.Storage;
 using CodeControl.Storage.Sqlite;
@@ -44,6 +45,7 @@ public sealed class TestEnvironment : IAsyncDisposable
         services.AddApplication();
         services.AddRuntime();
         services.AddModbus();
+        services.AddMqtt();
         configure?.Invoke(services);
         var provider = services.BuildServiceProvider();
         provider.GetRequiredService<ConfigDatabaseMigrator>().Migrate();

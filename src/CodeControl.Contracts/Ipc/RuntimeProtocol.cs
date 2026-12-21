@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 2; // 2: comando Write (etapa 3)
+    public const int Version = 3; // 2: comando Write (etapa 3); 3: comando Mqtt (etapa 4)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -129,6 +129,69 @@ public enum RuntimeCommand
 
     /// <summary>Escrita de valor numa variável (etapa 3).</summary>
     Write,
+
+    /// <summary>Operações de MQTT: broker, explorer, conexões e republicações (etapa 4).</summary>
+    Mqtt,
+}
+
+public enum MqttOperation
+{
+    BrokerStatus,
+    BrokerClients,
+    DisconnectClient,
+    ConnectionStatuses,
+    PublicationStatuses,
+    ExplorerTopics,
+    ExplorerHistory,
+    Publish,
+    TestConnection,
+}
+
+public sealed record MqttRequest(
+    MqttOperation Operation,
+    Guid? ConnectionId = null,
+    string? ClientId = null,
+    string? Topic = null,
+    string? Search = null,
+    int Max = 0,
+    MqttPublishRequest? Publish = null);
+
+public sealed record MqttResponse(
+    MqttBrokerStatus? Broker = null,
+    IReadOnlyList<MqttBrokerClient>? Clients = null,
+    MqttOperationResult? Result = null,
+    IReadOnlyList<MqttConnectionStatus>? Connections = null,
+    IReadOnlyList<MqttPublicationStatus>? Publications = null,
+    MqttExplorerSnapshot? Explorer = null,
+    IReadOnlyList<MqttExplorerMessage>? History = null);
+
+/// <summary>Traduz um <see cref="MqttRequest"/> em chamada ao <see cref="IMqttRuntime"/> (lado do serviço).</summary>
+public static class MqttRequestDispatcher
+{
+    public const int MaxExplorerTopics = 2000;
+
+    public static async Task<MqttResponse> DispatchAsync(IMqttRuntime mqtt, MqttRequest request, string user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(mqtt);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Operation switch
+        {
+            MqttOperation.BrokerStatus => new MqttResponse(Broker: await mqtt.GetBrokerStatusAsync(ct).ConfigureAwait(false)),
+            MqttOperation.BrokerClients => new MqttResponse(Clients: await mqtt.GetBrokerClientsAsync(ct).ConfigureAwait(false)),
+            MqttOperation.DisconnectClient => new MqttResponse(Result: await mqtt.DisconnectClientAsync(Required(request.ClientId, "ClientId"), user, ct).ConfigureAwait(false)),
+            MqttOperation.ConnectionStatuses => new MqttResponse(Connections: await mqtt.GetConnectionStatusesAsync(ct).ConfigureAwait(false)),
+            MqttOperation.PublicationStatuses => new MqttResponse(Publications: await mqtt.GetPublicationStatusesAsync(ct).ConfigureAwait(false)),
+            MqttOperation.ExplorerTopics => new MqttResponse(Explorer: await mqtt.GetExplorerTopicsAsync(
+                request.ConnectionId, request.Search, Math.Clamp(request.Max <= 0 ? 500 : request.Max, 1, MaxExplorerTopics), ct).ConfigureAwait(false)),
+            MqttOperation.ExplorerHistory => new MqttResponse(History: await mqtt.GetExplorerHistoryAsync(request.ConnectionId, Required(request.Topic, "Topic"), ct).ConfigureAwait(false)),
+            MqttOperation.Publish => new MqttResponse(Result: await mqtt.PublishAsync(request.Publish ?? throw new InvalidDataException("Publicação sem dados."), user, ct).ConfigureAwait(false)),
+            MqttOperation.TestConnection => new MqttResponse(Result: await mqtt.TestConnectionAsync(request.ConnectionId ?? throw new InvalidDataException("Informe a conexão."), ct).ConfigureAwait(false)),
+            _ => throw new InvalidDataException($"Operação MQTT inválida: {request.Operation}."),
+        };
+    }
+
+    private static string Required(string? value, string name) =>
+        string.IsNullOrEmpty(value) ? throw new InvalidDataException($"Campo obrigatório ausente: {name}.") : value;
 }
 
 /// <param name="User">Usuário autenticado na interface, para auditoria no log do serviço.</param>
@@ -141,7 +204,8 @@ public sealed record RuntimeRequest(
     long LogsAfter = 0,
     Guid? DeviceId = null,
     Guid? VariableId = null,
-    VariableValue? Value = null);
+    VariableValue? Value = null,
+    MqttRequest? Mqtt = null);
 
 public sealed record RuntimeResponse(
     long Id,
@@ -150,7 +214,8 @@ public sealed record RuntimeResponse(
     RuntimeServerInfo? Server = null,
     RuntimePollResult? Poll = null,
     ConnectionTestResult? Test = null,
-    WriteValueResult? Write = null);
+    WriteValueResult? Write = null,
+    MqttResponse? Mqtt = null);
 
 public sealed record RuntimeServerInfo(
     int ProtocolVersion,

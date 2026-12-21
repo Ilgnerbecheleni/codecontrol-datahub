@@ -79,6 +79,58 @@ public sealed partial class VariableService(
         return variable;
     }
 
+    /// <summary>
+    /// Cria várias variáveis de uma vez (ex.: campos escolhidos de uma mensagem JSON MQTT). Tudo ou nada:
+    /// se alguma for inválida, nenhuma é gravada e os erros voltam com o nome de cada variável.
+    /// </summary>
+    public async Task<Result<IReadOnlyList<Variable>>> CreateManyAsync(IReadOnlyList<Variable> items, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var auth = session.Require(Permission.ManageVariables);
+        if (auth.IsFailure)
+        {
+            return Result<IReadOnlyList<Variable>>.Failure(auth.Errors);
+        }
+
+        if (items.Count == 0)
+        {
+            return Result<IReadOnlyList<Variable>>.Failure(Error.Validation("Variables", "Selecione pelo menos um campo."));
+        }
+
+        var errors = new List<Error>();
+        foreach (var variable in items)
+        {
+            Normalize(variable);
+            errors.AddRange((await ValidateAsync(variable, isNew: true, ct)).Select(e => e with { Message = $"{variable.Name}: {e.Message}" }));
+        }
+
+        foreach (var duplicate in items.GroupBy(v => (v.DeviceId, v.Name.ToUpperInvariant())).Where(g => g.Count() > 1))
+        {
+            errors.Add(Error.Conflict(nameof(Variable.Name), $"O nome \"{duplicate.First().Name}\" foi usado mais de uma vez."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return Result<IReadOnlyList<Variable>>.Failure(errors);
+        }
+
+        var now = clock.GetUtcNow();
+        foreach (var variable in items)
+        {
+            variable.CreatedAt = variable.UpdatedAt = now;
+        }
+
+        await variables.AddRangeAsync(items, ct);
+        foreach (var variable in items)
+        {
+            await AuditAsync("Criar variável", variable, ct);
+        }
+
+        LogCreatedMany(logger, items.Count, items[0].DeviceId);
+        notifier.Notify(ConfigurationChangeKind.VariableAdded, items[0].Id);
+        return Result<IReadOnlyList<Variable>>.Success(items);
+    }
+
     public async Task<Result> DeleteAsync(Guid id, CancellationToken ct = default)
     {
         var auth = session.Require(Permission.ManageVariables);
@@ -147,6 +199,9 @@ public sealed partial class VariableService(
 
     private Task AuditAsync(string action, Variable variable, CancellationToken ct) =>
         audit.AddAsync(new AuditEntry(clock.GetUtcNow(), session.Current?.UserName, action, "Variável", variable.Id.ToString(), variable.Name), ct);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Count} variáveis criadas de uma vez no dispositivo {DeviceId}.")]
+    private static partial void LogCreatedMany(ILogger logger, int count, Guid deviceId);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Variável {Action}: {VariableName}.")]
     private static partial void LogChanged(ILogger logger, string action, string variableName);

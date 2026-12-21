@@ -264,6 +264,20 @@ internal sealed partial class DeviceWorker : IAsyncDisposable
                 : await WithTimeout(c => driver.ReadAsync(due, c), ct).ConfigureAwait(false);
             stopwatch.Stop();
 
+            if (driver.ReportsOnlyChanges)
+            {
+                // Orientado a eventos: "comunicação" = chegada de mensagem; sem mensagem nova, nada a publicar.
+                if (results.Count == 0)
+                {
+                    continue;
+                }
+
+                Interlocked.Exchange(ref _lastCommunicationTicks, _clock.GetUtcNow().UtcTicks);
+                Publish(due, results, onlyReturned: true);
+                _state = DeviceConnectionState.Connected;
+                continue;
+            }
+
             Volatile.Write(ref _lastResponseMs, stopwatch.Elapsed.TotalMilliseconds);
             Interlocked.Exchange(ref _lastCommunicationTicks, _clock.GetUtcNow().UtcTicks);
             Publish(due, results);
@@ -272,11 +286,16 @@ internal sealed partial class DeviceWorker : IAsyncDisposable
         while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false));
     }
 
-    private void Publish(List<Variable> requested, IReadOnlyList<DriverReadResult> results)
+    private void Publish(List<Variable> requested, IReadOnlyList<DriverReadResult> results, bool onlyReturned = false)
     {
         var byId = results.ToDictionary(r => r.VariableId);
         foreach (var variable in requested)
         {
+            if (onlyReturned && !byId.ContainsKey(variable.Id))
+            {
+                continue;
+            }
+
             var result = byId.TryGetValue(variable.Id, out var r)
                 ? r
                 : DriverReadResult.Failed(variable.Id, "O driver não retornou valor para a variável.");
