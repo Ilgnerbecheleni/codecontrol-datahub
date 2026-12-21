@@ -146,7 +146,7 @@ public sealed partial class DiagnosticsViewModel(IRuntimeClient runtime) : Docum
     {
         var info = runtime.GetConnectionInfo();
         HostText = runtime.HostDescription;
-        ConnectionModeText = info.Kind == RuntimeHostKind.Service ? "Serviço do Windows (Named Pipe)" : "Integrado à interface";
+        ConnectionModeText = info.Kind == RuntimeHostKind.Service ? "Serviço do Windows" : "Integrado à interface";
         IsConnected = info.IsConnected;
         ConnectionStateText = info.IsConnected ? "Conectado" : "Desconectado — tentando reconectar";
         EndpointText = info.Endpoint;

@@ -208,9 +208,17 @@ public sealed partial class RuntimePipeServer(
         }
     }
 
+    private static readonly string ServerVersion =
+        (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(RuntimePipeServer).Assembly)
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+            .FirstOrDefault()?.InformationalVersion.Split('+')[0]
+        ?? typeof(RuntimePipeServer).Assembly.GetName().Version?.ToString(3)
+        ?? "?";
+
     private RuntimeServerInfo ServerInfo() => new(
         RuntimeProtocol.Version,
-        typeof(RuntimePipeServer).Assembly.GetName().Version?.ToString() ?? "?",
+        ServerVersion,
         engine.HostDescription,
         Environment.ProcessId,
         Environment.MachineName,

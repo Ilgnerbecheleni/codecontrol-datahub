@@ -25,12 +25,20 @@
         <Border DockPanel.Dock="Top" Style="{StaticResource Border.Card}" Margin="0,0,0,12">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Top" Text="COMUNICAÇÃO COM O MOTOR" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
-                <UniformGrid Columns="6">
-                    <StackPanel Margin="0,0,12,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="0.9*" />
+                        <ColumnDefinition Width="1.6*" />
+                        <ColumnDefinition Width="1.1*" />
+                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="1.5*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Margin="0,0,12,0">
                         <TextBlock Text="Modo" Style="{StaticResource MetricLabel}" />
                         <TextBlock Text="{Binding ConnectionModeText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <StackPanel Margin="0,0,12,0">
+                    <StackPanel Grid.Column="1" Margin="0,0,12,0">
                         <TextBlock Text="Conexão" Style="{StaticResource MetricLabel}" />
                         <TextBlock Text="{Binding ConnectionStateText}" FontWeight="SemiBold">
                             <TextBlock.Style>
@@ -45,23 +53,23 @@
                             </TextBlock.Style>
                         </TextBlock>
                     </StackPanel>
-                    <StackPanel Margin="0,0,12,0">
+                    <StackPanel Grid.Column="2" Margin="0,0,12,0">
                         <TextBlock Text="Endereço" Style="{StaticResource MetricLabel}" />
                         <TextBlock Text="{Binding EndpointText}" FontFamily="{StaticResource Font.Mono}" TextTrimming="CharacterEllipsis" ToolTip="{Binding EndpointText}" />
                     </StackPanel>
-                    <StackPanel Margin="0,0,12,0">
+                    <StackPanel Grid.Column="3" Margin="0,0,12,0">
                         <TextBlock Text="Processo do motor" Style="{StaticResource MetricLabel}" />
                         <TextBlock Text="{Binding ServerProcessText}" FontFamily="{StaticResource Font.Mono}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
-                    <StackPanel Margin="0,0,12,0">
+                    <StackPanel Grid.Column="4" Margin="0,0,12,0">
                         <TextBlock Text="Ida e volta · reconexões" Style="{StaticResource MetricLabel}" />
                         <TextBlock Text="{Binding RoundTripText}" FontFamily="{StaticResource Font.Mono}" />
                     </StackPanel>
-                    <StackPanel>
+                    <StackPanel Grid.Column="5">
                         <TextBlock Text="Último erro de comunicação" Style="{StaticResource MetricLabel}" />
                         <TextBlock Text="{Binding ConnectionErrorText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ConnectionErrorText}" Foreground="{DynamicResource Brush.TextMuted}" />
                     </StackPanel>
-                </UniformGrid>
+                </Grid>
             </DockPanel>
         </Border>
 

@@ -145,6 +145,21 @@ public sealed class PipeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ServiceLogs_AreNotDuplicated_WhenCommandsAndPollingOverlap()
+    {
+        var client = await ConnectClientAsync();
+        using (var logger = new LoggerConfiguration().WriteTo.Sink(_serviceLogs).CreateLogger())
+        {
+            logger.Information("Linha única");
+        }
+
+        // Cada comando faz um poll próprio, concorrente com o laço de polling de 100 ms.
+        await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => client.ReloadConfigurationAsync()));
+        await Task.Delay(400);
+        client.Snapshot().Count(e => e.Message == "Linha única").ShouldBe(1);
+    }
+
+    [Fact]
     public async Task Probe_ReturnsServerInfo_OrNullWhenNoService()
     {
         (await PipeRuntimeClient.ProbeAsync(_pipeName, TimeSpan.FromSeconds(2)))!.HostDescription.ShouldNotBeNullOrEmpty();

@@ -343,6 +343,15 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
                     throw new InvalidDataException(hello?.Error ?? "O serviço não respondeu à apresentação.");
                 }
 
+                if (_server is { } previous && (previous.ProcessId != server.ProcessId || previous.StartedAt != server.StartedAt))
+                {
+                    // Serviço reiniciado: a numeração dos logs dele recomeçou do zero.
+                    lock (_logGate)
+                    {
+                        _lastLogSequence = 0;
+                    }
+                }
+
                 _pipe = pipe;
                 _server = server;
                 _lastError = null;
@@ -421,10 +430,17 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
 
     private void AddLog(LogEntry remote)
     {
-        Interlocked.Exchange(ref _lastLogSequence, Math.Max(Interlocked.Read(ref _lastLogSequence), remote.Sequence));
-        var entry = remote with { Sequence = Interlocked.Increment(ref _logSequence), Category = "Serviço · " + remote.Category };
+        LogEntry entry;
         lock (_logGate)
         {
+            // Dois polls simultâneos (o do laço e o que segue um comando) podem trazer os mesmos logs.
+            if (remote.Sequence <= _lastLogSequence)
+            {
+                return;
+            }
+
+            _lastLogSequence = remote.Sequence;
+            entry = remote with { Sequence = ++_logSequence, Category = "Serviço · " + remote.Category };
             if (_logs.Count >= LogCapacity)
             {
                 _logs.Dequeue();

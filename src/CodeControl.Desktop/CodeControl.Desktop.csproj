@@ -12,8 +12,6 @@
     <ApplicationIcon>Assets\datahub.ico</ApplicationIcon>
     <Product>CodeControl DataHub</Product>
     <Company>CodeControl</Company>
-    <Version>0.1.0</Version>
-    <InformationalVersion>0.1.0-etapa1</InformationalVersion>
   </PropertyGroup>
 
   <ItemGroup>

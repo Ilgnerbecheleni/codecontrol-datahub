@@ -48,11 +48,16 @@ banco, WPF nem protocolos. Ele define *portas* (interfaces como `IDeviceReposito
 Toda leitura passa pelo **motor de aquisição** (`Runtime`). A interface só conhece
 `IRuntimeClient` — um contrato com `StartAsync`, `GetVariableSnapshots()`, `GetDeviceStatuses()` etc.
 
-Na **etapa 1**, `IRuntimeClient` é implementado pelo próprio `AcquisitionEngine`, no mesmo processo
-da interface (por isso, ao fechar a janela com a aquisição ligada, o aplicativo pede confirmação).
-Na **etapa 2**, o motor passa a rodar no **serviço do Windows** e a interface recebe outra
-implementação de `IRuntimeClient` que conversa por **Named Pipes**. Como as telas dependem só da
-interface, **nenhum ViewModel muda** nessa troca.
+Há duas implementações de `IRuntimeClient`:
+
+- `AcquisitionEngine` (motor integrado): roda no processo da interface. É o modo de
+  desenvolvimento e o plano B quando o serviço não está instalado; ao fechar a janela com a
+  aquisição ligada, o aplicativo pede confirmação.
+- `PipeRuntimeClient` (etapa 2): conversa por **Named Pipes** com o motor hospedado no
+  **serviço do Windows**. A coleta continua com a interface fechada.
+
+As telas dependem só do contrato; na troca da etapa 2 os ViewModels só ganharam o que é novo
+(estado da conexão), sem mudar a forma de ler valores.
 
 > **Comparação com TS:** é como uma tela React que só conhece um hook `useRuntime()`; hoje ele lê
 > de um store local, amanhã de um WebSocket — a tela não percebe.
@@ -136,19 +141,55 @@ ScottPlot.WPF, mas ele traz OpenTK e SkiaSharp — dependência desnecessária p
 tendência. Os gráficos históricos completos (zoom, cursores, exportação) chegam na etapa 6, quando
 uma biblioteca de gráficos será avaliada de novo (licença, manutenção e tamanho).
 
+### 9. Comunicação interface ↔ serviço (etapa 2)
+
+```
+Interface (usuário comum)                      Serviço do Windows (LocalSystem)
+PipeRuntimeClient ──Named Pipe "CodeControl.DataHub.Runtime"──► RuntimePipeServer ──► AcquisitionEngine
+  cache local ◄── Poll a cada 500 ms (estado, estatísticas, dispositivos, variáveis, logs novos)
+```
+
+- **Mensagens**: 4 bytes (tamanho, little-endian) + JSON UTF-8. Toda requisição leva `Version`;
+  versão diferente recebe erro explicativo em vez de comportamento indefinido. Mensagens acima de
+  16 MB fecham só a conexão daquele cliente. Comandos: `Hello`, `Poll`, `Start`, `Pause`, `Stop`,
+  `Reload`, `TestConnection`. Contratos em `CodeControl.Contracts/Ipc/RuntimeProtocol.cs`.
+- **Segurança**: o pipe é criado com ACL (SYSTEM e Administradores: controle; Usuários
+  autenticados: leitura/escrita; logon de **rede negado**), então ele não é acessível de outra
+  máquina. O servidor registra o usuário do Windows de cada conexão. Limite de 8 clientes e
+  desconexão por inatividade (2 min).
+- **Cache e reconexão**: as telas leem do cache local (nunca bloqueiam esperando o pipe). Se o
+  serviço cair, o cliente marca as variáveis como `DISCONNECTED`, mostra o alerta na barra de status
+  e tenta de novo com backoff de 0,5 s até 5 s.
+- **Estado desejado**: Iniciar/Pausar/Parar são gravados pelo serviço em `Settings`
+  (`runtime.desired-state`) e restaurados quando ele reinicia (ex.: depois de um boot).
+- **Modo automático**: ao abrir, a interface testa o pipe por 1,5 s. Com resposta, usa o serviço e
+  a pasta de dados informada por ele; sem resposta, sobe o motor integrado.
+
+> **Comparação com TS:** é parecido com um front que fala com uma API local por `fetch` + polling e
+> guarda o último resultado num store (tipo React Query com `refetchInterval`). A diferença é o
+> transporte: Named Pipe é um canal do próprio Windows, sem porta TCP aberta e com permissão por
+> usuário, e o C# garante os tipos dos dois lados por compartilhar o mesmo projeto `Contracts`.
+
 ## Fluxo de inicialização
 
-1. `App.OnStartup` resolve a pasta de dados (`AppPaths`), configura o Serilog e monta o host.
+1. `App.OnStartup` procura o serviço pelo pipe (modo `auto`), resolve a pasta de dados (a do
+   serviço, se encontrado), configura o Serilog e monta o host com `PipeRuntimeClient` ou com o
+   motor integrado.
 2. `ConfigDatabaseMigrator.Migrate()` cria/atualiza o `config.db` (WAL).
-3. O host inicia: o `RuntimeHostedService` prepara o motor (na interface, `AutoStart = false`).
+3. O host inicia: no modo integrado, o `RuntimeHostedService` prepara o motor (`AutoStart = false`);
+   no modo serviço, o cliente começa o polling e a reconexão.
 4. Primeira execução → tela de criação do administrador; senão → login.
 5. Após login, a `MainWindow` restaura abas, tema e painéis do `layout.json`.
-6. Ao fechar: confirmação se a aquisição estiver ativa → salva layout → `host.StopAsync()` para a
-   aquisição e fecha as conexões → `Log.CloseAndFlush()`.
+6. Ao fechar: confirmação se a aquisição integrada estiver ativa → salva layout →
+   `host.StopAsync()` (modo integrado: para a aquisição; modo serviço: só desconecta, a coleta
+   continua) → `Log.CloseAndFlush()`.
 
 ## Teste de fumaça da interface
 
 `CodeControl.DataHub.exe --smoke-test <pasta>` executa o fluxo da primeira entrega com uma pasta de
 dados temporária, abre todas as telas, salva capturas PNG e falha se houver **erro de binding**,
 exceção na interface ou se as variáveis simuladas não ficarem GOOD. O GitHub Actions roda esse teste
-em `windows-latest` a cada push (veja `.github/workflows/ci.yml`).
+em `windows-latest` a cada push (veja `.github/workflows/ci.yml`). Desde a etapa 2 o CI roda o teste
+duas vezes: com o motor integrado e com o **serviço real instalado** pelo `install-service.ps1`
+(`--data-dir <pasta do serviço> --require-service`), conferindo no fim que o serviço continua
+rodando depois que a interface fecha.
