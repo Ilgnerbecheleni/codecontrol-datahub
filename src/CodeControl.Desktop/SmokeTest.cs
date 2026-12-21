@@ -379,7 +379,8 @@ internal sealed class SmokeTest : IDisposable
             () => runtime.GetVariableSnapshots().Count(s => s.DeviceId == device.Id && s.Quality == DataQuality.Good) == ModbusVariableCount,
             TimeSpan.FromSeconds(20));
         var snapshots = runtime.GetVariableSnapshots().Where(s => s.DeviceId == device.Id).ToDictionary(s => s.VariableId);
-        Check(good, "As variáveis Modbus deveriam chegar a GOOD: " + string.Join("; ", snapshots.Values.Select(s => $"{s.Quality}")));
+        var lastError = runtime.GetDeviceStatuses().FirstOrDefault(s => s.DeviceId == device.Id)?.LastError;
+        Check(good, $"As variáveis Modbus deveriam chegar a GOOD: {string.Join("; ", snapshots.Values.Select(s => $"{s.Quality}"))}. Último erro do dispositivo: {lastError ?? "nenhum"}");
         Check(snapshots.GetValueOrDefault(ids["Identificação (Modbus)"])?.Value.Text == "TESTE-01", "Texto Modbus (HR:20#5) deveria ser TESTE-01.");
         var temperature = snapshots.GetValueOrDefault(ids["Temperatura (Modbus)"])?.Value.Number ?? double.NaN;
         Check(temperature is >= 74 and <= 86, $"Temperatura Modbus com fator 0,1 fora da faixa esperada: {temperature}.");
