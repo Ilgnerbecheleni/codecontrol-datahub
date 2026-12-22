@@ -84,6 +84,23 @@ public sealed class HistoryQueryTests : IAsyncLifetime
     }
 
     [Fact]
+    public void MixedIntegerAndRealRows_AreReadForRawAndAggregatedQueries()
+    {
+        // Mudar o tipo da variável (inteiro → real) deixa linhas em colunas diferentes; o leitor não pode quebrar.
+        var mixed = new VariableMeta(Guid.NewGuid(), Guid.NewGuid(), "CLP", "Contador", null, DataType.Int32, null);
+        History.SyncVariables([_analog, _digital, mixed]);
+        History.Insert([new HistoryRecord(Guid.NewGuid(), mixed.Id, T0, VariableValue.FromNumber(5), DataQuality.Good)], _ => DataType.Int32);
+        History.Insert([new HistoryRecord(Guid.NewGuid(), mixed.Id, T0.AddSeconds(1), VariableValue.FromNumber(6.5), DataQuality.Good)], _ => DataType.Float64);
+        History.Insert([new HistoryRecord(Guid.NewGuid(), mixed.Id, T0.AddSeconds(2), VariableValue.FromNumber(7), DataQuality.Good)], _ => DataType.Int32);
+
+        var raw = HistoryReader.Query(History, new HistoryQuery([mixed.Id], T0, T0.AddSeconds(10)), Info).Series.ShouldHaveSingleItem();
+        raw.Points.Select(p => p.Avg).ShouldBe([5, 6.5, 7]);
+        var aggregated = HistoryReader.Query(History, new HistoryQuery([mixed.Id], T0, T0.AddSeconds(10), BucketMs: 10_000), Info).Series.ShouldHaveSingleItem();
+        aggregated.Points.ShouldHaveSingleItem().Avg.ShouldBe(6.166666666666667, 1e-9);
+        raw.Statistics.Max.ShouldBe(7);
+    }
+
+    [Fact]
     public void Digital_CountsOnTimeFromPreviousState_AndRisingEdges()
     {
         var series = HistoryReader.Query(History, new HistoryQuery([_digital.Id], T0, T0.AddSeconds(40)), Info).Series.ShouldHaveSingleItem();

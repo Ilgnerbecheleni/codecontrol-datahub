@@ -27,7 +27,9 @@ public static class HistoryReader
         3_600_000, 7_200_000, 10_800_000, 21_600_000, 43_200_000, 86_400_000, 604_800_000,
     ];
 
-    private const string ValueExpression = "COALESCE(NumericValue, IntegerValue, BooleanValue)";
+    // CAST: no SQLite o tipo de uma expressão varia por linha (INTEGER ou REAL); o Dapper gera o leitor pelo tipo da
+    // primeira linha e falharia nas seguintes. Sempre REAL evita isso (inteiros até 2^53 são exatos em double).
+    private const string ValueExpression = "CAST(COALESCE(NumericValue, IntegerValue, BooleanValue) AS REAL)";
 
     /// <summary>Intervalo "bonito" (1 s, 5 s, 1 min, 15 min, 1 h…) para caber em <paramref name="maxPoints"/> pontos.</summary>
     public static long AutoBucket(long spanMs, int maxPoints)
