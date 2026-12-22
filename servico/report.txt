@@ -1,0 +1,110 @@
+18:53:57.062 CodeControl DataHub 0.10.0-etapa10 — teste de fumaça
+18:53:57.062 Dados temporários: C:\ProgramData\CodeControl\DataHub
+18:53:58.308 Captura: 01-primeiro-acesso.png (980×620)
+18:53:59.429 Captura: 02-login.png (980×620)
+18:53:59.580 Administrador criado e autenticado.
+18:54:00.061 Cadastro: 3 dispositivos simulados e 11 variáveis.
+18:54:00.431 Cadastro: dispositivo Modbus TCP em 127.0.0.1:1502 com 9 variáveis.
+18:54:00.904 Cadastro: CLP EtherNet/IP em 127.0.0.1:44818 com 5 variáveis.
+18:54:01.444 Broker MQTT: em execução em 127.0.0.1:18830, 1 usuário(s), anônimo não.
+18:54:01.706 Conexão MQTT externa: teste — Conectado a mqtt://127.0.0.1:18830 em 202 ms (MQTT 5.0).
+18:54:01.963 Cadastro MQTT: 2 dispositivos, 4 variáveis, 1 conexão externa e 1 republicação (2 variáveis).
+18:54:02.309 Armazenamento: histórico ligado em 13 variável(is), tabela Linha1_Processo com 5 coluna(s), destino PostgreSQL.
+18:54:02.312 Motor: Service — Serviço do Windows (conectado: True, processo 7356, endpoint \\.\pipe\CodeControl.DataHub.Runtime)
+18:54:02.347 Aquisição: 29 variáveis GOOD.
+18:54:02.353 Calculadas: desvio 5.5 °C, acima do setpoint: True.
+18:54:02.803 Modbus: 127.0.0.1:1502 · escravo 1 · 26 requisições, 0 timeouts, 0 exceções · escrita e leitura de volta OK.
+18:54:03.460 EtherNet/IP: CompactLogix · 127.0.0.1 · caminho 1,0 · 31 pedidos, 0 timeouts · escrita e leitura de volta OK.
+18:54:12.736 MQTT: 4 tópicos, 48 mensagens recebidas, 1 cliente(s) TCP; republicação: 28 mensagens; explorer: 4 tópicos.
+18:54:17.642 Banco externo: PostgreSQL recebeu 185 registro(s); 9 pendente(s) no buffer.
+18:54:17.644 Histórico local: 194 registro(s), 194 gravado(s), 0 perdido(s); tabela Linha1_Processo com 2 linha(s).
+18:54:22.288 Captura: 10-overview.png (1440×900)
+18:54:23.875 Captura: 11-devices.png (1440×900)
+18:54:25.471 Captura: 12-variables.png (1440×900)
+18:54:27.068 Captura: 13-monitoring.png (1440×900)
+18:54:28.655 Captura: 14-diagnostics.png (1440×900)
+18:54:30.249 Captura: 15-settings.png (1440×900)
+18:54:31.824 Captura: 16-communication.png (1440×900)
+18:54:33.446 Captura: 17-mqtt.png (1440×900)
+18:54:35.015 Captura: 18-mqtt-explorer.png (1440×900)
+18:54:36.590 Captura: 19-database.png (1440×900)
+18:54:37.848 Captura: 20-overview-claro.png (1440×900)
+18:54:38.927 Captura: 21-monitoring-claro.png (1440×900)
+18:54:40.005 Captura: 22-menu-recolhido-logs.png (1440×900)
+18:54:40.951 Captura: 23-dispositivos-compacto.png (1100×720)
+18:54:41.807 Captura: 24-monitoramento-compacto.png (1100×720)
+18:54:42.834 Captura: 30-editor-dispositivo.png (780×760)
+18:54:43.717 Captura: 31-editor-variavel.png (820×780)
+18:54:44.600 Captura: 32-nova-variavel.png (820×780)
+18:54:45.716 Captura: 33-editor-modbus-tcp.png (780×760)
+18:54:46.546 Captura: 34-variavel-modbus.png (820×780)
+18:54:47.317 Captura: 35-escrever-valor.png (500×303)
+18:54:48.493 Captura: 36-variavel-calculada.png (820×780)
+18:54:49.612 Captura: 37-editor-rockwell.png (780×760)
+18:54:50.459 Captura: 38-variavel-rockwell.png (820×780)
+18:54:54.954 Captura: 19-mqtt-explorer-mensagem.png (1440×900)
+18:54:55.767 Captura: 40-mqtt-criar-variaveis.png (980×760)
+18:54:56.540 Captura: 41-mqtt-conexao.png (760×720)
+18:54:57.366 Captura: 42-mqtt-republicacao.png (900×780)
+18:54:58.122 Captura: 43-mqtt-usuario-broker.png (640×600)
+18:54:59.218 Captura: 44-editor-dispositivo-mqtt.png (780×760)
+18:55:00.368 Captura: 45-editor-variavel-mqtt.png (820×780)
+18:55:02.933 Captura: 50-banco-historico-local.png (1440×900)
+18:55:03.784 Captura: 51-banco-externos.png (1440×900)
+18:55:04.642 Captura: 52-banco-tabelas.png (1440×900)
+18:55:05.755 Captura: 53-variavel-armazenamento.png (820×780)
+18:55:05.789 Editor do banco: Conectado a PostgreSQL 17.12 em 0 ms.
+18:55:06.857 Captura: 54-banco-externo-editor.png (820×780)
+18:55:07.674 Captura: 55-tabela-personalizada.png (980×800)
+18:55:09.448 Captura: 56-previa-estrutura.png (860×700)
+18:55:11.781 Captura: 57-visualizar-tabela.png (1100×720)
+18:55:13.058 Captura: 60-historico-vazio.png (1440×900)
+18:55:13.205 Históricos: 22/12/2026 18:40:13 até 22/12/2026 18:55:13 · 301 registro(s) · 301 ponto(s) no gráfico · registros brutos, sem agregação · 48 ms
+18:55:14.465 Captura: 61-historico-grafico.png (1440×900)
+18:55:15.323 Captura: 62-historico-area-legenda.png (1440×900)
+18:55:16.204 Captura: 63-historico-tabela.png (1440×900)
+18:55:17.063 Captura: 64-historico-estatisticas.png (1440×900)
+18:55:17.357 Captura: 65-historico-exportado.png (1440×900)
+18:55:17.510 Exportações: CSV 71 linha(s), XLSX 8 linha(s), PNG 221,073 bytes, PDF 498,441 bytes.
+18:55:19.963 Captura: 66-historico-personalizado-claro.png (1440×900)
+18:55:21.061 Captura: 70-dashboards-vazio.png (1440×900)
+18:55:21.061 Dashboards: criando…
+18:55:22.708 Captura: 71-dashboard-editor.png (1440×900)
+18:55:22.708 Dashboards: salvando…
+18:55:22.754 Dashboards: histórico dos componentes…
+18:55:25.773 Dashboards: 'Linha 1 · Forno e utilidades' com 14 componentes, 11 com valor.
+18:55:25.824 Captura: 72-dashboard-visualizacao.png (1440×900)
+18:55:25.824 Dashboards: tela cheia…
+18:55:26.604 Captura: 73-dashboard-tela-cheia.png (1440×900)
+18:55:26.610 Dashboards: duplicando…
+18:55:26.646 Alarmes: servidor SMTP de teste em 127.0.0.1:56525
+18:55:27.318 Alarmes ativos: Forno acima de 790 °C [ActiveUnacknowledged]
+18:55:27.319 Alarmes: e-mail de ativação entregue ao SMTP de teste.
+18:55:29.377 Captura: 80-alarmes-ativos.png (1440×900)
+18:55:30.272 Captura: 81-alarmes-reconhecido.png (1440×900)
+18:55:31.129 Captura: 82-alarmes-historico.png (1440×900)
+18:55:31.976 Captura: 83-alarmes-cadastro.png (1440×900)
+18:55:32.754 Captura: 84-editor-alarme.png (760×820)
+18:55:35.147 Captura: 85-notificacoes.png (1440×900)
+18:55:35.880 Captura: 86-editor-grupo.png (560×520)
+18:55:35.886 Alarmes: 2 e-mail(s) recebidos pelo SMTP de teste.
+18:55:36.342 Serviço recusou comando de usuário desativado: Comando recusado pelo serviço: o usuário "carlos.antigo" não existe ou está desativado.
+18:55:38.103 Captura: 90-usuarios.png (1440×900)
+18:55:38.851 Captura: 91-usuarios-grupos.png (1440×900)
+18:55:39.608 Captura: 92-usuarios-acessos.png (1440×900)
+18:55:40.374 Captura: 93-usuarios-auditoria.png (1440×900)
+18:55:41.160 Captura: 94-editor-usuario.png (780×560)
+18:55:41.941 Captura: 95-editor-grupo-usuarios.png (640×760)
+18:55:42.774 Captura: 96-sessao-bloqueada.png (460×430)
+18:55:44.167 Relatório gerado: C:\ProgramData\CodeControl\DataHub\reports\2026\12\Produção do turno 2026-12-22 1855.pdf (1826 bytes), e-mail na fila.
+18:55:44.398 Relatório gerado: C:\ProgramData\CodeControl\DataHub\reports\2026\12\Planilha da linha 1 2026-12-22 1855.xlsx (2398 bytes).
+18:55:44.946 Captura: 97-relatorios.png (1440×900)
+18:55:45.753 Captura: 98-editor-relatorio.png (860×760)
+18:55:46.972 Licença: Avaliação · Avaliação com todos os recursos: 30 dia(s) restante(s). · máquina KLS3-8TCK-889S-TBQ8.
+18:55:47.025 Captura: 99-licenciamento.png (1440×900)
+18:55:47.107 Captura: 99b-licenciamento-chave-invalida.png (1440×900)
+18:55:48.313 API REST: http://127.0.0.1:8095/api/v1/variables respondeu 33 variáveis (26 GOOD); sem token = 401.
+18:55:49.980 Captura: 39-configuracoes-api-rest.png (1440×900)
+18:55:50.005 Aquisição parada.
+18:55:50.006 Duração: 112.9 s
+18:55:50.006 RESULTADO: SUCESSO
