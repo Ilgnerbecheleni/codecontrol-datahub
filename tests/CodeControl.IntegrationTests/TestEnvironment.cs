@@ -107,7 +107,7 @@ public sealed class TestEnvironment : IAsyncDisposable
 public static class Eventually
 {
     /// <summary>Espera uma condição assíncrona (aquisição real em background) com limite de tempo.</summary>
-    public static async Task<T> GetAsync<T>(Func<T> probe, Func<T, bool> condition, int timeoutMs = 5000)
+    public static async Task<T> GetAsync<T>(Func<T> probe, Func<T, bool> condition, int timeoutMs = 5000, Func<T, string>? describe = null)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
         T value;
@@ -123,6 +123,6 @@ public static class Eventually
         }
         while (DateTime.UtcNow < deadline);
 
-        throw new TimeoutException($"Condição não atendida em {timeoutMs} ms. Último valor: {value}");
+        throw new TimeoutException($"Condição não atendida em {timeoutMs} ms. Último valor: {(describe is null ? value : describe(value))}");
     }
 }

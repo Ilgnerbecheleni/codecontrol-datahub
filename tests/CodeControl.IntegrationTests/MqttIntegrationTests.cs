@@ -129,7 +129,11 @@ public sealed class MqttIntegrationTests : IAsyncLifetime
             { "temperatura": 850.5, "corrente": 3200, "tensao": 380, "ligado": true, "energia": { "ativa": 1250.8 } }
             """, MqttQualityOfServiceLevel.AtLeastOnce);
 
-        var snaps = await Eventually.GetAsync(Snapshots, s => s[energia.Id].Quality == DataQuality.Good && s[nivel.Id].Quality == DataQuality.Good && s[ausente.Id].Quality == DataQuality.Bad);
+        var snaps = await Eventually.GetAsync(
+            Snapshots,
+            s => s[energia.Id].Quality == DataQuality.Good && s[nivel.Id].Quality == DataQuality.Good && s[ausente.Id].Quality == DataQuality.Bad,
+            describe: s => $"nivel={s[nivel.Id].Quality}, temperatura={s[temperatura.Id].Quality}, energia={s[energia.Id].Quality}, ausente={s[ausente.Id].Quality}; " +
+                           $"dispositivo {Device(device.Id).State}, erro '{Device(device.Id).LastError}', tráfego {Device(device.Id).Traffic}");
         snaps[nivel.Id].Value.Number.ShouldBe(75.6, 0.001);
         snaps[temperatura.Id].Value.Number.ShouldBe(850.5, 0.001);
         snaps[ligado.Id].Value.Boolean.ShouldBeTrue();
