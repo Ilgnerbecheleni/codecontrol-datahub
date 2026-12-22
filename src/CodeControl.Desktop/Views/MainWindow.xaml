@@ -4,6 +4,7 @@
         xmlns:vm="clr-namespace:CodeControl.Desktop.ViewModels"
         xmlns:pages="clr-namespace:CodeControl.Desktop.Views.Pages"
         xmlns:mqtt="clr-namespace:CodeControl.Desktop.ViewModels.Mqtt"
+        xmlns:users="clr-namespace:CodeControl.Desktop.ViewModels.Users"
         xmlns:alarms="clr-namespace:CodeControl.Desktop.ViewModels.Alarms"
         xmlns:dashboards="clr-namespace:CodeControl.Desktop.ViewModels.Dashboards"
         xmlns:history="clr-namespace:CodeControl.Desktop.ViewModels.History"
@@ -33,6 +34,7 @@
         <DataTemplate DataType="{x:Type history:HistoryViewModel}"><pages:HistoryView /></DataTemplate>
         <DataTemplate DataType="{x:Type dashboards:DashboardsViewModel}"><pages:DashboardsView /></DataTemplate>
         <DataTemplate DataType="{x:Type alarms:AlarmsViewModel}"><pages:AlarmsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type users:UsersViewModel}"><pages:UsersView /></DataTemplate>
         <DataTemplate DataType="{x:Type alarms:NotificationsViewModel}"><pages:NotificationsView /></DataTemplate>
         <DataTemplate DataType="{x:Type mqtt:MqttBrokerViewModel}"><pages:MqttBrokerView /></DataTemplate>
         <DataTemplate DataType="{x:Type mqtt:MqttExplorerViewModel}"><pages:MqttExplorerView /></DataTemplate>
@@ -206,6 +208,8 @@
                     <MenuItem Header="_Arquivo">
                         <MenuItem Header="Salvar área de trabalho" InputGestureText="Ctrl+S" Command="{Binding SaveWorkspaceCommand}" Icon="&#xE74E;" />
                         <Separator />
+                        <MenuItem Header="Alterar minha senha" Command="{Binding ChangePasswordCommand}" Icon="&#xE8D7;" />
+                        <MenuItem Header="Bloquear sessão" InputGestureText="Ctrl+Shift+L" Command="{Binding LockSessionCommand}" Icon="&#xE72E;" />
                         <MenuItem Header="Encerrar sessão" Command="{Binding LogoutCommand}" Icon="&#xE748;" />
                         <MenuItem Header="Sair" Click="OnExitClick" Icon="&#xE7E8;" />
                     </MenuItem>

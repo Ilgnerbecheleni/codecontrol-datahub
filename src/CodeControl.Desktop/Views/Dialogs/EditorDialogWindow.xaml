@@ -7,6 +7,8 @@
         xmlns:storageViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Storage"
         xmlns:alarms="clr-namespace:CodeControl.Desktop.ViewModels.Alarms"
         xmlns:alarmViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Alarms"
+        xmlns:users="clr-namespace:CodeControl.Desktop.ViewModels.Users"
+        xmlns:userViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Users"
         Title="{Binding WindowTitle}" Width="720" Height="680" MinWidth="520" MinHeight="420" ResizeMode="CanResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Panel}" Foreground="{DynamicResource Brush.Text}"
         FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True">
@@ -25,6 +27,9 @@
         <DataTemplate DataType="{x:Type storage:TableBrowserViewModel}"><storageViews:TableBrowserView /></DataTemplate>
         <DataTemplate DataType="{x:Type alarms:AlarmEditorViewModel}"><alarmViews:AlarmEditor /></DataTemplate>
         <DataTemplate DataType="{x:Type alarms:NotificationGroupEditorViewModel}"><alarmViews:NotificationGroupEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type users:UserEditorViewModel}"><userViews:UserEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type users:UserGroupEditorViewModel}"><userViews:UserGroupEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type users:PasswordEditorViewModel}"><userViews:PasswordEditor /></DataTemplate>
     </Window.Resources>
     <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
         <Grid>

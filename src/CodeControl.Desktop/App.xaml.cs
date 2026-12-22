@@ -189,6 +189,12 @@ public partial class App
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.History.HistoryViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Dashboards.DashboardsViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.AlarmsViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.UsersViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.LockViewModel>();
+        builder.Services.AddSingleton<SessionLockService>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.UserEditorViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.UserGroupEditorViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.PasswordEditorViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.NotificationsViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.AlarmEditorViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.NotificationGroupEditorViewModel>();
@@ -207,6 +213,13 @@ public partial class App
         MainWindow = login;
         if (login.ShowDialog() == true)
         {
+            if (!await EnsurePasswordChangedAsync())
+            {
+                await Services.GetRequiredService<AuthService>().LogoutAsync();
+                await ShowLoginAsync();
+                return;
+            }
+
             ShowMain();
         }
         else
@@ -215,21 +228,50 @@ public partial class App
         }
     }
 
+    /// <summary>Senha definida pelo administrador: o usuário escolhe a dele antes de entrar (seção 24).</summary>
+    private async Task<bool> EnsurePasswordChangedAsync()
+    {
+        if (Services.GetRequiredService<IUserSession>().Current is not { MustChangePassword: true })
+        {
+            return true;
+        }
+
+        var changed = await Services.GetRequiredService<IDialogService>().EditAsync<CodeControl.Desktop.ViewModels.Users.PasswordEditorViewModel>(vm =>
+        {
+            vm.Initialize(null, forced: true);
+            return Task.CompletedTask;
+        }, 520, 500);
+        return changed is not null;
+    }
+
     internal MainWindow ShowMain()
     {
         var shell = Services.GetRequiredService<ShellViewModel>();
         Services.GetRequiredService<INavigatorAccessor>().Navigator = shell;
         _mainWindow = new MainWindow(shell, Services.GetRequiredService<LayoutStore>(), Services.GetRequiredService<IDialogService>(), Services.GetRequiredService<IRuntimeClient>());
+        var locker = Services.GetRequiredService<SessionLockService>();
         shell.LogoutRequested += async (_, _) =>
         {
+            locker.Detach();
             _mainWindow.CloseForLogout();
             await ShowLoginAsync();
         };
+        locker.SwitchUserRequested -= OnSwitchUserRequested;
+        locker.SwitchUserRequested += OnSwitchUserRequested;
+        _ = locker.StartAsync(_mainWindow);
         _mainWindow.ExitRequested += async (_, _) => await ShutdownAsync(0);
         MainWindow = _mainWindow;
         _mainWindow.Show();
         shell.Start();
         return _mainWindow;
+    }
+
+    private async void OnSwitchUserRequested(object? sender, EventArgs e)
+    {
+        await Services.GetRequiredService<AuthService>().LogoutAsync();
+        Services.GetRequiredService<SessionLockService>().Detach();
+        _mainWindow?.CloseForLogout();
+        await ShowLoginAsync();
     }
 
     internal async Task ShutdownAsync(int exitCode)

@@ -144,7 +144,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
 
     public string UserDisplayName => _session.Current?.FullName ?? string.Empty;
 
-    public string UserRoleText => _session.Current?.Role.DisplayName() ?? string.Empty;
+    public string UserRoleText => _session.Current?.ProfileName ?? string.Empty;
 
     public string UserInitials => string.Concat((_session.Current?.FullName ?? "?")
         .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
@@ -254,6 +254,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         "database" => _services.GetRequiredService<Storage.DatabaseViewModel>(),
         "history" => _services.GetRequiredService<History.HistoryViewModel>(),
         "dashboards" => _services.GetRequiredService<Dashboards.DashboardsViewModel>(),
+        "users" => _services.GetRequiredService<Users.UsersViewModel>(),
         "alarms" => _services.GetRequiredService<Alarms.AlarmsViewModel>(),
         "notifications" => _services.GetRequiredService<Alarms.NotificationsViewModel>(),
         _ => NavigationCatalog.Find(key) is { } item ? new PlaceholderViewModel(item) : null,
@@ -399,6 +400,22 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         settings.Theme = _theme.Current;
         settings.OpenDocuments = [.. Documents.Select(d => d.Key)];
         settings.SelectedDocument = SelectedDocument?.Key;
+    }
+
+    [RelayCommand]
+    private void LockSession() => _services.GetRequiredService<Services.SessionLockService>().Lock();
+
+    [RelayCommand]
+    private async Task ChangePasswordAsync()
+    {
+        if (await _dialogs.EditAsync<Users.PasswordEditorViewModel>(vm =>
+            {
+                vm.Initialize(null);
+                return Task.CompletedTask;
+            }, 520, 480) is not null)
+        {
+            _dialogs.ShowInfo("Senha alterada", "Sua senha foi alterada. Use a nova senha no próximo login.");
+        }
     }
 
     [RelayCommand]

@@ -175,6 +175,8 @@ internal sealed partial class SmokeTest : IDisposable
         var login = await auth.LoginAsync("admin", Password);
         Check(login.IsSuccess, "Login: " + login.ErrorMessage);
         Log("Administrador criado e autenticado.");
+        // Sem bloqueio por inatividade durante o teste (ninguém mexe no mouse); a tela de bloqueio é capturada à parte.
+        Check((await services.GetRequiredService<SecurityPolicyService>().SetInactivityMinutesAsync(0)).IsSuccess, "Desligar o bloqueio por inatividade no teste.");
 
         // 3) Cadastro pelo serviço de aplicação (mesmas validações dos formulários).
         await SeedAsync(services);
@@ -289,6 +291,7 @@ internal sealed partial class SmokeTest : IDisposable
         await CaptureHistoryAsync(services, window, shell);
         await CaptureDashboardsAsync(window, shell);
         await CaptureAlarmsAsync(services, window, shell);
+        await CaptureUsersAsync(services, window, shell);
 
         // 8) Persistência: o cadastro relido do banco deve bater com o criado.
         var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);

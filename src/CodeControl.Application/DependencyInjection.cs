@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddSingleton<DashboardService>();
         services.AddSingleton<AlarmConfigurationService>();
         services.AddSingleton<UserManagementService>();
+        services.AddSingleton<SecurityPolicyService>();
         services.AddSingleton<AlarmOperationsService>();
         return services;
     }
