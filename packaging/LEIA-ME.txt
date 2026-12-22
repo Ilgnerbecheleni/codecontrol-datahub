@@ -15,7 +15,13 @@ Não precisa instalar .NET, banco de dados nem navegador: tudo já vem incluído
    dados (cadastro, histórico, logs) em C:\ProgramData\CodeControl\DataHub.
 
 Para atualizar para uma versão nova: feche a interface e rode o Instalar.cmd do pacote novo.
-Os dados são mantidos. Para remover: Desinstalar.cmd (também mantém os dados).
+Os dados são mantidos, e antes da troca o instalador copia o cadastro (config.db) e a licença para
+C:\ProgramData\CodeControl\DataHub\backups\antes-da-atualizacao-<data>.
+Para remover: Desinstalar.cmd (também mantém os dados).
+
+LICENÇA: a primeira execução começa uma avaliação de 30 dias com todos os recursos. Depois, sem licença,
+vale a edição FREE (10 variáveis, 2 dispositivos); nada é apagado. Para ativar: Sistema > Licenciamento,
+copie o código da máquina, envie ao fornecedor e cole a chave recebida.
 
 2. PRIMEIRO ACESSO
 ------------------

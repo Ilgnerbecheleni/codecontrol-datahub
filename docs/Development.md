@@ -103,3 +103,20 @@ pipe (`PipeTests`) sobem servidor e cliente no mesmo processo com um nome de pip
 - Trabalhe em branches por etapa/tarefa (ex.: `etapa-2-servico`); `main` recebe via pull request.
 - Mensagens de commit em português, no imperativo ("Adiciona…", "Corrige…").
 - Atualize o `CHANGELOG.md` e o `PROJECT_CONTEXT.md` ao fim de cada etapa.
+
+## Teste de carga e de longa duração (etapa 9)
+
+`tools/CodeControl.LoadTest` sobe o motor real (aquisição + histórico local) com variáveis simuladas e mede
+leituras/s, gravações, descartes, memória e CPU, gravando um CSV. Sai com código 1 se: alguma variável não
+estiver GOOD no fim, as leituras ficarem abaixo de 80% do configurado, houver descarte, a gravação atrasar ou a
+memória gerenciada (após coleta) crescer mais de 30% depois do aquecimento.
+
+```powershell
+# o mesmo que o CI roda (3 min)
+dotnet run --project tools/CodeControl.LoadTest -c Release -- --variables 1000 --devices 10 --minutes 3
+# longa duração: deixe rodando por horas e guarde o CSV
+dotnet run --project tools/CodeControl.LoadTest -c Release -- --variables 2000 --minutes 720 --dir D:\carga --csv D:\carga\12h.csv
+```
+
+Resultado de referência (container Linux, 4 núcleos): 1.000 variáveis a cada 500 ms = 1.995 leituras/s,
+1.000 registros/s no histórico, sem descarte, ~5 MB de memória gerenciada estável, CPU abaixo de 1%.

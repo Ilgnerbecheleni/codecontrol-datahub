@@ -130,14 +130,17 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - Alarmes: alarmes de sistema (banco, MQTT) valem para qualquer banco ou conexão; só o canal e-mail;
   histórico de eventos só local.
 - Relatórios programados: PDF só com tabelas (sem gráfico); horários no fuso do computador do serviço.
-- Sem licenciamento — telas aparecem como
+- Licenciamento: chave pública provisória no repositório (rodar `LicenseTool keygen` antes de vender);
+  avaliação reinicia se o `config.db` for apagado.
+- Telas futuras aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
 ## Próximos passos
 
-1. Lista de alarmes nos dashboards; gráfico no PDF dos relatórios.
-2. Backups automáticos do `config.db` (seção 6 da especificação).
+1. Etapa 10 (expansão industrial: Rockwell e outros protocolos); instalador MSI e assinatura digital.
+2. Lista de alarmes nos dashboards; gráfico no PDF dos relatórios.
+3. Backups automáticos do `config.db` (seção 6 da especificação).
 
 ## Como retomar
 

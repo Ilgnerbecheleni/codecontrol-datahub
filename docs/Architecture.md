@@ -269,6 +269,15 @@ gera em fila única. O histórico é lido pelo mesmo `IStorageRuntime` das telas
 `INotificationQueue`, e o anexo é só o caminho do arquivo gravado no outbox. Em TypeScript seria um job
 agendado (tipo node-cron) que publica numa fila já existente em vez de chamar o servidor de e-mail direto.
 
+### 16. Licenciamento (etapa 9)
+
+`ILicenseProvider` (Core) tem duas implementações: `LicenseService` no host do motor, que lê
+`license.cclic`, confere a assinatura ECDSA com a chave pública embutida e calcula avaliação/FREE; e
+`PipeLicenseProvider` na interface em modo serviço, que só pergunta pelo pipe. O motor aplica os limites ao
+montar a visão do cadastro (`ApplyLicenseLimitsAsync`): marca como desabilitado só na memória, então nada é
+gravado nem apagado. Em TypeScript seria um middleware que lê um JWT assinado offline e corta o excesso na
+hora de agendar os jobs, sem mexer no banco.
+
 ## Fluxo de inicialização
 
 1. `App.OnStartup` procura o serviço pelo pipe (modo `auto`), resolve a pasta de dados (a do

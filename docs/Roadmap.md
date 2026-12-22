@@ -141,10 +141,16 @@ Pendente:
 - O serviço confere permissões pelo nome do usuário informado pela interface (o pipe só aceita usuários
   autenticados do Windows da máquina); não há sessão assinada entre interface e serviço.
 
-## Etapa 9 — Licenciamento
+## Etapa 9 — Comercialização
 
-- Licença por máquina, ativação offline assinada (chave pública no executável, nunca a privada).
-- Edições FREE, STARTER, PROFESSIONAL e ENTERPRISE.
+Entregue (0.9.0-etapa9):
+- Licença por máquina, ativação offline assinada (só a chave pública no executável), edições FREE a
+  ENTERPRISE, avaliação de 30 dias, modo de desenvolvimento, validação no serviço, ferramenta de emissão.
+- Teste de carga/longa duração (`tools/CodeControl.LoadTest`) no CI; corrigida a cadência de leitura.
+- Atualização pelo pacote com cópia do cadastro antes.
+
+Pendente:
+- Ativação online e servidor de licenças; instalador MSI/assinatura digital (etapa 10).
 
 ## Etapa 10 — Instalador e empacotamento
 

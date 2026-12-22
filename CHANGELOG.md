@@ -3,6 +3,27 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.9.0-etapa9] — 2026-12-22
+
+### Adicionado
+- **Licenciamento** (seção 30): edições FREE, STARTER, PROFESSIONAL e ENTERPRISE (limites provisórios),
+  avaliação de 30 dias com tudo liberado a partir da primeira execução, depois FREE. Licença offline assinada
+  (ECDSA P-256) para o código da máquina; a chave privada nunca entra no executável.
+- Validação **no serviço** (pipe na versão 8). Passar do limite não apaga nada: o motor deixa de adquirir só
+  os itens mais novos; históricos, relatórios e exportação continuam. O cadastro avisa antes.
+- Tela **Licenciamento**: edição em uso, recursos, uso x limites, código da máquina (copiar) e ativação por
+  chave ou arquivo `.cclic`. Modo de desenvolvimento (Debug ou `CODECONTROL_LICENSE_MODE=development`).
+- `tools/CodeControl.LicenseTool` (keygen, issue, verify, machine) e `docs/Licensing.md`.
+- **Teste de carga e de longa duração** `tools/CodeControl.LoadTest`; o CI roda 1.000 variáveis por 3 min.
+- Atualização pelo pacote: cópia do `config.db` e da licença em `backups\antes-da-atualizacao-<data>` antes
+  de trocar os arquivos.
+
+### Corrigido
+- **Cadência de leitura**: o timer do motor variava alguns ms e uma variável de 500 ms era lida a cada ~800 ms
+  (no teste de carga, 1.200 leituras/s em vez de 2.000). Vale para todos os protocolos, inclusive Modbus TCP.
+- Histórico periódico: uma amostra que chegava poucos ms antes do intervalo era pulada, e o período real
+  virava 1,5×. Agora aceita até 5% (máx. 50 ms) de antecipação.
+
 ## [0.8.0-etapa8] — 2026-12-22
 
 ### Adicionado

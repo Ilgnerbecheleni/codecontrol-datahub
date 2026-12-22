@@ -54,6 +54,16 @@ if ($service -and $service.Status -ne "Stopped") {
     $service.WaitForStatus("Stopped", [TimeSpan]::FromSeconds(60))
 }
 
+# Atualização: cópia do cadastro antes de trocar a versão (a migração do banco roda na primeira execução da
+# versão nova). Com o serviço parado, config.db e o WAL estão consistentes. Nada é apagado.
+$configDir = Join-Path $DataDir "config"
+if (Test-Path (Join-Path $configDir "config.db")) {
+    $backupDir = Join-Path $DataDir ("backups\antes-da-atualizacao-" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+    New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+    Get-ChildItem -Path $configDir -File | Where-Object { $_.Name -like "config.db*" -or $_.Name -like "*.cclic" } | Copy-Item -Destination $backupDir
+    Write-Host "Cópia do cadastro antes da atualização: $backupDir"
+}
+
 Write-Host "Copiando arquivos para $InstallDir ..."
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 foreach ($pair in @(@($sourceApp, "app"), @($sourceService, "service"))) {

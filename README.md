@@ -73,6 +73,8 @@ Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os 
 | Permissões conferidas também no serviço do Windows | ✅ etapa 8 |
 | Variáveis calculadas por expressão (interpretador restrito, contador, horímetro, ciclos detectados) | ✅ etapa 8 |
 | Relatórios programados em PDF, Excel ou CSV, com envio por e-mail (anexo) | ✅ etapa 8 |
+| Licenciamento offline por máquina (FREE a ENTERPRISE, avaliação de 30 dias) | ✅ etapa 9 |
+| Teste de carga e de longa duração (1.000 variáveis no CI) | ✅ etapa 9 |
 
 ## Requisitos
 
