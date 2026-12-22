@@ -29,6 +29,18 @@ public sealed class LicenseCodecTests
     }
 
     [Fact]
+    public void LicenseStatus_CrossesThePipeAsJson()
+    {
+        var status = new LicenseStatus(LicenseEdition.Trial, "AAAA-BBBB-CCCC-DDDD", LicenseEditions.Of(LicenseEdition.Trial), null, null, DateTimeOffset.UtcNow, true, "ok", 3, 40);
+        var json = System.Text.Json.JsonSerializer.Serialize(new CodeControl.Contracts.Ipc.LicenseResponse(status, true, "m"), CodeControl.Contracts.Ipc.RuntimeProtocol.Json);
+        var back = System.Text.Json.JsonSerializer.Deserialize<CodeControl.Contracts.Ipc.LicenseResponse>(json, CodeControl.Contracts.Ipc.RuntimeProtocol.Json)!;
+        back.Status.Limits.Features.Count.ShouldBe(Enum.GetValues<LicenseFeature>().Length);
+        back.Status.Limits.Has(LicenseFeature.Alarms).ShouldBeTrue();
+        back.Status.VariablesUsed.ShouldBe(40);
+        back.Activated.ShouldBe(true);
+    }
+
+    [Fact]
     public void ShippedPublicKey_IsAValidP256Key()
     {
         using var key = LicenseCodec.ImportPublicKey(LicensePublicKey.Value);

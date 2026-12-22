@@ -29,7 +29,8 @@ public enum LicenseFeature
 }
 
 /// <summary>Limites efetivos. Nulo = sem limite.</summary>
-public sealed record LicenseLimits(int? MaxVariables, int? MaxDevices, IReadOnlySet<LicenseFeature> Features)
+/// <remarks>Lista (não conjunto) porque atravessa o pipe em JSON, e o System.Text.Json não cria IReadOnlySet.</remarks>
+public sealed record LicenseLimits(int? MaxVariables, int? MaxDevices, IReadOnlyList<LicenseFeature> Features)
 {
     public bool Has(LicenseFeature feature) => Features.Contains(feature);
 }
@@ -73,13 +74,13 @@ public static class LicenseEditions
     /// <summary>Limites padrão de cada edição (provisórios, seção 30).</summary>
     public static LicenseLimits Of(LicenseEdition edition) => edition switch
     {
-        LicenseEdition.Free => new(10, 2, new HashSet<LicenseFeature>()),
-        LicenseEdition.Starter => new(100, 10, new HashSet<LicenseFeature> { LicenseFeature.CalculatedVariables, LicenseFeature.Reports }),
-        LicenseEdition.Professional => new(1000, null, new HashSet<LicenseFeature>
-        {
+        LicenseEdition.Free => new(10, 2, []),
+        LicenseEdition.Starter => new(100, 10, [LicenseFeature.CalculatedVariables, LicenseFeature.Reports]),
+        LicenseEdition.Professional => new(1000, null,
+        [
             LicenseFeature.ExternalDatabases, LicenseFeature.Alarms, LicenseFeature.MqttRepublish, LicenseFeature.Reports, LicenseFeature.CalculatedVariables,
-        }),
-        _ => new(null, null, All.ToHashSet()),
+        ]),
+        _ => new(null, null, All),
     };
 
     /// <summary>Limites de uma licença: os da edição, com os personalizados e os recursos extras por cima.</summary>
@@ -87,7 +88,7 @@ public static class LicenseEditions
     {
         ArgumentNullException.ThrowIfNull(license);
         var baseLimits = Of(license.Edition);
-        var features = baseLimits.Features.Concat(license.ExtraFeatures).ToHashSet();
+        var features = baseLimits.Features.Concat(license.ExtraFeatures).Distinct().ToList();
         return new(license.MaxVariables ?? baseLimits.MaxVariables, license.MaxDevices ?? baseLimits.MaxDevices, features);
     }
 
