@@ -116,7 +116,29 @@ internal sealed partial class SmokeTest : IDisposable
 
         try
         {
-            await RunStepsAsync(app, services);
+            // Vigia: um passo que trava (janela modal inesperada, espera sem fim) vira falha com o último passo no
+            // relatório, em vez de estourar o tempo do CI sem nenhum log.
+            // Se nem a thread da interface responder (laço de layout, espera síncrona), um timer de fundo encerra
+            // o processo deixando o relatório parcial gravado.
+            using var hardStop = new Timer(
+                _ =>
+                {
+                    Log(" FALHA: a thread da interface não respondeu; processo encerrado pelo vigia.");
+                    Environment.Exit(3);
+                },
+                null,
+                Watchdog + TimeSpan.FromMinutes(2),
+                Timeout.InfiniteTimeSpan);
+            var steps = RunStepsAsync(app, services);
+            if (await Task.WhenAny(steps, Task.Delay(Watchdog)) != steps)
+            {
+                var windows = string.Join(", ", app.Windows.OfType<Window>().Select(w => $"'{w.Title}' ({w.GetType().Name}, visível: {w.IsVisible})"));
+                RecordFailure($"O teste de fumaça travou por mais de {Watchdog.TotalMinutes:N0} min. Janelas abertas: {windows}");
+            }
+            else
+            {
+                await steps;
+            }
         }
         catch (Exception ex)
         {
@@ -487,8 +509,22 @@ internal sealed partial class SmokeTest : IDisposable
         }
     }
 
-    private void Log(string line) =>
-        _report.Append(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)).Append(' ').AppendLine(line);
+    private static readonly TimeSpan Watchdog = TimeSpan.FromMinutes(12);
+
+    /// <summary>Registra no relatório e grava a linha na hora em report.txt, para que um travamento deixe rastro.</summary>
+    private void Log(string line)
+    {
+        var text = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " " + line + Environment.NewLine;
+        _report.Append(text);
+        try
+        {
+            File.AppendAllText(Path.Combine(OutputDirectory, "report-parcial.txt"), text);
+        }
+        catch (IOException)
+        {
+            // O relatório final em memória continua valendo; a cópia parcial é só diagnóstico.
+        }
+    }
 
     /// <summary>Coleta os avisos de binding do WPF (que normalmente só aparecem na janela de saída do Visual Studio).</summary>
     private sealed class BindingErrorListener : TraceListener

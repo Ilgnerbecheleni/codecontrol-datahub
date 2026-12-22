@@ -23,6 +23,7 @@ internal sealed partial class SmokeTest
         }
 
         await CaptureAsync(window, "70-dashboards-vazio.png");
+        Log("Dashboards: criando…");
         await page.NewCommand.ExecuteAsync(null);
         Check(page.IsEditing && page.HasDashboard, "Novo dashboard deveria abrir em edição.");
         if (!page.IsEditing)
@@ -87,9 +88,11 @@ internal sealed partial class SmokeTest
         await Task.Delay(1500);
         await CaptureAsync(window, "71-dashboard-editor.png");
 
+        Log("Dashboards: salvando…");
         var saved = await page.SaveAsync();
         Check(saved, "Salvar o dashboard: " + page.Message + " " + string.Join("; ", page.Errors));
         Check(!page.IsEditing, "Depois de salvar, o dashboard deveria voltar à visualização.");
+        Log("Dashboards: histórico dos componentes…");
         await page.RefreshHistoryAsync();
         for (var i = 0; i < 6; i++)
         {
@@ -103,9 +106,11 @@ internal sealed partial class SmokeTest
         Log($"Dashboards: '{page.SelectedDashboard?.Name}' com {page.Widgets.Count} componentes, {withValue} com valor.");
         await CaptureAsync(window, "72-dashboard-visualizacao.png");
 
+        Log("Dashboards: tela cheia…");
         var full = new DashboardFullScreenWindow { DataContext = page, WindowState = WindowState.Normal, Width = 1440, Height = 900 };
         await CaptureDialogAsync(full, "73-dashboard-tela-cheia.png");
 
+        Log("Dashboards: duplicando…");
         await page.DuplicateCommand.ExecuteAsync(null);
         Check(page.Dashboards.Count == 2, "Duplicar deveria criar um segundo dashboard.");
         page.RotateNext();
