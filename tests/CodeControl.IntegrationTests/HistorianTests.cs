@@ -338,11 +338,14 @@ public sealed class ExternalDatabaseTests : IAsyncLifetime
         (await Storage.TestDatabaseAsync(database.Id)).Success.ShouldBeTrue();
 
         await Runtime.StopAsync();
+        // As últimas amostras ainda podem estar a caminho do gravador quando a aquisição para: espera o envio
+        // alcançar tudo o que foi gravado localmente (não só "pendentes = 0" num instante).
+        int LocalCount() => Storage.History.Query(variable.Id, DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(1), DataType.Float32).Count;
         var drained = await Eventually.GetAsync(
             () => Storage.GetStatusAsync().GetAwaiter().GetResult().Destinations.Single(),
-            d => d.Available && d.Pending == 0 && d.Sent > 0,
+            d => d.Available && d.Pending == 0 && d.Sent > 0 && d.Sent == LocalCount(),
             timeoutMs: 20000,
-            describe: d => $"pendentes {d.Pending}, enviados {d.Sent}, erro {d.LastError}");
+            describe: d => $"pendentes {d.Pending}, enviados {d.Sent}, locais {LocalCount()}, erro {d.LastError}");
 
         var dialect = SqlDialects.For(kind);
         var table = dialect.Qualify(database.EffectiveSchema, database.HistoryTable);
