@@ -48,6 +48,7 @@ internal sealed partial class MqttDriver(Device device, MqttConnectionHub hub, M
     private long _payloadErrors;
     private long _discarded;
     private long _published;
+    private long _subscribed;
     private string? _lastProblem;
 
     public bool IsConnected => _lease?.Endpoint.IsConnected == true;
@@ -58,14 +59,9 @@ internal sealed partial class MqttDriver(Device device, MqttConnectionHub hub, M
     {
         get
         {
-            int subscriptions;
-            lock (_lock)
-            {
-                subscriptions = _bindings.Count;
-            }
-
+            // Conta só assinaturas já feitas no broker (não as apenas registradas), para o número refletir o estado real.
             return new DeviceTraffic(
-                subscriptions + Interlocked.Read(ref _published),
+                Interlocked.Read(ref _subscribed) + Interlocked.Read(ref _published),
                 Interlocked.Read(ref _messages),
                 Interlocked.Read(ref _discarded),
                 Interlocked.Read(ref _payloadErrors),
@@ -92,6 +88,7 @@ internal sealed partial class MqttDriver(Device device, MqttConnectionHub hub, M
 
             _bindings.Clear();
             _bound.Clear();
+            Interlocked.Exchange(ref _subscribed, 0);
         }
 
         _pending.Clear();
@@ -188,6 +185,7 @@ internal sealed partial class MqttDriver(Device device, MqttConnectionHub hub, M
         foreach (var binding in created)
         {
             binding.Subscription = endpoint.Subscribe(binding.Topic, _settings.Qos, message => OnMessage(binding, message));
+            Interlocked.Increment(ref _subscribed);
         }
     }
 
