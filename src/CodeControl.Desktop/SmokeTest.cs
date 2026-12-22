@@ -303,6 +303,7 @@ internal sealed partial class SmokeTest : IDisposable
         await CaptureDashboardsAsync(window, shell);
         await CaptureAlarmsAsync(services, window, shell);
         await CaptureUsersAsync(services, window, shell);
+        await CaptureReportsAsync(services, window, shell);
 
         // 8) Persistência: o cadastro relido do banco deve bater com o criado.
         var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + CalculatedVariableCount + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);

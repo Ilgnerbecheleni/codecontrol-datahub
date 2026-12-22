@@ -8,9 +8,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 ### Adicionado
 - Tela **Usuários** (seção 24): criar, editar, desativar e reativar usuários, redefinir senha (o usuário troca
   no próximo login), desbloquear após tentativas inválidas, alterar a própria senha (menu Arquivo ou na tela).
-- **Grupos com permissões granulares**: 14 permissões (ver dados, exportar, dashboards, operar aquisição,
+- **Grupos com permissões granulares**: 15 permissões (ver dados, exportar, dashboards, operar aquisição,
   reconhecer alarmes, escrever valores, dispositivos, variáveis, MQTT, armazenamento, alarmes, configurações,
-  usuários, auditoria). O usuário de um grupo usa as permissões dele no lugar das do perfil padrão.
+  usuários, auditoria, relatórios programados). O usuário de um grupo usa as permissões dele no lugar das do perfil padrão.
   Engenheiro agora configura MQTT, alarmes e dashboards; armazenamento e usuários ficam com o administrador.
 - O sistema nunca fica sem administrador: não dá para desativar, rebaixar ou tirar "Gerenciar usuários" do
   último usuário ativo que gerencia usuários, nem desativar a si mesmo.
@@ -30,8 +30,23 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
   alarmes, dashboards e republicação MQTT como qualquer variável.
 - Editor de variável com ajuda da sintaxe, verificação na hora, botão "Verificar expressão" e lista de
   variáveis para inserir.
+- **Relatórios programados** (tela Relatórios): escolha até 50 variáveis com histórico, o período (última hora,
+  8 h, 24 h, hoje, ontem, 7 dias, semana anterior, mês atual, mês anterior), o formato (PDF, Excel ou CSV), o
+  intervalo das linhas e o agendamento (só manual, todo dia, toda semana ou todo mês, num horário). O PDF traz
+  mínimo, máximo, média, último valor, registros e % de qualidade ruim por variável e a média por intervalo;
+  Excel/CSV trazem uma linha por intervalo com o último valor gravado. Intervalo sem leitura fica vazio.
+- Novo módulo **CodeControl.Reporting** no motor (serviço ou modo integrado): gera no horário mesmo com a
+  interface fechada, retoma até 3 gerações perdidas quando o serviço volta (as mais antigas ficam no log),
+  guarda o histórico de gerações em `reports.db` e apaga, pelo prazo do relatório, só os arquivos que criou.
+  Arquivos em `<pasta de dados>\reports\ano\mês`.
+- Envio do relatório **por e-mail com anexo** para um grupo de notificação, pela mesma fila persistente dos
+  alarmes (novas tentativas e histórico em Notificações). Anexos acima de 15 MB não são enviados (o e-mail
+  avisa).
+- "Gerar agora" exige a permissão Exportar dados, conferida também no serviço; cadastrar exige a nova
+  permissão "Cadastrar relatórios programados" (Administrador e Engenheiro). Tudo na auditoria.
 - Migração 6 do `config.db`: colunas `GroupId` e `MustChangePassword` em Users e tabela UserGroups.
-- 44 testes novos (396 no total: 295 unitários e 101 de integração).
+  Migração 7: tabela Reports. Protocolo do pipe na versão 7.
+- 58 testes novos (410 no total: 306 unitários e 104 de integração).
 
 ## [0.7.0-etapa7] — 2026-12-22
 

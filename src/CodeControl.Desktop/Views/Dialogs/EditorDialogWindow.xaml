@@ -9,6 +9,8 @@
         xmlns:alarmViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Alarms"
         xmlns:users="clr-namespace:CodeControl.Desktop.ViewModels.Users"
         xmlns:userViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Users"
+        xmlns:reports="clr-namespace:CodeControl.Desktop.ViewModels.Reports"
+        xmlns:reportViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Reports"
         Title="{Binding WindowTitle}" Width="720" Height="680" MinWidth="520" MinHeight="420" ResizeMode="CanResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Panel}" Foreground="{DynamicResource Brush.Text}"
         FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True">
@@ -30,6 +32,7 @@
         <DataTemplate DataType="{x:Type users:UserEditorViewModel}"><userViews:UserEditor /></DataTemplate>
         <DataTemplate DataType="{x:Type users:UserGroupEditorViewModel}"><userViews:UserGroupEditor /></DataTemplate>
         <DataTemplate DataType="{x:Type users:PasswordEditorViewModel}"><userViews:PasswordEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type reports:ReportEditorViewModel}"><reportViews:ReportEditor /></DataTemplate>
     </Window.Resources>
     <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
         <Grid>

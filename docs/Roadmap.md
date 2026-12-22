@@ -129,12 +129,15 @@ Pendente:
 ## Etapa 8 — Recursos avançados
 
 Entregue (0.8.0-etapa8):
-- Usuários e grupos com 14 permissões granulares, conferidas na interface e no serviço.
+- Usuários e grupos com 15 permissões granulares, conferidas na interface e no serviço.
 - Troca obrigatória de senha, redefinição, desbloqueio, bloqueio por inatividade, acessos e auditoria.
-- Variáveis calculadas com interpretador restrito, ordem de dependência, ciclos e qualidade. 396 testes.
+- Variáveis calculadas com interpretador restrito, ordem de dependência, ciclos e qualidade.
+- Relatórios programados (PDF, Excel, CSV) no motor, com retomada de gerações perdidas, guarda por prazo e
+  e-mail com anexo. 410 testes.
 
 Pendente:
-- Relatórios programados.
+- Relatório com gráfico no PDF (hoje só tabelas) e modelos de relatório personalizados.
+- Lista de alarmes como componente de dashboard.
 - O serviço confere permissões pelo nome do usuário informado pela interface (o pipe só aceita usuários
   autenticados do Windows da máquina); não há sessão assinada entre interface e serviço.
 

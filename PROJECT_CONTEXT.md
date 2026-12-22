@@ -129,13 +129,14 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - Dashboards: sem componente de lista de alarmes; gráfico histórico do dashboard lê só o histórico local.
 - Alarmes: alarmes de sistema (banco, MQTT) valem para qualquer banco ou conexão; só o canal e-mail;
   histórico de eventos só local.
-- Sem relatórios programados ou licenciamento — telas aparecem como
+- Relatórios programados: PDF só com tabelas (sem gráfico); horários no fuso do computador do serviço.
+- Sem licenciamento — telas aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
 ## Próximos passos
 
-1. Etapa 8 (resto): relatórios programados; lista de alarmes nos dashboards.
+1. Lista de alarmes nos dashboards; gráfico no PDF dos relatórios.
 2. Backups automáticos do `config.db` (seção 6 da especificação).
 
 ## Como retomar

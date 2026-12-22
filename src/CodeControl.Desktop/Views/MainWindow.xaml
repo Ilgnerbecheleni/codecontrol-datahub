@@ -5,6 +5,7 @@
         xmlns:pages="clr-namespace:CodeControl.Desktop.Views.Pages"
         xmlns:mqtt="clr-namespace:CodeControl.Desktop.ViewModels.Mqtt"
         xmlns:users="clr-namespace:CodeControl.Desktop.ViewModels.Users"
+        xmlns:reports="clr-namespace:CodeControl.Desktop.ViewModels.Reports"
         xmlns:alarms="clr-namespace:CodeControl.Desktop.ViewModels.Alarms"
         xmlns:dashboards="clr-namespace:CodeControl.Desktop.ViewModels.Dashboards"
         xmlns:history="clr-namespace:CodeControl.Desktop.ViewModels.History"
@@ -35,6 +36,7 @@
         <DataTemplate DataType="{x:Type dashboards:DashboardsViewModel}"><pages:DashboardsView /></DataTemplate>
         <DataTemplate DataType="{x:Type alarms:AlarmsViewModel}"><pages:AlarmsView /></DataTemplate>
         <DataTemplate DataType="{x:Type users:UsersViewModel}"><pages:UsersView /></DataTemplate>
+        <DataTemplate DataType="{x:Type reports:ReportsViewModel}"><pages:ReportsView /></DataTemplate>
         <DataTemplate DataType="{x:Type alarms:NotificationsViewModel}"><pages:NotificationsView /></DataTemplate>
         <DataTemplate DataType="{x:Type mqtt:MqttBrokerViewModel}"><pages:MqttBrokerView /></DataTemplate>
         <DataTemplate DataType="{x:Type mqtt:MqttExplorerViewModel}"><pages:MqttExplorerView /></DataTemplate>

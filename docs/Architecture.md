@@ -258,6 +258,17 @@ os últimos valores do motor e avalia a expressão. Com isso histórico, alarmes
 sem nenhuma mudança. A expressão vira uma árvore (parser de descida recursiva em `CalculatedExpression`) e
 é avaliada nó a nó com uma lista fechada de funções: não há `eval`, reflexão nem compilação de código.
 
+### 15. Relatórios programados (etapa 8)
+
+O `ReportEngine` (CodeControl.Reporting) é um `IHostedService` do motor, como os alarmes. A cada 30 s relê a
+tabela Reports do `config.db` (não precisa de "recarregar": mudar um relatório não reinicia a aquisição),
+calcula com `ReportPlanner.NextRun` os horários vencidos desde o último atendido (guardado em `reports.db`) e
+gera em fila única. O histórico é lido pelo mesmo `IStorageRuntime` das telas: o PDF usa a consulta agregada
+(estatísticas sobre os registros brutos e média por intervalo) e o Excel/CSV reaproveita o
+`HistoryExportService`. O e-mail não tem SMTP próprio: o módulo de alarmes expõe a fila dele como
+`INotificationQueue`, e o anexo é só o caminho do arquivo gravado no outbox. Em TypeScript seria um job
+agendado (tipo node-cron) que publica numa fila já existente em vez de chamar o servidor de e-mail direto.
+
 ## Fluxo de inicialização
 
 1. `App.OnStartup` procura o serviço pelo pipe (modo `auto`), resolve a pasta de dados (a do

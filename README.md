@@ -72,6 +72,7 @@ Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os 
 | Usuários, grupos com permissões granulares, bloqueio por inatividade, acessos e auditoria | ✅ etapa 8 |
 | Permissões conferidas também no serviço do Windows | ✅ etapa 8 |
 | Variáveis calculadas por expressão (interpretador restrito, contador, horímetro, ciclos detectados) | ✅ etapa 8 |
+| Relatórios programados em PDF, Excel ou CSV, com envio por e-mail (anexo) | ✅ etapa 8 |
 
 ## Requisitos
 
