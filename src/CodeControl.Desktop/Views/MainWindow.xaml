@@ -528,7 +528,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock x:Name="Icon" Text="&#xE7C3;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
                                         <TextBlock x:Name="Label" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center">
-                                            <Run Text="Logs ·" /><Run Text="{Binding Logs.WarningCount, Mode=OneWay}" /><Run Text=" avisos ·" /><Run Text="{Binding Logs.ErrorCount, Mode=OneWay}" /><Run Text=" erros" />
+                                            <Run Text="{Binding Logs.WarningCount, Mode=OneWay}" /><Run Text=" avisos · " /><Run Text="{Binding Logs.ErrorCount, Mode=OneWay}" /><Run Text=" erros" />
                                         </TextBlock>
                                     </StackPanel>
                                 </Border>
