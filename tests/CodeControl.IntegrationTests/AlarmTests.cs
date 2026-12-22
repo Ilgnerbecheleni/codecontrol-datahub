@@ -380,7 +380,7 @@ public sealed class AlarmTests : IAsyncLifetime
 
         public List<(IReadOnlyList<string> Recipients, string Subject, string Body)> Sent { get; } = [];
 
-        public Task<DeliveryResult> SendAsync(IReadOnlyList<string> recipients, string subject, string body, CancellationToken ct)
+        public Task<DeliveryResult> SendAsync(IReadOnlyList<string> recipients, string subject, string body, string? attachmentPath, CancellationToken ct)
         {
             if (Next.Success)
             {

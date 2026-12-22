@@ -14,7 +14,11 @@ public sealed record PdfReport(
     IReadOnlyList<string> TableHeaders,
     IReadOnlyList<IReadOnlyList<string>> TableRows,
     IReadOnlyList<double> ColumnWeights,
-    string Footer);
+    string Footer,
+    IReadOnlyList<PdfTable>? Sections = null);
+
+/// <summary>Tabela extra com título, depois da tabela principal (ex.: médias por intervalo no relatório programado).</summary>
+public sealed record PdfTable(string Title, IReadOnlyList<string> Headers, IReadOnlyList<IReadOnlyList<string>> Rows, IReadOnlyList<double> ColumnWeights);
 
 /// <summary>
 /// Gerador mínimo de PDF 1.4 (A4 paisagem, Helvetica, imagem JPEG). Escrito no projeto para não depender de
@@ -116,36 +120,61 @@ public static class SimplePdfWriter
             y -= h + 14;
         }
 
-        if (report.TableHeaders.Count == 0)
+        if (report.TableHeaders.Count > 0)
         {
-            return pages;
+            Table(report.TableHeaders, report.TableRows, report.ColumnWeights);
         }
 
-        var widths = ColumnWidths(report);
-        page.TableRow(Margin, y, widths, report.TableHeaders, header: true);
-        y -= RowHeight;
-        foreach (var row in report.TableRows)
+        foreach (var section in report.Sections ?? [])
         {
-            if (y < Margin + 24)
+            if (section.Headers.Count == 0)
             {
-                page = new PdfPage();
-                pages.Add(page);
-                y = PageHeight - Margin - 12;
-                page.TableRow(Margin, y, widths, report.TableHeaders, header: true);
-                y -= RowHeight;
+                continue;
             }
 
-            page.TableRow(Margin, y, widths, row, header: false);
-            y -= RowHeight;
+            y -= 10;
+            if (y < Margin + 60)
+            {
+                NewPage();
+            }
+
+            page.Text(Margin, y, 11, bold: true, section.Title);
+            y -= 18;
+            Table(section.Headers, section.Rows, section.ColumnWeights);
         }
 
         return pages;
+
+        void NewPage()
+        {
+            page = new PdfPage();
+            pages.Add(page);
+            y = PageHeight - Margin - 12;
+        }
+
+        void Table(IReadOnlyList<string> headers, IReadOnlyList<IReadOnlyList<string>> rows, IReadOnlyList<double> weights)
+        {
+            var widths = ColumnWidths(headers.Count, weights);
+            page.TableRow(Margin, y, widths, headers, header: true);
+            y -= RowHeight;
+            foreach (var row in rows)
+            {
+                if (y < Margin + 24)
+                {
+                    NewPage();
+                    page.TableRow(Margin, y, widths, headers, header: true);
+                    y -= RowHeight;
+                }
+
+                page.TableRow(Margin, y, widths, row, header: false);
+                y -= RowHeight;
+            }
+        }
     }
 
-    private static double[] ColumnWidths(PdfReport report)
+    private static double[] ColumnWidths(int count, IReadOnlyList<double> columnWeights)
     {
-        var count = report.TableHeaders.Count;
-        var weights = Enumerable.Range(0, count).Select(i => i < report.ColumnWeights.Count && report.ColumnWeights[i] > 0 ? report.ColumnWeights[i] : 1).ToArray();
+        var weights = Enumerable.Range(0, count).Select(i => i < columnWeights.Count && columnWeights[i] > 0 ? columnWeights[i] : 1).ToArray();
         var total = weights.Sum();
         var available = PageWidth - (2 * Margin);
         return weights.Select(w => available * w / total).ToArray();

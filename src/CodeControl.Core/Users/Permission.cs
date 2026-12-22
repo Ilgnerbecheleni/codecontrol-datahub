@@ -20,6 +20,7 @@ public enum Permission
     ManageDashboards,
     ExportData,
     ViewAudit,
+    ManageReports,
 }
 
 public static class RolePermissions
@@ -31,7 +32,7 @@ public static class RolePermissions
         [
             Permission.ViewData, Permission.ManageDevices, Permission.ManageVariables, Permission.ManageMqtt,
             Permission.ControlAcquisition, Permission.AcknowledgeAlarms, Permission.WriteValues,
-            Permission.ManageAlarms, Permission.ManageDashboards, Permission.ExportData,
+            Permission.ManageAlarms, Permission.ManageDashboards, Permission.ExportData, Permission.ManageReports,
         ],
         [UserRole.Operator] = [Permission.ViewData, Permission.ControlAcquisition, Permission.AcknowledgeAlarms, Permission.ExportData],
         [UserRole.Viewer] = [Permission.ViewData],
@@ -65,12 +66,13 @@ public static class RolePermissions
         Permission.ManageDashboards => "Criar e editar dashboards",
         Permission.ExportData => "Exportar dados e relatórios",
         Permission.ViewAudit => "Ver auditoria e histórico de acessos",
+        Permission.ManageReports => "Cadastrar relatórios programados",
         _ => permission.ToString(),
     };
 
     public static string Category(this Permission permission) => permission switch
     {
-        Permission.ViewData or Permission.ExportData or Permission.ManageDashboards => "Visualização",
+        Permission.ViewData or Permission.ExportData or Permission.ManageDashboards or Permission.ManageReports => "Visualização",
         Permission.ControlAcquisition or Permission.AcknowledgeAlarms or Permission.WriteValues => "Operação",
         Permission.ManageDevices or Permission.ManageVariables or Permission.ManageMqtt => "Engenharia",
         Permission.ManageAlarms or Permission.ManageStorage or Permission.ManageSettings => "Configuração",

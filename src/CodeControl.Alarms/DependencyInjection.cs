@@ -36,6 +36,8 @@ public static class DependencyInjection
             sp.GetRequiredService<ILoggerFactory>()));
         services.AddSingleton<IAcquisitionSampleSink>(sp => sp.GetRequiredService<AlarmEngine>());
         services.AddSingleton<IAlarmRuntime>(sp => sp.GetRequiredService<AlarmEngine>());
+        services.AddSingleton<INotificationQueue>(sp => new EmailNotificationQueue(
+            sp.GetRequiredService<EventDatabase>(), sp.GetRequiredService<Core.Abstractions.INotificationGroupRepository>(), sp.GetRequiredService<NotificationDispatcher>(), sp.GetService<TimeProvider>()));
         services.AddHostedService(sp => sp.GetRequiredService<AlarmEngine>());
         return services;
     }

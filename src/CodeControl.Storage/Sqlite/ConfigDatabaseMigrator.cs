@@ -235,6 +235,16 @@ public sealed partial class ConfigDatabaseMigrator(ConfigDatabase database, ILog
                 UpdatedAt TEXT NOT NULL
             );
             """),
+        (7, "Relatórios programados", """
+            CREATE TABLE Reports (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+            """),
     ];
 
     public static int LatestVersion => Migrations[^1].Version;

@@ -9,7 +9,7 @@ namespace CodeControl.Alarms;
 public sealed record StoredActiveAlarm(Guid AlarmId, AlarmState State, DateTimeOffset ActivatedAt, double? Value, DateTimeOffset? NormalizedAt, DateTimeOffset? AcknowledgedAt, string? AcknowledgedBy);
 
 /// <summary>Notificação a enviar.</summary>
-public sealed record OutboxItem(long Id, string Channel, string Recipients, string Subject, string Body, long Attempts);
+public sealed record OutboxItem(long Id, string Channel, string Recipients, string Subject, string Body, long Attempts, string? AttachmentPath);
 
 /// <summary>
 /// Banco de eventos (events.db), separado do config.db e do histórico: eventos de alarme, lista de alarmes ativos
@@ -99,6 +99,12 @@ public sealed class EventDatabase
                        Priority AS Prioridade, Source AS Origem, Value AS Valor, UserName AS Usuario, Message AS Mensagem
                 FROM AlarmEvents;
             """);
+
+        // Coluna nova (0.8): anexo dos relatórios programados. Bancos antigos ganham a coluna sem perder nada.
+        if (!c.Query<string>("SELECT name FROM pragma_table_info('Outbox');").Contains("AttachmentPath", StringComparer.OrdinalIgnoreCase))
+        {
+            c.Execute("ALTER TABLE Outbox ADD COLUMN AttachmentPath TEXT NULL;");
+        }
     }
 
     public static long Ms(DateTimeOffset t) => t.ToUnixTimeMilliseconds();
@@ -221,17 +227,24 @@ public sealed class EventDatabase
 
     // ---------- Fila de notificações ----------
 
-    public static long Enqueue(SqliteConnection c, SqliteTransaction? tx, string channel, string recipients, string subject, string body, DateTimeOffset now) =>
+    public static long Enqueue(SqliteConnection c, SqliteTransaction? tx, string channel, string recipients, string subject, string body, DateTimeOffset now, string? attachmentPath = null) =>
         c.ExecuteScalar<long>(
-            "INSERT INTO Outbox (CreatedAtUtc, Channel, Recipients, Subject, Body, Status, NextAttemptUtc) VALUES (@now, @channel, @recipients, @subject, @body, 'Pending', @now); SELECT last_insert_rowid();",
-            new { now = Ms(now), channel, recipients, subject, body },
+            "INSERT INTO Outbox (CreatedAtUtc, Channel, Recipients, Subject, Body, Status, NextAttemptUtc, AttachmentPath) VALUES (@now, @channel, @recipients, @subject, @body, 'Pending', @now, @attachmentPath); SELECT last_insert_rowid();",
+            new { now = Ms(now), channel, recipients, subject, body, attachmentPath },
             tx);
+
+    /// <summary>Envio avulso (ex.: relatório programado), fora de uma transação de alarme.</summary>
+    public long Enqueue(string channel, string recipients, string subject, string body, DateTimeOffset now, string? attachmentPath)
+    {
+        using var c = Open();
+        return Enqueue(c, null, channel, recipients, subject, body, now, attachmentPath);
+    }
 
     public IReadOnlyList<OutboxItem> DuePending(DateTimeOffset now, int max)
     {
         using var c = Open();
         return [.. c.Query<OutboxItem>(
-            "SELECT Id, Channel, Recipients, Subject, Body, Attempts FROM Outbox WHERE Status = 'Pending' AND (NextAttemptUtc IS NULL OR NextAttemptUtc <= @now) ORDER BY Id LIMIT @max;",
+            "SELECT Id, Channel, Recipients, Subject, Body, Attempts, AttachmentPath FROM Outbox WHERE Status = 'Pending' AND (NextAttemptUtc IS NULL OR NextAttemptUtc <= @now) ORDER BY Id LIMIT @max;",
             new { now = Ms(now), max })];
     }
 

@@ -150,6 +150,7 @@ public partial class App
             builder.Services.AddSingleton<IMqttRuntime>(sp => new PipeMqttRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddSingleton<IStorageRuntime>(sp => new PipeStorageRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddSingleton<IAlarmRuntime>(sp => new PipeAlarmRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddSingleton<IReportRuntime>(sp => new PipeReportRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
         }
         else
         {
@@ -163,6 +164,7 @@ public partial class App
             builder.Services.AddMqtt();
             builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
             builder.Services.AddAlarms(new CodeControl.Alarms.AlarmOptions { Directory = paths.Alarms });
+            CodeControl.Reporting.DependencyInjection.AddReporting(builder.Services, new CodeControl.Reporting.ReportOptions { Directory = paths.Reports });
         }
 
         builder.Services.AddSingleton<ThemeService>();

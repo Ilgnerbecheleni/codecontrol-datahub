@@ -22,7 +22,7 @@ public interface INotificationChannel
 {
     string Name { get; }
 
-    Task<DeliveryResult> SendAsync(IReadOnlyList<string> recipients, string subject, string body, CancellationToken ct);
+    Task<DeliveryResult> SendAsync(IReadOnlyList<string> recipients, string subject, string body, string? attachmentPath, CancellationToken ct);
 }
 
 /// <summary>Lê as configurações SMTP salvas (senha protegida por DPAPI e aberta só na hora de enviar).</summary>
@@ -47,9 +47,12 @@ public sealed class EmailChannel(SmtpSettingsProvider settings, ISecretProtector
 {
     public const string ChannelName = "E-mail";
 
+    /// <summary>Anexo maior que isso vai só como caminho no texto (servidores costumam recusar acima de 10–25 MB).</summary>
+    public const long MaxAttachmentBytes = 15L * 1024 * 1024;
+
     public string Name => ChannelName;
 
-    public async Task<DeliveryResult> SendAsync(IReadOnlyList<string> recipients, string subject, string body, CancellationToken ct)
+    public async Task<DeliveryResult> SendAsync(IReadOnlyList<string> recipients, string subject, string body, string? attachmentPath, CancellationToken ct)
     {
         var smtp = await settings.GetAsync(ct).ConfigureAwait(false);
         if (!smtp.Enabled)
@@ -84,7 +87,25 @@ public sealed class EmailChannel(SmtpSettingsProvider settings, ISecretProtector
         }
 
         message.Subject = MessageTemplate.SingleLine(subject);
-        message.Body = new TextPart("plain") { Text = body };
+        var builder = new BodyBuilder { TextBody = body };
+        if (attachmentPath is not null)
+        {
+            var file = new FileInfo(attachmentPath);
+            if (!file.Exists)
+            {
+                builder.TextBody += $"\n\n(O arquivo anexo {file.Name} não existe mais no servidor.)";
+            }
+            else if (file.Length > MaxAttachmentBytes)
+            {
+                builder.TextBody += $"\n\n(O arquivo {file.Name} tem {file.Length / 1048576.0:0.0} MB, acima do limite de anexo; está em {file.FullName}.)";
+            }
+            else
+            {
+                builder.Attachments.Add(file.FullName, ct);
+            }
+        }
+
+        message.Body = builder.ToMessageBody();
 
         using var client = new SmtpClient { Timeout = smtp.TimeoutSeconds * 1000 };
         try

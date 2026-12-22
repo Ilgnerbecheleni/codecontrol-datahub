@@ -2,6 +2,7 @@ using CodeControl.Alarms;
 using CodeControl.Contracts;
 using CodeControl.Contracts.Ipc;
 using CodeControl.Historian;
+using CodeControl.Reporting;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
@@ -42,6 +43,7 @@ try
     builder.Services.AddMqtt();
     builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
     builder.Services.AddAlarms(new AlarmOptions { Directory = paths.Alarms });
+    builder.Services.AddReporting(new ReportOptions { Directory = paths.Reports });
     builder.Services.AddRuntimePipeServer(o =>
     {
         o.PipeName = RuntimeProtocol.ResolvePipeName(args);

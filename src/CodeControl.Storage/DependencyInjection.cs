@@ -28,6 +28,7 @@ public static class DependencyInjection
         services.AddSingleton<IAlarmRepository, AlarmRepository>();
         services.AddSingleton<INotificationGroupRepository, NotificationGroupRepository>();
         services.AddSingleton<IUserGroupRepository, UserGroupRepository>();
+        services.AddSingleton<IReportRepository, ReportRepository>();
         return services;
     }
 }

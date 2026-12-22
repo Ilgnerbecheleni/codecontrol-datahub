@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 6; // 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6); 6: alarmes (etapa 7)
+    public const int Version = 7; // 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6); 6: alarmes (etapa 7); 7: relatórios (etapa 8)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -138,6 +138,36 @@ public enum RuntimeCommand
 
     /// <summary>Alarmes: ativos, reconhecimento, histórico de eventos e notificações (etapa 7).</summary>
     Alarms,
+
+    /// <summary>Relatórios programados: situação, gerações e "gerar agora" (etapa 8).</summary>
+    Reports,
+}
+
+public enum ReportOperation
+{
+    Status,
+    Runs,
+    RunNow,
+}
+
+public sealed record ReportRequest(ReportOperation Operation, Guid? ReportId = null, int Max = 0);
+
+public sealed record ReportResponse(ReportStatus? Status = null, IReadOnlyList<ReportRun>? Runs = null, ReportRun? Run = null);
+
+public static class ReportRequestDispatcher
+{
+    public static async Task<ReportResponse> DispatchAsync(IReportRuntime reports, ReportRequest request, string user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(reports);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Operation switch
+        {
+            ReportOperation.Status => new ReportResponse(Status: await reports.GetStatusAsync(ct).ConfigureAwait(false)),
+            ReportOperation.Runs => new ReportResponse(Runs: await reports.GetRunsAsync(Math.Clamp(request.Max <= 0 ? 200 : request.Max, 1, 1000), ct).ConfigureAwait(false)),
+            ReportOperation.RunNow => new ReportResponse(Run: await reports.RunNowAsync(request.ReportId ?? throw new InvalidDataException("Informe o relatório."), user, ct).ConfigureAwait(false)),
+            _ => throw new InvalidDataException($"Operação de relatórios inválida: {request.Operation}."),
+        };
+    }
 }
 
 public enum AlarmOperation
@@ -307,7 +337,8 @@ public sealed record RuntimeRequest(
     VariableValue? Value = null,
     MqttRequest? Mqtt = null,
     StorageRequest? Storage = null,
-    AlarmRequest? Alarms = null);
+    AlarmRequest? Alarms = null,
+    ReportRequest? Reports = null);
 
 public sealed record RuntimeResponse(
     long Id,
@@ -319,7 +350,8 @@ public sealed record RuntimeResponse(
     WriteValueResult? Write = null,
     MqttResponse? Mqtt = null,
     StorageResponse? Storage = null,
-    AlarmResponse? Alarms = null);
+    AlarmResponse? Alarms = null,
+    ReportResponse? Reports = null);
 
 public sealed record RuntimeServerInfo(
     int ProtocolVersion,

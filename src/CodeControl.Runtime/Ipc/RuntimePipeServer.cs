@@ -241,6 +241,18 @@ public sealed partial class RuntimePipeServer(
                     // No reconhecimento fica o nome do usuário da interface (é o que aparece no histórico de alarmes).
                     var alarmUser = alarmRequest.Operation == AlarmOperation.Acknowledge ? request.User ?? osUser : $"{request.User ?? "?"} (Windows: {osUser})";
                     return new RuntimeResponse(request.Id, true, Alarms: await AlarmRequestDispatcher.DispatchAsync(alarms, alarmRequest, alarmUser, ct).ConfigureAwait(false));
+                case RuntimeCommand.Reports when request.Reports is { } reportRequest:
+                    if (services.GetService<IReportRuntime>() is not { } reports)
+                    {
+                        return new RuntimeResponse(request.Id, false, "O módulo de relatórios não está instalado neste serviço.");
+                    }
+
+                    if (reportRequest.Operation == ReportOperation.RunNow)
+                    {
+                        LogCommand(logger, "gerar relatório", request.User ?? "?", osUser);
+                    }
+
+                    return new RuntimeResponse(request.Id, true, Reports: await ReportRequestDispatcher.DispatchAsync(reports, reportRequest, request.User ?? osUser, ct).ConfigureAwait(false));
                 case RuntimeCommand.TestConnection when request.DeviceId is { } id:
                     return new RuntimeResponse(request.Id, true, Test: await engine.TestConnectionAsync(id, ct).ConfigureAwait(false));
                 default:

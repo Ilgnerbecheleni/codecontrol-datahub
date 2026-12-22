@@ -105,3 +105,14 @@ public sealed class UserGroupRepository(ConfigDatabase db) : JsonDocumentReposit
         item.UpdatedAt = updatedAt;
     }
 }
+
+public sealed class ReportRepository(ConfigDatabase db) : JsonDocumentRepository<Core.Reports.ReportDefinition>(db, "Reports"), IReportRepository
+{
+    protected override (Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt) Keys(Core.Reports.ReportDefinition item) => (item.Id, item.Name, item.CreatedAt, item.UpdatedAt);
+
+    protected override void SetTimestamps(Core.Reports.ReportDefinition item, DateTimeOffset createdAt, DateTimeOffset updatedAt)
+    {
+        item.CreatedAt = createdAt;
+        item.UpdatedAt = updatedAt;
+    }
+}

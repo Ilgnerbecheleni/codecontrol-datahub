@@ -101,7 +101,7 @@ public sealed partial class NotificationDispatcher(
 
                 tried++;
                 var recipients = EmailAddress.Split(item.Recipients);
-                var result = await channel.SendAsync(recipients, item.Subject, item.Body, ct).ConfigureAwait(false);
+                var result = await channel.SendAsync(recipients, item.Subject, item.Body, item.AttachmentPath, ct).ConfigureAwait(false);
                 now = clock.GetUtcNow();
                 if (result.Success)
                 {
@@ -155,7 +155,7 @@ public sealed partial class NotificationDispatcher(
         await _sendGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var result = await channel.SendAsync([recipient], subject, body, ct).ConfigureAwait(false);
+            var result = await channel.SendAsync([recipient], subject, body, null, ct).ConfigureAwait(false);
             db.RecordAttempt(id, clock.GetUtcNow(), result.Success, result.Error, result.Success ? NotificationStatus.Sent : NotificationStatus.Failed, null);
             LogTest(logger, user, result.Success ? "enviado" : "falhou");
             return result.Success

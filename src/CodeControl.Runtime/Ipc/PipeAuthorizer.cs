@@ -40,6 +40,7 @@ public sealed class PipeAuthorizer(IUserRepository? users, IUserGroupRepository?
                 StorageOperation.ApplyStructure or StorageOperation.Cleanup or StorageOperation.Compact => Permission.ManageStorage,
                 _ => null,
             },
+            RuntimeCommand.Reports => request.Reports?.Operation == ReportOperation.RunNow ? Permission.ExportData : null,
             RuntimeCommand.Alarms => request.Alarms?.Operation switch
             {
                 AlarmOperation.Acknowledge => Permission.AcknowledgeAlarms,

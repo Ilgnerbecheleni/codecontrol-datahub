@@ -240,3 +240,18 @@ public interface IUserGroupRepository
 
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 }
+
+public interface IReportRepository
+{
+    Task<IReadOnlyList<Reports.ReportDefinition>> ListAsync(CancellationToken ct = default);
+
+    Task<Reports.ReportDefinition?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Reports.ReportDefinition report, CancellationToken ct = default);
+
+    Task UpdateAsync(Reports.ReportDefinition report, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
