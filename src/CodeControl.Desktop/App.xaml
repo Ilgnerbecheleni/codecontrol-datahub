@@ -19,6 +19,7 @@
             <conv:DisplayTextConverter x:Key="DisplayText" />
             <conv:FractionToStarConverter x:Key="FractionToStar" />
             <conv:InvertBoolConverter x:Key="InvertBool" />
+            <conv:HexBrushConverter x:Key="HexBrush" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -12,7 +12,7 @@
         <Setter Property="Background" Value="{DynamicResource Brush.Panel}" />
         <Style.Triggers>
             <DataTrigger Binding="{Binding HasCustomBackground}" Value="True">
-                <Setter Property="Background" Value="{Binding BackgroundColor}" />
+                <Setter Property="Background" Value="{Binding BackgroundColor, Converter={StaticResource HexBrush}}" />
             </DataTrigger>
         </Style.Triggers>
     </Style>
@@ -59,7 +59,7 @@
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Subtitle}" Style="{StaticResource Widget.Sub}" />
                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <TextBlock>
-                        <Run Text="{Binding ValueText, Mode=OneWay}" FontSize="{Binding FontSize}" FontWeight="SemiBold" Foreground="{Binding CurrentColor}" />
+                        <Run Text="{Binding ValueText, Mode=OneWay}" FontSize="{Binding FontSize}" FontWeight="SemiBold" Foreground="{Binding CurrentColor, Converter={StaticResource HexBrush}}" />
                         <Run Text="{Binding UnitText, Mode=OneWay}" FontSize="16" Foreground="{DynamicResource Brush.TextMuted}" />
                     </TextBlock>
                 </Viewbox>
@@ -81,7 +81,7 @@
                                 <Setter Property="Opacity" Value="0.45" />
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding IsOn}" Value="True">
-                                        <Setter Property="Fill" Value="{Binding CurrentColor}" />
+                                        <Setter Property="Fill" Value="{Binding CurrentColor, Converter={StaticResource HexBrush}}" />
                                         <Setter Property="Opacity" Value="1" />
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -107,7 +107,7 @@
                     <TextBlock />
                 </DockPanel>
                 <Grid>
-                    <c:GaugeArc Fraction="{Binding Fraction}" HasValue="{Binding HasValue}" Fill="{Binding CurrentColor}" Track="{DynamicResource Brush.Border}" />
+                    <c:GaugeArc Fraction="{Binding Fraction}" HasValue="{Binding HasValue}" Fill="{Binding CurrentColor, Converter={StaticResource HexBrush}}" Track="{DynamicResource Brush.Border}" />
                     <Viewbox StretchDirection="DownOnly" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="24,10,24,0">
                         <StackPanel>
                             <TextBlock Text="{Binding ValueText}" FontSize="{Binding FontSize}" FontWeight="SemiBold" HorizontalAlignment="Center" />
@@ -129,7 +129,7 @@
                     <TextBlock DockPanel.Dock="Right" Text="{Binding RangeMaxText}" Style="{StaticResource Widget.Sub}" />
                     <TextBlock />
                 </DockPanel>
-                <c:LevelIndicator DockPanel.Dock="Bottom" Shape="Bar" Height="16" Fraction="{Binding Fraction}" HasValue="{Binding HasValue}" Fill="{Binding CurrentColor}" Track="{DynamicResource Brush.Border}" />
+                <c:LevelIndicator DockPanel.Dock="Bottom" Shape="Bar" Height="16" Fraction="{Binding Fraction}" HasValue="{Binding HasValue}" Fill="{Binding CurrentColor, Converter={StaticResource HexBrush}}" Track="{DynamicResource Brush.Border}" />
                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <TextBlock>
                         <Run Text="{Binding ValueText, Mode=OneWay}" FontSize="{Binding FontSize}" FontWeight="SemiBold" />
@@ -150,7 +150,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <c:LevelIndicator Shape="Tank" Fraction="{Binding Fraction}" HasValue="{Binding HasValue}" Fill="{Binding CurrentColor}" Track="{DynamicResource Brush.Border}" />
+                    <c:LevelIndicator Shape="Tank" Fraction="{Binding Fraction}" HasValue="{Binding HasValue}" Fill="{Binding CurrentColor, Converter={StaticResource HexBrush}}" Track="{DynamicResource Brush.Border}" />
                     <Viewbox StretchDirection="DownOnly" Margin="6" VerticalAlignment="Center" HorizontalAlignment="Center">
                         <Border Background="#99000000" CornerRadius="6" Padding="8,2">
                             <TextBlock Foreground="White">
@@ -179,7 +179,7 @@
                         <ColumnDefinition Width="0.45*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <c:LevelIndicator Shape="Thermometer" Fraction="{Binding Fraction}" HasValue="{Binding HasValue}" Fill="{Binding CurrentColor}" Track="{DynamicResource Brush.Border}" />
+                    <c:LevelIndicator Shape="Thermometer" Fraction="{Binding Fraction}" HasValue="{Binding HasValue}" Fill="{Binding CurrentColor, Converter={StaticResource HexBrush}}" Track="{DynamicResource Brush.Border}" />
                     <DockPanel Grid.Column="1" Margin="8,0,0,0">
                         <TextBlock DockPanel.Dock="Top" Text="{Binding RangeMaxText}" Style="{StaticResource Widget.Sub}" />
                         <TextBlock DockPanel.Dock="Bottom" Text="{Binding RangeMinText}" Style="{StaticResource Widget.Sub}" />
@@ -201,12 +201,12 @@
             <DockPanel>
                 <DockPanel DockPanel.Dock="Top">
                     <TextBlock DockPanel.Dock="Right" FontWeight="SemiBold">
-                        <Run Text="{Binding ValueText, Mode=OneWay}" Foreground="{Binding CurrentColor}" /><Run Text=" " /><Run Text="{Binding UnitText, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" />
+                        <Run Text="{Binding ValueText, Mode=OneWay}" Foreground="{Binding CurrentColor, Converter={StaticResource HexBrush}}" /><Run Text=" " /><Run Text="{Binding UnitText, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" />
                     </TextBlock>
                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource Widget.Header}" />
                 </DockPanel>
                 <c:TimeSeriesChart Margin="0,6,0,0" Points="{Binding Points}" SpanMs="{Binding SpanMs}" EndMs="{Binding ChartEndMs}" Step="{Binding IsStep}"
-                                   Decimals="{Binding Decimals}" Stroke="{Binding CurrentColor}" LabelBrush="{DynamicResource Brush.TextMuted}" />
+                                   Decimals="{Binding Decimals}" Stroke="{Binding CurrentColor, Converter={StaticResource HexBrush}}" LabelBrush="{DynamicResource Brush.TextMuted}" />
             </DockPanel>
         </Border>
     </DataTemplate>
@@ -258,7 +258,7 @@
     <!-- Texto -->
     <DataTemplate x:Key="Widget.Text">
         <Border Style="{StaticResource Widget.Card}" Background="Transparent" BorderThickness="0">
-            <TextBlock Text="{Binding Text}" FontSize="{Binding FontSize}" Foreground="{Binding Color}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Text}" FontSize="{Binding FontSize}" Foreground="{Binding Color, Converter={StaticResource HexBrush}}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="SemiBold" />
         </Border>
     </DataTemplate>
 
@@ -279,7 +279,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="{Binding DisplayTitle}" Style="{StaticResource Widget.Title}" />
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Subtitle}" Style="{StaticResource Widget.Sub}" />
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Ellipse Width="16" Height="16" Fill="{Binding CurrentColor}" Margin="0,0,10,0" />
+                    <Ellipse Width="16" Height="16" Fill="{Binding CurrentColor, Converter={StaticResource HexBrush}}" Margin="0,0,10,0" />
                     <TextBlock Text="{Binding ValueText}" FontSize="{Binding FontSize}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 </StackPanel>
             </DockPanel>
@@ -293,7 +293,7 @@
                 <ContentPresenter DockPanel.Dock="Top" Content="{Binding}" ContentTemplate="{StaticResource Widget.Header}" />
                 <TextBlock DockPanel.Dock="Bottom" Text="{Binding Subtitle}" Style="{StaticResource Widget.Sub}" />
                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ValueText}" FontSize="{Binding FontSize}" FontWeight="SemiBold" FontFamily="{StaticResource Font.Mono}" Foreground="{Binding CurrentColor}" />
+                    <TextBlock Text="{Binding ValueText}" FontSize="{Binding FontSize}" FontWeight="SemiBold" FontFamily="{StaticResource Font.Mono}" Foreground="{Binding CurrentColor, Converter={StaticResource HexBrush}}" />
                 </Viewbox>
             </DockPanel>
         </Border>

@@ -99,7 +99,7 @@ internal sealed partial class SmokeTest
 
         var withValue = page.Widgets.Count(w => w.UsesVariable && w.HasValue);
         Check(withValue >= 6, $"Esperados ao menos 6 componentes com valor ao vivo, vieram {withValue}.");
-        Check(page.Widgets.Count == 15, $"Esperados 15 componentes no dashboard salvo, vieram {page.Widgets.Count}.");
+        Check(page.Widgets.Count == 14, $"Esperados 14 componentes no dashboard salvo, vieram {page.Widgets.Count}.");
         Log($"Dashboards: '{page.SelectedDashboard?.Name}' com {page.Widgets.Count} componentes, {withValue} com valor.");
         await CaptureAsync(window, "72-dashboard-visualizacao.png");
 

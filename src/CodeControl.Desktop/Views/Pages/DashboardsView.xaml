@@ -13,7 +13,7 @@
         </Style>
         <DataTemplate x:Key="ColorItem">
             <StackPanel Orientation="Horizontal">
-                <Border Width="14" Height="14" CornerRadius="3" Background="{Binding}" Margin="0,0,8,0" />
+                <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Converter={StaticResource HexBrush}}" Margin="0,0,8,0" />
                 <TextBlock Text="{Binding}" FontFamily="{StaticResource Font.Mono}" FontSize="12" />
             </StackPanel>
         </DataTemplate>
