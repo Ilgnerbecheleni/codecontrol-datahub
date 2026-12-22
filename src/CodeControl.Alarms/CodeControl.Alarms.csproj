@@ -1,8 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Reservado para a etapa 7. Mantido vazio de propósito: nenhuma dependência é adicionada antes de ser usada. -->
+  <!--
+    Alarmes e notificações (etapa 7): motor de alarmes no motor de aquisição, eventos e fila de envio em events.db,
+    e-mail por SMTP.
+    Bibliotecas (licença conferida antes de adicionar):
+      MailKit / MimeKit — MIT (jstedfast), recomendadas pela Microsoft no lugar do System.Net.Mail.SmtpClient obsoleto.
+  -->
   <ItemGroup>
+    <ProjectReference Include="..\CodeControl.Contracts\CodeControl.Contracts.csproj" />
     <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
+    <ProjectReference Include="..\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="MailKit" Version="5.2.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CodeControl.UnitTests" />
+    <InternalsVisibleTo Include="CodeControl.IntegrationTests" />
   </ItemGroup>
 
 </Project>

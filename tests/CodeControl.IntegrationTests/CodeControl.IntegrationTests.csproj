@@ -26,6 +26,7 @@
     <ProjectReference Include="..\..\src\CodeControl.Protocols.Mqtt\CodeControl.Protocols.Mqtt.csproj" />
     <ProjectReference Include="..\..\src\CodeControl.Storage\CodeControl.Storage.csproj" />
     <ProjectReference Include="..\..\src\CodeControl.Historian\CodeControl.Historian.csproj" />
+    <ProjectReference Include="..\..\src\CodeControl.Alarms\CodeControl.Alarms.csproj" />
   </ItemGroup>
 
   <ItemGroup>

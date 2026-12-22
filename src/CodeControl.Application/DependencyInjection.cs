@@ -1,3 +1,4 @@
+using CodeControl.Application.Alarms;
 using CodeControl.Application.Configuration;
 using CodeControl.Application.Dashboards;
 using CodeControl.Application.Devices;
@@ -28,6 +29,8 @@ public static class DependencyInjection
         services.AddSingleton<StorageConfigurationService>();
         services.AddSingleton<HistoryExportService>();
         services.AddSingleton<DashboardService>();
+        services.AddSingleton<AlarmConfigurationService>();
+        services.AddSingleton<AlarmOperationsService>();
         return services;
     }
 }

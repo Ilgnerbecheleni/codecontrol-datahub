@@ -189,3 +189,33 @@ public interface IDashboardRepository
 
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 }
+
+public interface IAlarmRepository
+{
+    Task<IReadOnlyList<Alarms.AlarmDefinition>> ListAsync(CancellationToken ct = default);
+
+    Task<Alarms.AlarmDefinition?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Alarms.AlarmDefinition alarm, CancellationToken ct = default);
+
+    Task UpdateAsync(Alarms.AlarmDefinition alarm, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface INotificationGroupRepository
+{
+    Task<IReadOnlyList<Alarms.NotificationGroup>> ListAsync(CancellationToken ct = default);
+
+    Task<Alarms.NotificationGroup?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Alarms.NotificationGroup group, CancellationToken ct = default);
+
+    Task UpdateAsync(Alarms.NotificationGroup group, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}

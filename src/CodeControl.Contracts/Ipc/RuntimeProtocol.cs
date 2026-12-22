@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 5; // 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6)
+    public const int Version = 6; // 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6); 6: alarmes (etapa 7)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -135,6 +135,52 @@ public enum RuntimeCommand
 
     /// <summary>Armazenamento: estado, testes, estrutura, tabelas, limpeza e compactação (etapa 5).</summary>
     Storage,
+
+    /// <summary>Alarmes: ativos, reconhecimento, histórico de eventos e notificações (etapa 7).</summary>
+    Alarms,
+}
+
+public enum AlarmOperation
+{
+    Summary,
+    Active,
+    Acknowledge,
+    Events,
+    Notifications,
+    TestEmail,
+    RetryNotifications,
+}
+
+public sealed record AlarmRequest(AlarmOperation Operation, Guid? AlarmId = null, string? Comment = null, AlarmEventQuery? Query = null, int Max = 0, string? Recipient = null);
+
+public sealed record AlarmResponse(
+    AlarmSummary? Summary = null,
+    IReadOnlyList<ActiveAlarm>? Active = null,
+    AlarmOperationResult? Result = null,
+    AlarmEventPage? Events = null,
+    IReadOnlyList<NotificationRecord>? Notifications = null);
+
+/// <summary>Traduz um <see cref="AlarmRequest"/> em chamada ao <see cref="IAlarmRuntime"/> (lado do serviço).</summary>
+public static class AlarmRequestDispatcher
+{
+    public const int MaxNotifications = 1000;
+
+    public static async Task<AlarmResponse> DispatchAsync(IAlarmRuntime alarms, AlarmRequest request, string user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(alarms);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Operation switch
+        {
+            AlarmOperation.Summary => new AlarmResponse(Summary: await alarms.GetSummaryAsync(ct).ConfigureAwait(false)),
+            AlarmOperation.Active => new AlarmResponse(Active: await alarms.GetActiveAsync(ct).ConfigureAwait(false)),
+            AlarmOperation.Acknowledge => new AlarmResponse(Result: await alarms.AcknowledgeAsync(request.AlarmId, user, request.Comment, ct).ConfigureAwait(false)),
+            AlarmOperation.Events => new AlarmResponse(Events: await alarms.QueryEventsAsync(request.Query ?? throw new InvalidDataException("Informe a consulta."), ct).ConfigureAwait(false)),
+            AlarmOperation.Notifications => new AlarmResponse(Notifications: await alarms.GetNotificationsAsync(Math.Clamp(request.Max <= 0 ? 200 : request.Max, 1, MaxNotifications), ct).ConfigureAwait(false)),
+            AlarmOperation.TestEmail => new AlarmResponse(Result: await alarms.SendTestEmailAsync(request.Recipient ?? throw new InvalidDataException("Informe o destinatário."), user, ct).ConfigureAwait(false)),
+            AlarmOperation.RetryNotifications => new AlarmResponse(Result: await alarms.RetryFailedNotificationsAsync(user, ct).ConfigureAwait(false)),
+            _ => throw new InvalidDataException($"Operação de alarmes inválida: {request.Operation}."),
+        };
+    }
 }
 
 public enum StorageOperation
@@ -260,7 +306,8 @@ public sealed record RuntimeRequest(
     Guid? VariableId = null,
     VariableValue? Value = null,
     MqttRequest? Mqtt = null,
-    StorageRequest? Storage = null);
+    StorageRequest? Storage = null,
+    AlarmRequest? Alarms = null);
 
 public sealed record RuntimeResponse(
     long Id,
@@ -271,7 +318,8 @@ public sealed record RuntimeResponse(
     ConnectionTestResult? Test = null,
     WriteValueResult? Write = null,
     MqttResponse? Mqtt = null,
-    StorageResponse? Storage = null);
+    StorageResponse? Storage = null,
+    AlarmResponse? Alarms = null);
 
 public sealed record RuntimeServerInfo(
     int ProtocolVersion,

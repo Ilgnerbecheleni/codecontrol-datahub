@@ -1,3 +1,4 @@
+using CodeControl.Alarms;
 using CodeControl.Contracts;
 using CodeControl.Contracts.Ipc;
 using CodeControl.Historian;
@@ -39,6 +40,7 @@ try
     builder.Services.AddModbus();
     builder.Services.AddMqtt();
     builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
+    builder.Services.AddAlarms(new AlarmOptions { Directory = paths.Alarms });
     builder.Services.AddRuntimePipeServer(o =>
     {
         o.PipeName = RuntimeProtocol.ResolvePipeName(args);

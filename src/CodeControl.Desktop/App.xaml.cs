@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using CodeControl.Alarms;
 using CodeControl.Application;
 using CodeControl.Application.Configuration;
 using CodeControl.Contracts;
@@ -148,6 +149,7 @@ public partial class App
             builder.Services.AddMqttProtocolCatalog();
             builder.Services.AddSingleton<IMqttRuntime>(sp => new PipeMqttRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddSingleton<IStorageRuntime>(sp => new PipeStorageRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddSingleton<IAlarmRuntime>(sp => new PipeAlarmRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
         }
         else
         {
@@ -156,6 +158,7 @@ public partial class App
             builder.Services.AddModbus();
             builder.Services.AddMqtt();
             builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
+            builder.Services.AddAlarms(new CodeControl.Alarms.AlarmOptions { Directory = paths.Alarms });
         }
 
         builder.Services.AddSingleton<ThemeService>();

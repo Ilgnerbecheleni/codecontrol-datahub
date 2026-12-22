@@ -220,6 +220,20 @@ public sealed partial class RuntimePipeServer(
                     }
 
                     return new RuntimeResponse(request.Id, true, Storage: await StorageRequestDispatcher.DispatchAsync(storage, storageRequest, $"{request.User ?? "?"} (Windows: {osUser})", ct).ConfigureAwait(false));
+                case RuntimeCommand.Alarms when request.Alarms is { } alarmRequest:
+                    if (services.GetService<IAlarmRuntime>() is not { } alarms)
+                    {
+                        return new RuntimeResponse(request.Id, false, "O módulo de alarmes não está instalado neste serviço.");
+                    }
+
+                    if (alarmRequest.Operation is AlarmOperation.Acknowledge or AlarmOperation.TestEmail or AlarmOperation.RetryNotifications)
+                    {
+                        LogCommand(logger, alarmRequest.Operation switch { AlarmOperation.Acknowledge => "reconhecer alarme", AlarmOperation.TestEmail => "enviar e-mail de teste", _ => "reenviar notificações" }, request.User ?? "?", osUser);
+                    }
+
+                    // No reconhecimento fica o nome do usuário da interface (é o que aparece no histórico de alarmes).
+                    var alarmUser = alarmRequest.Operation == AlarmOperation.Acknowledge ? request.User ?? osUser : $"{request.User ?? "?"} (Windows: {osUser})";
+                    return new RuntimeResponse(request.Id, true, Alarms: await AlarmRequestDispatcher.DispatchAsync(alarms, alarmRequest, alarmUser, ct).ConfigureAwait(false));
                 case RuntimeCommand.TestConnection when request.DeviceId is { } id:
                     return new RuntimeResponse(request.Id, true, Test: await engine.TestConnectionAsync(id, ct).ConfigureAwait(false));
                 default:

@@ -23,6 +23,7 @@
     <ProjectReference Include="..\CodeControl.Protocols.Modbus\CodeControl.Protocols.Modbus.csproj" />
     <ProjectReference Include="..\CodeControl.Protocols.Mqtt\CodeControl.Protocols.Mqtt.csproj" />
     <ProjectReference Include="..\CodeControl.Historian\CodeControl.Historian.csproj" />
+    <ProjectReference Include="..\CodeControl.Alarms\CodeControl.Alarms.csproj" />
     <ProjectReference Include="..\CodeControl.Storage\CodeControl.Storage.csproj" />
   </ItemGroup>
 
