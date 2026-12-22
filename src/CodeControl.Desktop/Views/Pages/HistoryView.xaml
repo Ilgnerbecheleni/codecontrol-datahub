@@ -68,70 +68,33 @@
 
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="300" />
                 <ColumnDefinition Width="16" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- ================= Filtros ================= -->
+            <!-- ================= Variáveis ================= -->
             <Border Style="{StaticResource Border.Card}" Padding="14">
                 <DockPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <Button Content="Consultar" Style="{StaticResource Button.Primary}" Command="{Binding QueryCommand}" HorizontalAlignment="Stretch" x:Name="QueryButton" />
-                        <CheckBox Content="Acompanhar em tempo real (atualiza a cada 5 s)" IsChecked="{Binding FollowLive}" Margin="0,10,0,0"
-                                  IsEnabled="{Binding CanFollow}" />
-                    </StackPanel>
-
-                    <StackPanel DockPanel.Dock="Bottom">
-                        <TextBlock Text="PERÍODO" Style="{StaticResource FieldLabel}" />
-                        <ListBox ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod}" ItemContainerStyle="{StaticResource PeriodChip}"
-                                 Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                            <ListBox.ItemTemplate>
-                                <DataTemplate><TextBlock Text="{Binding Text}" FontSize="12" /></DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <Grid Visibility="{Binding IsCustomPeriod, Converter={StaticResource BoolToVisibility}}" Margin="0,4,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="8" />
-                                <ColumnDefinition Width="90" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="6" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="De" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <TextBox Grid.Column="1" Text="{Binding CustomFromDate, UpdateSourceTrigger=PropertyChanged}" ToolTip="Data inicial (dd/mm/aaaa)" />
-                            <TextBox Grid.Column="3" Text="{Binding CustomFromTime, UpdateSourceTrigger=PropertyChanged}" ToolTip="Hora inicial (HH:mm:ss)" />
-                            <TextBlock Grid.Row="2" Text="Até" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                            <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding CustomToDate, UpdateSourceTrigger=PropertyChanged}" ToolTip="Data final (dd/mm/aaaa)" />
-                            <TextBox Grid.Row="2" Grid.Column="3" Text="{Binding CustomToTime, UpdateSourceTrigger=PropertyChanged}" ToolTip="Hora final (HH:mm:ss)" />
-                        </Grid>
-
-                        <TextBlock Text="AGREGAÇÃO DO GRÁFICO" Style="{StaticResource FieldLabel}" />
-                        <ComboBox ItemsSource="{Binding Aggregations}" SelectedItem="{Binding SelectedAggregation}" DisplayMemberPath="Text" />
-                        <TextBlock Text="Automático escolhe o intervalo para até 2 000 pontos por variável. Estatísticas usam sempre todos os registros."
-                                   Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
-                        <TextBlock Text="Fonte: histórico local deste computador." Style="{StaticResource Text.Caption}" Margin="0,6,0,0" />
-                    </StackPanel>
-
                     <StackPanel DockPanel.Dock="Top">
-                        <TextBlock Text="VARIÁVEIS" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
+                        <TextBlock Text="VARIÁVEIS" Style="{StaticResource Text.Label}" Margin="0,0,0,6" />
                         <ComboBox ItemsSource="{Binding DeviceFilters}" SelectedItem="{Binding SelectedDeviceFilter}" DisplayMemberPath="Text" Margin="0,0,0,6" />
-                        <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Buscar por nome da variável ou do dispositivo" />
-                        <DockPanel Margin="0,6,0,4">
+                        <Grid>
+                            <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="30,0,8,0" ToolTip="Buscar por nome da variável ou do dispositivo" />
+                            <TextBlock Text="&#xE721;" Style="{StaticResource Text.Icon}" FontSize="12" HorizontalAlignment="Left" Margin="10,0,0,0"
+                                       Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False" />
+                            <TextBlock Text="Buscar variáveis…" Margin="31,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False"
+                                       Visibility="{Binding SearchText, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                        </Grid>
+                        <DockPanel Margin="0,8,0,6">
                             <Button DockPanel.Dock="Right" Content="Limpar" Style="{StaticResource Button.Ghost}" Padding="8,2" Command="{Binding ClearSelectionCommand}" />
-                            <TextBlock Text="{Binding SelectionText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding SelectionText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
                         </DockPanel>
                     </StackPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="Fonte: histórico local deste computador (history.db)." Style="{StaticResource Text.Caption}" Margin="0,8,0,0" TextWrapping="Wrap" />
 
                     <ListBox ItemsSource="{Binding VariablesView}" Style="{StaticResource ListBox.Plain}" ItemContainerStyle="{StaticResource ListBoxItem.Plain}"
-                             BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1" x:Name="VariableList">
+                             BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" x:Name="VariableList">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <CheckBox IsChecked="{Binding IsSelected}">
@@ -148,6 +111,45 @@
 
             <!-- ================= Resultado ================= -->
             <DockPanel Grid.Column="2">
+                <Border DockPanel.Dock="Top" Style="{StaticResource Border.Card}" Padding="12,10" Margin="0,0,0,10">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Text="AGREGAÇÃO" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding Aggregations}" SelectedItem="{Binding SelectedAggregation}" DisplayMemberPath="Text" Width="230"
+                                          ToolTip="Automático escolhe o intervalo para até 2 000 pontos por variável. As estatísticas usam sempre todos os registros." />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Bottom">
+                                <Button Content="Consultar" Style="{StaticResource Button.Primary}" Command="{Binding QueryCommand}" MinWidth="120" x:Name="QueryButton" />
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="PERÍODO" Style="{StaticResource Text.Label}" VerticalAlignment="Center" />
+                                <CheckBox Content="Acompanhar em tempo real (5 s)" IsChecked="{Binding FollowLive}" Margin="16,0,0,0" IsEnabled="{Binding CanFollow}"
+                                          ToolTip="Repete a consulta a cada 5 segundos com o período rápido escolhido" />
+                            </DockPanel>
+                            <ListBox ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod}" ItemContainerStyle="{StaticResource PeriodChip}"
+                                     Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Margin="0,2,0,-6">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Text}" FontSize="12" /></DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding IsCustomPeriod, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="De" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                <TextBox Text="{Binding CustomFromDate, UpdateSourceTrigger=PropertyChanged}" Width="100" ToolTip="Data inicial (dd/mm/aaaa)" />
+                                <TextBox Text="{Binding CustomFromTime, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="6,0,0,0" ToolTip="Hora inicial (HH:mm:ss)" />
+                                <TextBlock Text="até" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="14,0,8,0" />
+                                <TextBox Text="{Binding CustomToDate, UpdateSourceTrigger=PropertyChanged}" Width="100" ToolTip="Data final (dd/mm/aaaa)" />
+                                <TextBox Text="{Binding CustomToTime, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="6,0,0,0" ToolTip="Hora final (HH:mm:ss)" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" LastChildFill="False">
                     <RadioButton Style="{StaticResource Segment}" Content="Gráfico" IsChecked="{Binding ShowChart}" />
                     <RadioButton Style="{StaticResource Segment}" Content="Tabela" IsChecked="{Binding ShowTable}" />
