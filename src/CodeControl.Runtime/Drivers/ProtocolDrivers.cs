@@ -1,3 +1,4 @@
+using CodeControl.Contracts;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Values;
 using CodeControl.Core.Variables;
@@ -26,6 +27,22 @@ public interface IProtocolDriver : IAsyncDisposable
     Task DisconnectAsync(CancellationToken ct);
 
     Task<IReadOnlyList<DriverReadResult>> ReadAsync(IReadOnlyList<Variable> variables, CancellationToken ct);
+
+    /// <summary>
+    /// true quando o próprio driver aplica o timeout do dispositivo a cada requisição (ex.: Modbus, em que
+    /// um ciclo pode ter várias). Nesse caso o motor não limita o ciclo inteiro ao timeout de uma requisição.
+    /// </summary>
+    bool HandlesRequestTimeouts => false;
+
+    /// <summary>Grava um valor <b>bruto</b> no equipamento. Protocolos sem escrita lançam <see cref="NotSupportedException"/>.</summary>
+    Task WriteAsync(Variable variable, VariableValue rawValue, CancellationToken ct) =>
+        throw new NotSupportedException("Este protocolo não suporta escrita.");
+}
+
+/// <summary>Driver que expõe contadores de tráfego para o diagnóstico.</summary>
+public interface ITrafficReporter
+{
+    DeviceTraffic Traffic { get; }
 }
 
 /// <summary>Fábrica de drivers de um protocolo. Adicionar um protocolo = registrar um novo provider no DI.</summary>

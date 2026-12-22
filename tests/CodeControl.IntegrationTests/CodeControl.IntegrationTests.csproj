@@ -8,6 +8,8 @@
 
   <ItemGroup>
     <PackageReference Include="Shouldly" Version="4.3.0" />
+    <!-- Só nos testes: servidor Modbus independente (MIT) para validar o driver próprio contra outra implementação. -->
+    <PackageReference Include="FluentModbus" Version="5.3.2" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 
@@ -20,6 +22,7 @@
     <ProjectReference Include="..\..\src\CodeControl.Application\CodeControl.Application.csproj" />
     <ProjectReference Include="..\..\src\CodeControl.Infrastructure\CodeControl.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\CodeControl.Protocols.Modbus\CodeControl.Protocols.Modbus.csproj" />
     <ProjectReference Include="..\..\src\CodeControl.Storage\CodeControl.Storage.csproj" />
   </ItemGroup>
 

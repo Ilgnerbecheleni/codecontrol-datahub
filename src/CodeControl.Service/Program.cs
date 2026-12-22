@@ -3,6 +3,7 @@ using CodeControl.Contracts.Ipc;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
+using CodeControl.Protocols.Modbus;
 using CodeControl.Runtime;
 using CodeControl.Storage;
 using CodeControl.Storage.Sqlite;
@@ -33,6 +34,7 @@ try
         o.HostKind = RuntimeHostKind.Service;
         o.HostDescription = "Serviço do Windows";
     });
+    builder.Services.AddModbus();
     builder.Services.AddRuntimePipeServer(o =>
     {
         o.PipeName = RuntimeProtocol.ResolvePipeName(args);

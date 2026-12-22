@@ -40,7 +40,7 @@ public sealed partial class DevicesViewModel : DocumentViewModel, IDisposable
     public ObservableCollection<VariableRow> Variables { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectedDevice))]
+    [NotifyPropertyChangedFor(nameof(HasSelection), nameof(SelectedDevice), nameof(EndpointText))]
     [NotifyCanExecuteChangedFor(nameof(EditDeviceCommand), nameof(DuplicateDeviceCommand), nameof(DeleteDeviceCommand),
         nameof(ToggleEnabledCommand), nameof(TestConnectionCommand), nameof(NewVariableCommand))]
     private DeviceNode? _selectedNode;
@@ -82,6 +82,9 @@ public sealed partial class DevicesViewModel : DocumentViewModel, IDisposable
     public bool HasSelection => SelectedNode is not null;
 
     public Device? SelectedDevice => SelectedNode?.Device;
+
+    /// <summary>Onde está o equipamento (IP:porta, porta serial ou "Simulador interno").</summary>
+    public string EndpointText => SelectedDevice is { } device ? CodeControl.Runtime.Drivers.DeviceEndpoint.Describe(device) : "—";
 
     public bool IsEmpty => DeviceCount == 0;
 

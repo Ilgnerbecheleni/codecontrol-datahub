@@ -5,12 +5,12 @@ medidores, ESP32…), mostra os valores em tempo real e, nas próximas etapas, a
 publica via MQTT e gera alarmes. Aplicativo **nativo** (C# / .NET 10 / WPF), que funciona **sem
 internet, sem navegador e sem servidor externo**.
 
-> **Estado atual: Etapa 2 (motor no serviço do Windows).** O único protocolo disponível é o **Simulador** interno.
-> Modbus TCP/RTU, MQTT, histórico, alarmes e relatórios chegam nas próximas etapas — veja o
+> **Estado atual: Etapa 3 (Modbus TCP e RTU).** Protocolos disponíveis: **Modbus TCP**, **Modbus RTU**
+> e o **Simulador** interno. MQTT, histórico, alarmes e relatórios chegam nas próximas etapas — veja o
 > [ROADMAP](ROADMAP.md). As telas desses módulos aparecem no menu como "EM BREVE" e não simulam
 > funcionamento.
 
-## O que já funciona (Etapas 1 e 2)
+## O que já funciona (Etapas 1 a 3)
 
 | Recurso | Situação |
 |---|---|
@@ -31,6 +31,12 @@ internet, sem navegador e sem servidor externo**.
 | Interface ↔ serviço por Named Pipes, com reconexão automática e aviso de "serviço indisponível" | ✅ etapa 2 |
 | Teste de conexão executado no motor (serviço), não na interface | ✅ etapa 2 |
 | Sem serviço instalado, a interface roda o motor integrado (modo de desenvolvimento) | ✅ etapa 2 |
+| Modbus TCP e RTU: holding/input registers, coils, discrete inputs, bits, textos | ✅ etapa 3 |
+| Tipos de 16, 32 e 64 bits com ordem de bytes ABCD, CDAB, BADC e DCBA | ✅ etapa 3 |
+| Agrupamento automático de leituras contíguas (com divisão em endereço inexistente) | ✅ etapa 3 |
+| Vários escravos RTU na mesma porta serial, com fila única | ✅ etapa 3 |
+| Escrita controlada (escrita liberada no cadastro, confirmação, permissão e auditoria) | ✅ etapa 3 |
+| Diagnóstico de tráfego (requisições, timeouts, exceções, bytes; quadros em hexadecimal no log) | ✅ etapa 3 |
 
 ## Requisitos
 
@@ -58,7 +64,7 @@ Opções de linha de comando do aplicativo (`CodeControl.DataHub.exe`):
 | `--debug` | Grava logs em nível Debug. |
 | `--runtime auto\|service\|embedded` | Onde roda o motor. `auto` (padrão): usa o serviço se ele responder; senão, o motor integrado. `service`: sempre o serviço (fica reconectando se ele estiver parado). `embedded`: sempre integrado. |
 | `--pipe-name <nome>` | Nome do Named Pipe (padrão `CodeControl.DataHub.Runtime`; também `CODECONTROL_DATAHUB_PIPE`). |
-| `--smoke-test <pasta>` | Teste automatizado da interface com dados temporários; gera capturas PNG e `report.txt`. Com `--data-dir` e `--require-service`, valida a conversa com o serviço instalado. |
+| `--smoke-test <pasta>` | Teste automatizado da interface com dados temporários; gera capturas PNG e `report.txt`. Com `--data-dir` e `--require-service`, valida a conversa com o serviço instalado. Com `--modbus-test 127.0.0.1:1502`, também lê e escreve no servidor Modbus de teste. |
 
 A variável de ambiente `CODECONTROL_DATAHUB_HOME` tem o mesmo efeito de `--data-dir`.
 
@@ -84,6 +90,26 @@ o serviço, que lembra o último estado ao reiniciar. Se o serviço parar, a bar
 um alerta vermelho, as variáveis ficam **DISCONNECTED** e a interface reconecta sozinha quando ele
 voltar. Em **Diagnósticos**, o cartão "Comunicação com o motor" mostra endereço, processo, tempo de
 ida e volta, reconexões e o último erro.
+
+## Testar Modbus sem equipamento (etapa 3)
+
+```powershell
+dotnet run --project tools/CodeControl.ModbusTestServer -- --port 1502
+```
+
+Em outro terminal, abra o DataHub e cadastre um dispositivo **Modbus TCP** com IP `127.0.0.1`, porta
+`1502` e Unit ID `1`. Crie variáveis com os endereços abaixo e inicie a aquisição:
+
+| Variável | Endereço | Tipo | Observação |
+|---|---|---|---|
+| Temperatura | `HR:0` | Int16 | Escala fator 0,1 → 75 a 85 °C |
+| Pressão | `40002` | Float32 | Numeração Modicon (= `HR:1`) |
+| Vazão | `HR:3@CDAB` | Float32 | Palavras invertidas |
+| Identificação | `HR:20#5` | Texto | Mostra `TESTE-01` |
+| Setpoint | `HR:100` | Float32 | Marque "Permitir escrita" e use **Monitoramento → Escrever valor** |
+| Bomba / Alarme | `CO:0` / `DI:0` | Booleano | Alternam sozinhos |
+
+Detalhes de endereços, ordem de bytes, agrupamento, RTU e escrita: [docs/Protocols.md](docs/Protocols.md).
 
 ## Roteiro de teste manual (primeira entrega)
 
@@ -136,12 +162,15 @@ src/
   CodeControl.Infrastructure    Senhas (PBKDF2), caminhos, logs (Serilog)
   CodeControl.Runtime           Motor de aquisição, drivers e simulador
   CodeControl.Desktop           Interface WPF (MVVM) — gera CodeControl.DataHub.exe
-  CodeControl.Service           Serviço do Windows (mínimo nesta etapa)
-  CodeControl.Protocols.Modbus  (etapa 3)   CodeControl.Protocols.Mqtt (etapa 4)
+  CodeControl.Service           Serviço do Windows (motor + Named Pipes)
+  CodeControl.Protocols.Modbus  Drivers Modbus TCP e RTU
+  CodeControl.Protocols.Mqtt    (etapa 4)
   CodeControl.Alarms            (etapa 7)   CodeControl.Reporting      (etapa 6)
 tests/
   CodeControl.UnitTests         regras de domínio, escala, simulador, backoff, senhas
   CodeControl.IntegrationTests  SQLite real, serviços, aquisição e fluxo ponta a ponta
+tools/
+  CodeControl.ModbusTestServer  escravo Modbus TCP de teste (desenvolvimento, não vai no produto)
 docs/                           arquitetura, banco, protocolos, roadmap, desenvolvimento
 ```
 
@@ -159,7 +188,9 @@ Todas gratuitas, mantidas e com licença compatível com uso comercial:
 | Dapper 2.1 | Micro-ORM | Apache 2.0 |
 | Microsoft.Extensions.Hosting / DI / Logging 10 | Host, injeção de dependência | MIT |
 | Serilog 4 + Sinks.File + Extensions.Hosting | Logs estruturados em arquivo | Apache 2.0 |
+| System.IO.Ports 10 | Porta serial (Modbus RTU) | MIT |
 | xunit.v3 + Shouldly (só testes) | Testes | Apache 2.0 / BSD-3 |
+| FluentModbus 5.3 (só testes e `tools/`) | Servidor Modbus independente para validar o driver | MIT |
 
 Sem Electron, WebView, Docker, Python ou componentes pagos.
 

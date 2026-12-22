@@ -1,6 +1,7 @@
 using CodeControl.Application.Configuration;
 using CodeControl.Application.Devices;
 using CodeControl.Application.Security;
+using CodeControl.Application.Values;
 using CodeControl.Application.Variables;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -17,6 +18,7 @@ public static class DependencyInjection
         services.AddSingleton<AuthService>();
         services.AddSingleton<DeviceService>();
         services.AddSingleton<VariableService>();
+        services.AddSingleton<ValueWriteService>();
         return services;
     }
 }

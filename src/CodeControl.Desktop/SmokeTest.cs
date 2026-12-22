@@ -8,9 +8,11 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CodeControl.Application.Devices;
 using CodeControl.Application.Security;
+using CodeControl.Application.Values;
 using CodeControl.Application.Variables;
 using CodeControl.Contracts;
 using CodeControl.Core.Devices;
+using CodeControl.Core.Modbus;
 using CodeControl.Core.Simulation;
 using CodeControl.Core.Values;
 using CodeControl.Core.Variables;
@@ -46,6 +48,12 @@ internal sealed class SmokeTest : IDisposable
         OutputDirectory = Path.GetFullPath(outputDirectory);
         Directory.CreateDirectory(OutputDirectory);
         RequireService = args.Contains("--require-service");
+        var modbus = Array.IndexOf(args, "--modbus-test");
+        if (modbus >= 0 && modbus + 1 < args.Length)
+        {
+            var parts = args[modbus + 1].Split(':');
+            ModbusTestServer = (parts[0], parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 502);
+        }
 
         // Com --data-dir (ex.: a mesma pasta do serviço instalado no CI) usa essa pasta, que deve estar vazia.
         if (args.Contains("--data-dir"))
@@ -61,6 +69,11 @@ internal sealed class SmokeTest : IDisposable
 
     /// <summary>Falha se a interface não estiver usando o motor do serviço do Windows.</summary>
     public bool RequireService { get; }
+
+    /// <summary>Servidor Modbus TCP de teste (tools/CodeControl.ModbusTestServer) para validar o driver real.</summary>
+    public (string Host, int Port)? ModbusTestServer { get; }
+
+    private Device? _modbusDevice;
 
     public AppPaths Paths { get; }
 
@@ -155,6 +168,10 @@ internal sealed class SmokeTest : IDisposable
         var good = await WaitAsync(() => runtime.GetVariableSnapshots().Count(s => s.Quality == DataQuality.Good) >= 8, TimeSpan.FromSeconds(20));
         Check(good, "As variáveis simuladas deveriam chegar à qualidade GOOD.");
         Log($"Aquisição: {runtime.GetVariableSnapshots().Count(s => s.Quality == DataQuality.Good)} variáveis GOOD.");
+        if (_modbusDevice is { } modbusDevice)
+        {
+            await CheckModbusAsync(services, runtime, modbusDevice);
+        }
 
         // 5) Janela principal e cada tela.
         var window = app.ShowMain();
@@ -220,10 +237,30 @@ internal sealed class SmokeTest : IDisposable
         await newVariable.InitializeAsync(null, device.Id);
         await CaptureDialogAsync(new VariableEditorWindow { DataContext = newVariable, Owner = window }, "32-nova-variavel.png");
 
+        if (_modbusDevice is { } modbusForEditor)
+        {
+            var modbusEditor = services.GetRequiredService<DeviceEditorViewModel>();
+            await modbusEditor.InitializeAsync(modbusForEditor);
+            await CaptureDialogAsync(new DeviceEditorWindow { DataContext = modbusEditor, Owner = window }, "33-editor-modbus-tcp.png", "ModbusSection");
+
+            var modbusVariables = await services.GetRequiredService<VariableService>().ListByDeviceAsync(modbusForEditor.Id);
+            var setpoint = modbusVariables.Single(v => v.AllowWrite);
+            var modbusVariableEditor = services.GetRequiredService<VariableEditorViewModel>();
+            await modbusVariableEditor.InitializeAsync(setpoint, null);
+            await CaptureDialogAsync(new VariableEditorWindow { DataContext = modbusVariableEditor, Owner = window }, "34-variavel-modbus.png");
+
+            var write = services.GetRequiredService<WriteValueViewModel>();
+            write.Initialize(setpoint, modbusForEditor.Name, "90,5");
+            write.TextValue = "85";
+            write.Confirmed = true;
+            await CaptureDialogAsync(new WriteValueWindow { DataContext = write, Owner = window }, "35-escrever-valor.png");
+        }
+
         // 8) Persistência: o cadastro relido do banco deve bater com o criado.
+        var expected = _modbusDevice is null ? 11 : 11 + ModbusVariableCount;
         var reloaded = await services.GetRequiredService<VariableService>().ListAsync();
-        Check(reloaded.Count == 11, $"Esperadas 11 variáveis no banco, encontradas {reloaded.Count}.");
-        Check(reloaded.All(v => !v.AllowWrite), "Toda variável deve nascer somente leitura.");
+        Check(reloaded.Count == expected, $"Esperadas {expected} variáveis no banco, encontradas {reloaded.Count}.");
+        Check(reloaded.Count(v => v.AllowWrite) == (_modbusDevice is null ? 0 : 1), "Só a variável com escrita liberada explicitamente pode aceitar escrita.");
 
         await runtime.StopAsync();
         Log("Aquisição parada.");
@@ -287,6 +324,78 @@ internal sealed class SmokeTest : IDisposable
         await AddVariable(energia, "Fator de potência", "Energia", DataType.Float32, null, new(SimulatorSignalType.Random, 0.9, 0.98, 10), 3);
 
         Log("Cadastro: 3 dispositivos simulados e 11 variáveis.");
+
+        if (ModbusTestServer is { } server)
+        {
+            _modbusDevice = await SeedModbusAsync(deviceService, variableService, server.Host, server.Port);
+        }
+    }
+
+    private const int ModbusVariableCount = 9;
+
+    private async Task<Device> SeedModbusAsync(DeviceService deviceService, VariableService variableService, string host, int port)
+    {
+        var created = await deviceService.CreateAsync(new Device
+        {
+            Name = "CLP de teste (Modbus TCP)",
+            Group = "Linha de produção",
+            Description = "Servidor Modbus de teste (tools/CodeControl.ModbusTestServer)",
+            Manufacturer = "CodeControl",
+            Model = "Servidor de teste",
+            Location = "Teste de fumaça",
+            Protocol = ProtocolType.ModbusTcp,
+            PollingIntervalMs = 500,
+            TimeoutMs = 1500,
+            ConnectionSettingsJson = new ModbusDeviceSettings { Host = host, Port = port, UnitId = 1 }.Write(),
+        });
+        Check(created.IsSuccess, "Criar dispositivo Modbus: " + created.ErrorMessage);
+        var device = created.Value;
+
+        async Task Add(string name, string address, DataType type, string? unit, int decimals = 2, Action<Variable>? configure = null)
+        {
+            var variable = new Variable { DeviceId = device.Id, Name = name, Group = "Modbus", Address = address, DataType = type, Unit = unit, Decimals = decimals };
+            configure?.Invoke(variable);
+            var result = await variableService.CreateAsync(variable);
+            Check(result.IsSuccess, $"Criar variável Modbus {name}: {result.ErrorMessage}");
+        }
+
+        await Add("Temperatura (Modbus)", "HR:0", DataType.Int16, "°C", 1, v => { v.ScalingMode = ScalingMode.FactorOffset; v.Factor = 0.1; });
+        await Add("Pressão (Modbus)", "40002", DataType.Float32, "bar");
+        await Add("Vazão (Modbus, CDAB)", "HR:3@CDAB", DataType.Float32, "m³/h");
+        await Add("Contador (Modbus)", "HR:10", DataType.UInt16, null, 0);
+        await Add("Identificação (Modbus)", "HR:20#5", DataType.String, null, 0);
+        await Add("Setpoint (Modbus)", "HR:100", DataType.Float32, "°C", 1, v => v.AllowWrite = true);
+        await Add("Bomba (Modbus)", "CO:0", DataType.Boolean, null, 0);
+        await Add("Alarme (Modbus)", "DI:0", DataType.Boolean, null, 0);
+        await Add("Tensão (Modbus)", "IR:0", DataType.UInt16, "V", 0);
+        Log($"Cadastro: dispositivo Modbus TCP em {host}:{port} com {ModbusVariableCount} variáveis.");
+        return device;
+    }
+
+    private async Task CheckModbusAsync(IServiceProvider services, IRuntimeClient runtime, Device device)
+    {
+        var ids = (await services.GetRequiredService<VariableService>().ListByDeviceAsync(device.Id)).ToDictionary(v => v.Name, v => v.Id);
+        var good = await WaitAsync(
+            () => runtime.GetVariableSnapshots().Count(s => s.DeviceId == device.Id && s.Quality == DataQuality.Good) == ModbusVariableCount,
+            TimeSpan.FromSeconds(20));
+        var snapshots = runtime.GetVariableSnapshots().Where(s => s.DeviceId == device.Id).ToDictionary(s => s.VariableId);
+        var lastError = runtime.GetDeviceStatuses().FirstOrDefault(s => s.DeviceId == device.Id)?.LastError;
+        Check(good, $"As variáveis Modbus deveriam chegar a GOOD: {string.Join("; ", snapshots.Values.Select(s => $"{s.Quality}"))}. Último erro do dispositivo: {lastError ?? "nenhum"}");
+        Check(snapshots.GetValueOrDefault(ids["Identificação (Modbus)"])?.Value.Text == "TESTE-01", "Texto Modbus (HR:20#5) deveria ser TESTE-01.");
+        var temperature = snapshots.GetValueOrDefault(ids["Temperatura (Modbus)"])?.Value.Number ?? double.NaN;
+        Check(temperature is >= 74 and <= 86, $"Temperatura Modbus com fator 0,1 fora da faixa esperada: {temperature}.");
+        var flow = snapshots.GetValueOrDefault(ids["Vazão (Modbus, CDAB)"])?.Value.Number ?? double.NaN;
+        Check(flow is >= 14 and <= 22, $"Vazão Modbus em CDAB fora da faixa esperada: {flow}.");
+
+        var write = await services.GetRequiredService<ValueWriteService>().WriteAsync(ids["Setpoint (Modbus)"], VariableValue.FromNumber(90.5), "80");
+        Check(write.IsSuccess && write.Value.Success, "Escrita Modbus: " + (write.IsSuccess ? write.Value.Message : write.ErrorMessage));
+        var readBack = await WaitAsync(
+            () => runtime.GetVariableSnapshots().FirstOrDefault(s => s.VariableId == ids["Setpoint (Modbus)"])?.Value.Number is { } v && Math.Abs(v - 90.5) < 1e-6,
+            TimeSpan.FromSeconds(10));
+        Check(readBack, "O setpoint gravado (90,5) deveria ser lido de volta do equipamento.");
+
+        var status = runtime.GetDeviceStatuses().Single(s => s.DeviceId == device.Id);
+        Log($"Modbus: {status.Endpoint} · {status.Traffic?.Requests} requisições, {status.Traffic?.Timeouts} timeouts, {status.Traffic?.Exceptions} exceções · escrita e leitura de volta OK.");
     }
 
     private async Task CaptureLoginAsync(IServiceProvider services, string file)
@@ -300,13 +409,19 @@ internal sealed class SmokeTest : IDisposable
         window.Close();
     }
 
-    private async Task CaptureDialogAsync(Window dialog, string file)
+    private async Task CaptureDialogAsync(Window dialog, string file, string? scrollTo = null)
     {
         dialog.WindowStartupLocation = WindowStartupLocation.Manual;
         dialog.Left = 0;
         dialog.Top = 0;
         dialog.Show();
         await Task.Delay(700);
+        if (scrollTo is not null && dialog.FindName(scrollTo) is FrameworkElement target)
+        {
+            target.BringIntoView();
+            await Task.Delay(300);
+        }
+
         await CaptureAsync(dialog, file);
         dialog.Close();
     }

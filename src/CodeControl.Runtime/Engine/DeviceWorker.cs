@@ -23,6 +23,7 @@ internal sealed partial class DeviceWorker : IAsyncDisposable
     private readonly Func<bool> _isPaused;
     private readonly TimeProvider _clock;
     private readonly BackoffPolicy _backoff;
+    private IProtocolDriver? _driver;
     private readonly ILogger _logger;
     private readonly Dictionary<Guid, DateTimeOffset> _nextDue = [];
     private CancellationTokenSource? _cts;
@@ -105,7 +106,28 @@ internal sealed partial class DeviceWorker : IAsyncDisposable
             double.IsNaN(response) ? null : response,
             Interlocked.Read(ref _totalReads),
             Interlocked.Read(ref _totalErrors),
-            Volatile.Read(ref _lastError));
+            Volatile.Read(ref _lastError),
+            (Volatile.Read(ref _driver) as ITrafficReporter)?.Traffic,
+            DeviceEndpoint.Describe(_device));
+    }
+
+    /// <summary>Escrita pelo mesmo driver (e conexão) da aquisição; o driver serializa com as leituras.</summary>
+    public async Task WriteAsync(Variable variable, VariableValue raw, CancellationToken ct)
+    {
+        var driver = Volatile.Read(ref _driver);
+        if (driver is null || !driver.IsConnected || _state is not (DeviceConnectionState.Connected or DeviceConnectionState.WaitingData))
+        {
+            throw new InvalidOperationException($"O dispositivo '{_device.Name}' não está conectado.");
+        }
+
+        if (driver.HandlesRequestTimeouts)
+        {
+            await driver.WriteAsync(variable, raw, ct).ConfigureAwait(false);
+        }
+        else
+        {
+            await WithTimeout(c => driver.WriteAsync(variable, raw, c), ct).ConfigureAwait(false);
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -130,6 +152,7 @@ internal sealed partial class DeviceWorker : IAsyncDisposable
             return;
         }
 
+        Volatile.Write(ref _driver, driver);
         await using (driver.ConfigureAwait(false))
         {
             var attempt = 0;
@@ -236,7 +259,9 @@ internal sealed partial class DeviceWorker : IAsyncDisposable
             }
 
             var stopwatch = Stopwatch.StartNew();
-            var results = await WithTimeout(c => driver.ReadAsync(due, c), ct).ConfigureAwait(false);
+            var results = driver.HandlesRequestTimeouts
+                ? await driver.ReadAsync(due, ct).ConfigureAwait(false)
+                : await WithTimeout(c => driver.ReadAsync(due, c), ct).ConfigureAwait(false);
             stopwatch.Stop();
 
             Volatile.Write(ref _lastResponseMs, stopwatch.Elapsed.TotalMilliseconds);

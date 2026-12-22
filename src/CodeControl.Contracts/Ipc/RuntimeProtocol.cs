@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 1;
+    public const int Version = 2; // 2: comando Write (etapa 3)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -126,6 +126,9 @@ public enum RuntimeCommand
     Stop,
     Reload,
     TestConnection,
+
+    /// <summary>Escrita de valor numa variável (etapa 3).</summary>
+    Write,
 }
 
 /// <param name="User">Usuário autenticado na interface, para auditoria no log do serviço.</param>
@@ -136,7 +139,9 @@ public sealed record RuntimeRequest(
     RuntimeCommand Command,
     string? User = null,
     long LogsAfter = 0,
-    Guid? DeviceId = null);
+    Guid? DeviceId = null,
+    Guid? VariableId = null,
+    VariableValue? Value = null);
 
 public sealed record RuntimeResponse(
     long Id,
@@ -144,7 +149,8 @@ public sealed record RuntimeResponse(
     string? Error = null,
     RuntimeServerInfo? Server = null,
     RuntimePollResult? Poll = null,
-    ConnectionTestResult? Test = null);
+    ConnectionTestResult? Test = null,
+    WriteValueResult? Write = null);
 
 public sealed record RuntimeServerInfo(
     int ProtocolVersion,

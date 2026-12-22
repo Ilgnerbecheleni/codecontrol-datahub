@@ -60,7 +60,7 @@
                         </StackPanel>
                         <StackPanel Style="{StaticResource Field}">
                             <TextBlock Text="Endereço ou tópico" Style="{StaticResource Text.Label}" />
-                            <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" ToolTip="Opcional no simulador; obrigatório para Modbus e MQTT." />
+                            <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding AddressHint}" FontFamily="{StaticResource Font.Mono}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource Field}">
                             <TextBlock Text="Unidade de engenharia" Style="{StaticResource Text.Label}" />
@@ -78,6 +78,30 @@
                             <CheckBox Content="Habilitada para aquisição" IsChecked="{Binding Enabled}" Margin="0,0,0,8" />
                         </StackPanel>
                     </UniformGrid>
+                    <Border Margin="0,0,16,14" Padding="12,8" CornerRadius="6" Background="{DynamicResource Brush.Surface}"
+                            Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="{Binding AddressHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding AddressInfo}" TextWrapping="Wrap" Margin="0,4,0,0" FontFamily="{StaticResource Font.Mono}"
+                                       Visibility="{Binding AddressInfo, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding AddressIsValid}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Margin="0,0,16,14" Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                        <CheckBox Content="Permitir escrita no equipamento" IsChecked="{Binding AllowWrite}" />
+                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="24,2,0,0"
+                                   Text="Toda variável nasce somente leitura. Com a escrita liberada, usuários com permissão podem gravar valores (com confirmação e registro na auditoria). Só bobinas e registradores de retenção aceitam escrita." />
+                    </StackPanel>
                     <StackPanel Style="{StaticResource Field}">
                         <TextBlock Text="Descrição" Style="{StaticResource Text.Label}" />
                         <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" />

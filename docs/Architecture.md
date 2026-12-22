@@ -34,12 +34,17 @@ banco, WPF nem protocolos. Ele define *portas* (interfaces como `IDeviceReposito
 |---|---|---|
 | `Core` | — | Entidades (`Device`, `Variable`, `User`), validadores, `Result`/`Error`, escala de engenharia, conversões, portas de repositório. |
 | `Contracts` | Core | Contratos entre interface e motor: `IRuntimeClient`, `VariableSnapshot`, `DeviceRuntimeStatus`, `ILogFeed`. |
-| `Application` | Core | Casos de uso: `AuthService`, `DeviceService`, `VariableService`, sessão do usuário, permissões, auditoria, notificação de mudança de cadastro. |
+| `Application` | Core, Contracts | Casos de uso: `AuthService`, `DeviceService`, `VariableService`, `ValueWriteService` (escrita controlada), sessão do usuário, permissões, auditoria, notificação de mudança de cadastro. |
 | `Storage` | Core | SQLite (`ConfigDatabase`), migrações versionadas, repositórios com Dapper. |
 | `Infrastructure` | Core, Contracts | PBKDF2, caminhos de dados (`AppPaths`), Serilog + sink em memória para o painel de logs. |
 | `Runtime` | Core, Contracts | Motor de aquisição, drivers, simulador, teste de conexão. |
+| `Protocols.Modbus` | Core, Runtime | Drivers Modbus TCP e RTU (protocolo, codec de tipos, agrupamento, portas seriais compartilhadas). |
 | `Desktop` | todos acima | WPF: janelas, telas, ViewModels, temas. |
-| `Service` | Application, Infrastructure, Storage, Runtime | Serviço do Windows (Worker). Mínimo nesta etapa. |
+| `Service` | Application, Infrastructure, Storage, Runtime, Protocols.Modbus | Serviço do Windows: hospeda o motor e o servidor Named Pipes. |
+
+O `Core` também guarda o que é **regra** do Modbus e não depende de rede ou serial: o formato de
+endereço (`ModbusAddress`) e a configuração do dispositivo (`ModbusDeviceSettings`). Assim o editor da
+interface e os validadores usam as mesmas regras do driver, sem a interface depender do driver.
 
 ## Decisões importantes (e o motivo)
 

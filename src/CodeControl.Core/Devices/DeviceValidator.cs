@@ -1,4 +1,5 @@
 using CodeControl.Core.Common;
+using CodeControl.Core.Modbus;
 
 namespace CodeControl.Core.Devices;
 
@@ -65,6 +66,32 @@ public static class DeviceValidator
         if (device.ReconnectIntervalMs is < 500 or > 3_600_000)
         {
             yield return Error.Validation(nameof(Device.ReconnectIntervalMs), "O intervalo de reconexão deve estar entre 500 ms e 3600000 ms.");
+        }
+
+        if (device.Protocol.IsModbus())
+        {
+            ModbusDeviceSettings? settings = null;
+            Error? parseError = null;
+            try
+            {
+                settings = ModbusDeviceSettings.Read(device.ConnectionSettingsJson);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                parseError = Error.Validation(nameof(Device.ConnectionSettingsJson), "A configuração de comunicação Modbus está corrompida. Edite e salve o dispositivo novamente.");
+            }
+
+            if (parseError is not null)
+            {
+                yield return parseError;
+            }
+            else
+            {
+                foreach (var error in settings!.Validate(device.Protocol))
+                {
+                    yield return error;
+                }
+            }
         }
     }
 }

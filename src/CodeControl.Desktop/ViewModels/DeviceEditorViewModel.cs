@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using CodeControl.Application.Devices;
+using System.Globalization;
 using CodeControl.Core.Devices;
+using CodeControl.Core.Modbus;
 using CodeControl.Core.Simulation;
 using CodeControl.Runtime.Drivers;
 using CodeControl.Runtime.Simulator;
@@ -23,8 +25,62 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
     public IReadOnlyList<Option<ProtocolType>> Protocols { get; } =
         [.. drivers.SupportedProtocols.Order().Select(p => new Option<ProtocolType>(p, p.DisplayName()))];
 
-    public string PendingProtocolsNote =>
-        "Modbus TCP, Modbus RTU e MQTT serão liberados nas etapas 3 e 4. Nesta versão, use o simulador interno.";
+    public string PendingProtocolsNote => "MQTT será liberado na etapa 4.";
+
+    public IReadOnlyList<Option<ModbusByteOrder>> ByteOrders { get; } =
+    [
+        new(ModbusByteOrder.ABCD, "ABCD — padrão Modbus (big-endian)"),
+        new(ModbusByteOrder.CDAB, "CDAB — palavras invertidas"),
+        new(ModbusByteOrder.BADC, "BADC — bytes invertidos"),
+        new(ModbusByteOrder.DCBA, "DCBA — little-endian"),
+    ];
+
+    public IReadOnlyList<Option<SerialParity>> Parities { get; } =
+        [new(SerialParity.None, "Nenhuma"), new(SerialParity.Even, "Par"), new(SerialParity.Odd, "Ímpar")];
+
+    public IReadOnlyList<Option<SerialStopBits>> StopBitOptions { get; } =
+        [new(SerialStopBits.One, "1"), new(SerialStopBits.Two, "2")];
+
+    public IReadOnlyList<string> BaudRates { get; } = ["1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200"];
+
+    /// <summary>Portas seriais existentes neste computador (só lista; não abre nenhuma).</summary>
+    public IReadOnlyList<string> SerialPorts { get; } = [.. System.IO.Ports.SerialPort.GetPortNames().Order(StringComparer.OrdinalIgnoreCase)];
+
+    [ObservableProperty]
+    private string _host = "192.168.0.10";
+
+    [ObservableProperty]
+    private string _tcpPort = "502";
+
+    [ObservableProperty]
+    private string _serialPortName = "COM1";
+
+    [ObservableProperty]
+    private string _baudRate = "9600";
+
+    [ObservableProperty]
+    private Option<SerialParity>? _selectedParity;
+
+    [ObservableProperty]
+    private string _dataBits = "8";
+
+    [ObservableProperty]
+    private Option<SerialStopBits>? _selectedStopBits;
+
+    [ObservableProperty]
+    private string _unitId = "1";
+
+    [ObservableProperty]
+    private Option<ModbusByteOrder>? _selectedByteOrder;
+
+    [ObservableProperty]
+    private string _maxRegistersPerRequest = "125";
+
+    [ObservableProperty]
+    private string _maxGap = "10";
+
+    [ObservableProperty]
+    private bool _logTraffic;
 
     [ObservableProperty]
     private string _windowTitle = "Novo dispositivo";
@@ -51,7 +107,7 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
     private string? _group;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSimulator))]
+    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsModbusTcp), nameof(IsModbusRtu), nameof(UnitIdLabel))]
     private Option<ProtocolType>? _selectedProtocol;
 
     [ObservableProperty]
@@ -84,10 +140,19 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
 
     public bool IsSimulator => SelectedProtocol?.Value == ProtocolType.Simulator;
 
+    public bool IsModbus => SelectedProtocol?.Value.IsModbus() == true;
+
+    public bool IsModbusTcp => SelectedProtocol?.Value == ProtocolType.ModbusTcp;
+
+    public bool IsModbusRtu => SelectedProtocol?.Value == ProtocolType.ModbusRtu;
+
+    public string UnitIdLabel => IsModbusRtu ? "Endereço do escravo (1 a 247) *" : "Unit ID (0 a 255) *";
+
     public Task InitializeAsync(Device? device)
     {
         _original = device;
         SelectedProtocol = Protocols[0];
+        LoadModbus(new ModbusDeviceSettings { PortName = SerialPorts.Count > 0 ? SerialPorts[0] : "COM1" });
         if (device is null)
         {
             return Task.CompletedTask;
@@ -112,6 +177,11 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
             var sim = SimulatorDriver.ReadSettings(device);
             CommunicationFailureRate = FormParser.Format(sim.CommunicationFailureRatePercent);
             ResponseDelayMs = sim.ResponseDelayMs.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        }
+
+        if (device.Protocol.IsModbus())
+        {
+            LoadModbus(ModbusDeviceSettings.Read(device.ConnectionSettingsJson));
         }
 
         AuditInfo = $"Criado em {device.CreatedAt.ToLocalTime():dd/MM/yyyy HH:mm} · Alterado em {device.UpdatedAt.ToLocalTime():dd/MM/yyyy HH:mm} · ID {device.Id}";
@@ -151,6 +221,26 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
             device.ConnectionSettingsJson = SimulatorDriver.WriteSettings(sim);
         }
 
+        if (IsModbus)
+        {
+            var modbus = new ModbusDeviceSettings
+            {
+                Host = Host.Trim(),
+                Port = parser.Int(TcpPort, "Porta TCP"),
+                PortName = SerialPortName.Trim(),
+                BaudRate = parser.Int(BaudRate, "Velocidade"),
+                Parity = SelectedParity?.Value ?? SerialParity.None,
+                DataBits = parser.Int(DataBits, "Bits de dados"),
+                StopBits = SelectedStopBits?.Value ?? SerialStopBits.One,
+                UnitId = parser.Int(UnitId, IsModbusRtu ? "Endereço do escravo" : "Unit ID"),
+                ByteOrder = SelectedByteOrder?.Value ?? ModbusByteOrder.ABCD,
+                MaxRegistersPerRequest = parser.Int(MaxRegistersPerRequest, "Máximo de registradores por leitura"),
+                MaxGap = parser.Int(MaxGap, "Intervalo máximo para agrupar"),
+                LogTraffic = LogTraffic,
+            };
+            device.ConnectionSettingsJson = modbus.Write();
+        }
+
         if (parser.Errors.Count > 0)
         {
             ErrorList.Show(Errors, parser.Errors);
@@ -174,6 +264,22 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
         {
             IsSaving = false;
         }
+    }
+
+    private void LoadModbus(ModbusDeviceSettings settings)
+    {
+        Host = settings.Host;
+        TcpPort = settings.Port.ToString(CultureInfo.CurrentCulture);
+        SerialPortName = settings.PortName;
+        BaudRate = settings.BaudRate.ToString(CultureInfo.CurrentCulture);
+        SelectedParity = Parities.First(p => p.Value == settings.Parity);
+        DataBits = settings.DataBits.ToString(CultureInfo.CurrentCulture);
+        SelectedStopBits = StopBitOptions.First(p => p.Value == settings.StopBits);
+        UnitId = settings.UnitId.ToString(CultureInfo.CurrentCulture);
+        SelectedByteOrder = ByteOrders.First(o => o.Value == settings.ByteOrder);
+        MaxRegistersPerRequest = settings.MaxRegistersPerRequest.ToString(CultureInfo.CurrentCulture);
+        MaxGap = settings.MaxGap.ToString(CultureInfo.CurrentCulture);
+        LogTraffic = settings.LogTraffic;
     }
 
     [RelayCommand]

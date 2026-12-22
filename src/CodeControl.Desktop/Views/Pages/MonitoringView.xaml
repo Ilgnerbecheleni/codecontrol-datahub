@@ -71,6 +71,13 @@
                             <TextBlock Text="Editar variável" Margin="8,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource Button.Toolbar}" Command="{Binding WriteValueCommand}"
+                            ToolTip="Grava um valor no equipamento (só variáveis com escrita liberada no cadastro)">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8FB;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                            <TextBlock Text="Escrever valor" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -92,6 +99,7 @@
                     <ContextMenu>
                         <MenuItem Header="Copiar valor" Command="{Binding CopyValueCommand}" />
                         <MenuItem Header="Editar variável…" Command="{Binding EditCommand}" />
+                        <MenuItem Header="Escrever valor…" Command="{Binding WriteValueCommand}" />
                     </ContextMenu>
                 </DataGrid.ContextMenu>
             </DataGrid>

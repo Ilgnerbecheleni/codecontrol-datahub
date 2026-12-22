@@ -3,6 +3,28 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.3.0-etapa3] — 2026-12-21
+
+### Adicionado
+- Drivers **Modbus TCP** e **Modbus RTU** (`CodeControl.Protocols.Modbus`), com implementação própria
+  do protocolo (funções 01–06, 15, 16), exceções do equipamento traduzidas e timeout por requisição.
+- Endereços `HR:`/`IR:`/`CO:`/`DI:` ou Modicon, bit de registrador (`.3`), texto (`#10`) e ordem de bytes
+  por variável (`@CDAB`); validação e pré-visualização no editor de variável.
+- Ordem de bytes ABCD, CDAB, BADC e DCBA para tipos de 32 e 64 bits.
+- Agrupamento automático de leituras contíguas, com divisão quando o equipamento recusa o bloco.
+- Portas seriais compartilhadas entre escravos RTU, com fila única por porta.
+- Escrita controlada de valores (`ValueWriteService`): escrita liberada no cadastro, permissão
+  `WriteValues`, confirmação no diálogo "Escrever valor" e auditoria; comando `Write` no pipe.
+- Contadores de tráfego por dispositivo e coluna "Endereço" em Diagnósticos; log de quadros em hexadecimal.
+- Campos Modbus TCP/RTU no editor de dispositivo e opção "Permitir escrita" no editor de variável.
+- Ferramenta `tools/CodeControl.ModbusTestServer` (escravo Modbus TCP de teste).
+- 62 testes novos (137 no total), incluindo integração com servidor Modbus independente via TCP e RTU.
+
+### Alterado
+- Protocolo do pipe na versão 2 (interface e serviço precisam estar na mesma versão).
+- `IProtocolDriver` ganhou membros com implementação padrão: `HandlesRequestTimeouts` e `WriteAsync`.
+- `DeviceRuntimeStatus` informa o endereço do equipamento e o tráfego.
+
 ## [0.2.0-etapa2] — 2026-12-21
 
 ### Adicionado

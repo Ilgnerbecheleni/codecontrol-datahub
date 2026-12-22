@@ -42,14 +42,20 @@ jobs:
         shell: pwsh
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
+      # Etapa 3: escravo Modbus TCP de teste (tools/). Iniciado dentro de cada passo que o usa, porque o
+      # runner encerra os processos de um passo quando ele termina.
       - name: Teste de fumaça da interface (WPF)
         shell: pwsh
         run: |
           $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
           $out = Join-Path $PWD "smoke-output"
-          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"" -PassThru -Wait
+          $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
+          Start-Sleep -Seconds 2
+          Write-Host "Servidor Modbus de teste: processo $($modbus.Id), porta 1502 aberta: $((Test-NetConnection 127.0.0.1 -Port 1502 -WarningAction SilentlyContinue).TcpTestSucceeded)"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--modbus-test", "127.0.0.1:1502" -PassThru -Wait
           if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
           Write-Host "Código de saída: $($p.ExitCode)"
+          Stop-Process -Id $modbus.Id -ErrorAction SilentlyContinue
           exit $p.ExitCode
 
       # Etapa 2: o motor roda no serviço do Windows real e a interface conversa com ele por Named Pipe.
@@ -67,9 +73,13 @@ jobs:
         run: |
           $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
           $out = Join-Path $PWD "smoke-output/servico"
-          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service" -PassThru -Wait
+          $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
+          Start-Sleep -Seconds 2
+          Write-Host "Servidor Modbus de teste: processo $($modbus.Id), porta 1502 aberta: $((Test-NetConnection 127.0.0.1 -Port 1502 -WarningAction SilentlyContinue).TcpTestSucceeded)"
+          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service", "--modbus-test", "127.0.0.1:1502" -PassThru -Wait
           if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
           Write-Host "Código de saída da interface: $($p.ExitCode)"
+          Stop-Process -Id $modbus.Id -ErrorAction SilentlyContinue
           # Fechar a interface não pode parar a aquisição.
           Start-Sleep -Seconds 2
           $status = (Get-Service CodeControlDataHub).Status

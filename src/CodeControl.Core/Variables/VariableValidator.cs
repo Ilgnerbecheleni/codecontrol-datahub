@@ -1,5 +1,6 @@
 using CodeControl.Core.Common;
 using CodeControl.Core.Devices;
+using CodeControl.Core.Modbus;
 using CodeControl.Core.Simulation;
 
 namespace CodeControl.Core.Variables;
@@ -102,6 +103,26 @@ public static class VariableValidator
             if (variable.EngineeringMin == variable.EngineeringMax)
             {
                 yield return Error.Validation(nameof(Variable.EngineeringMax), "Na escala linear, a engenharia mínima deve ser diferente da máxima.");
+            }
+        }
+
+        if (protocol.IsModbus())
+        {
+            if (!ModbusAddress.TryParse(variable.Address, out var address, out var addressError))
+            {
+                yield return Error.Validation(nameof(Variable.Address), addressError);
+            }
+            else
+            {
+                foreach (var error in address.ValidateFor(variable.DataType))
+                {
+                    yield return error;
+                }
+
+                if (variable.AllowWrite && !address.IsWritableArea)
+                {
+                    yield return Error.Validation(nameof(Variable.AllowWrite), "Entradas discretas e registradores de entrada são somente leitura no Modbus.");
+                }
             }
         }
 

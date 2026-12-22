@@ -10,6 +10,7 @@
     <ProjectReference Include="..\CodeControl.Application\CodeControl.Application.csproj" />
     <ProjectReference Include="..\CodeControl.Infrastructure\CodeControl.Infrastructure.csproj" />
     <ProjectReference Include="..\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+    <ProjectReference Include="..\CodeControl.Protocols.Modbus\CodeControl.Protocols.Modbus.csproj" />
     <ProjectReference Include="..\CodeControl.Storage\CodeControl.Storage.csproj" />
   </ItemGroup>
 

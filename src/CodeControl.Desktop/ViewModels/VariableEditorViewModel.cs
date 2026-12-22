@@ -3,6 +3,7 @@ using System.Globalization;
 using CodeControl.Application.Devices;
 using CodeControl.Application.Variables;
 using CodeControl.Core.Devices;
+using CodeControl.Core.Modbus;
 using CodeControl.Core.Simulation;
 using CodeControl.Core.Variables;
 using CodeControl.Desktop.Converters;
@@ -44,7 +45,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private bool _isNew = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSimulator))]
+    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint))]
     private DeviceOption? _selectedDevice;
 
     [ObservableProperty]
@@ -57,11 +58,15 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private string? _group;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNumeric), nameof(Preview))]
+    [NotifyPropertyChangedFor(nameof(IsNumeric), nameof(Preview), nameof(AddressInfo), nameof(AddressIsValid))]
     private Option<DataType>? _selectedDataType;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddressInfo), nameof(AddressIsValid))]
     private string? _address;
+
+    [ObservableProperty]
+    private bool _allowWrite;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Preview))]
@@ -142,6 +147,35 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
 
     public bool IsSimulator => SelectedDevice?.Protocol == ProtocolType.Simulator;
 
+    public bool IsModbus => SelectedDevice?.Protocol.IsModbus() == true;
+
+    public string AddressHint => IsModbus
+        ? "Ex.: HR:100, IR:0, CO:5, DI:2 ou 40101 (Modicon). Sufixos: .3 (bit), #10 (texto com 10 registradores), @CDAB (ordem de bytes)."
+        : "Opcional no simulador; obrigatório para MQTT.";
+
+    /// <summary>Interpretação do endereço Modbus, atualizada enquanto o usuário digita.</summary>
+    public string? AddressInfo
+    {
+        get
+        {
+            if (!IsModbus || string.IsNullOrWhiteSpace(Address))
+            {
+                return null;
+            }
+
+            if (!ModbusAddress.TryParse(Address, out var parsed, out var error))
+            {
+                return error;
+            }
+
+            var type = SelectedDataType?.Value ?? DataType.UInt16;
+            var problem = parsed.ValidateFor(type).FirstOrDefault();
+            return problem?.Message ?? $"{parsed.Describe(type)}{(parsed.IsWritableArea ? string.Empty : " · somente leitura")}";
+        }
+    }
+
+    public bool AddressIsValid => AddressInfo is null || (ModbusAddress.TryParse(Address, out var a, out _) && !a.ValidateFor(SelectedDataType?.Value ?? DataType.UInt16).Any());
+
     public bool IsNumeric => SelectedDataType?.Value.IsNumeric() ?? false;
 
     public bool IsFactorOffset => SelectedScaling?.Value == ScalingMode.FactorOffset;
@@ -212,6 +246,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         Group = variable.Group;
         SelectedDataType = DataTypes.First(t => t.Value == variable.DataType);
         Address = variable.Address;
+        AllowWrite = variable.AllowWrite;
         Unit = variable.Unit;
         Decimals = variable.Decimals.ToString(CultureInfo.CurrentCulture);
         MinValue = FormParser.Format(variable.MinValue);
@@ -270,7 +305,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         variable.StorageIntervalMs = _original?.StorageIntervalMs;
         variable.Deadband = _original?.Deadband ?? 0;
         variable.StoreHistory = _original?.StoreHistory ?? false;
-        variable.AllowWrite = _original?.AllowWrite ?? false;
+        variable.AllowWrite = AllowWrite;
         variable.AlarmsEnabled = _original?.AlarmsEnabled ?? false;
         variable.StorageTargets = _original?.StorageTargets;
 

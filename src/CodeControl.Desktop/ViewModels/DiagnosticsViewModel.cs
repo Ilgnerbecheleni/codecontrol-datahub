@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using CodeControl.Contracts;
+using CodeControl.Core.Devices;
 using CodeControl.Desktop.Converters;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -9,7 +10,7 @@ namespace CodeControl.Desktop.ViewModels;
 
 public sealed record DeviceDiagnosticRow(
     string Name, string Protocol, DeviceConnectionState State, string StateText, string LastCommunication,
-    string ResponseTime, string Reads, string Errors, string SuccessRate, string LastError);
+    string ResponseTime, string Reads, string Errors, string SuccessRate, string LastError, string Endpoint, string Traffic, string TrafficDetails);
 
 /// <summary>Central de diagnóstico: processo, fila de aquisição e estado de cada dispositivo (dados reais).</summary>
 public sealed partial class DiagnosticsViewModel(IRuntimeClient runtime) : DocumentViewModel("diagnostics", "Diagnósticos", "\uE9D9")
@@ -122,7 +123,7 @@ public sealed partial class DiagnosticsViewModel(IRuntimeClient runtime) : Docum
             .OrderBy(s => s.DeviceName, StringComparer.CurrentCultureIgnoreCase)
             .Select(s => new DeviceDiagnosticRow(
                 s.DeviceName,
-                s.Protocol.ToString(),
+                s.Protocol.DisplayName(),
                 s.State,
                 DisplayText.For(s.State),
                 s.LastCommunication?.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture) ?? "—",
@@ -130,7 +131,12 @@ public sealed partial class DiagnosticsViewModel(IRuntimeClient runtime) : Docum
                 s.TotalReads.ToString("N0", CultureInfo.CurrentCulture),
                 s.TotalErrors.ToString("N0", CultureInfo.CurrentCulture),
                 s.TotalReads + s.TotalErrors == 0 ? "—" : $"{s.SuccessRate:N1} %",
-                s.LastError ?? "—"))
+                s.LastError ?? "—",
+                s.Endpoint ?? "—",
+                s.Traffic is { } t ? $"{t.Requests:N0} · {t.Timeouts:N0} · {t.Exceptions:N0}" : "—",
+                s.Traffic is { } d
+                    ? $"Requisições {d.Requests:N0}, respostas {d.Responses:N0}, timeouts {d.Timeouts:N0}, exceções do equipamento {d.Exceptions:N0}. Enviados {ShellViewModel.FormatBytes(d.BytesSent)}, recebidos {ShellViewModel.FormatBytes(d.BytesReceived)}.{(d.LastException is { } e ? " Última exceção: " + e : string.Empty)}"
+                    : "Este protocolo não informa contadores de tráfego."))
             .ToList();
         if (!rows.SequenceEqual(Devices))
         {
