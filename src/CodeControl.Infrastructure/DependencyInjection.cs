@@ -1,4 +1,6 @@
+using CodeControl.Application.History;
 using CodeControl.Core.Abstractions;
+using CodeControl.Infrastructure.Export;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Infrastructure.Security;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +14,7 @@ public static class DependencyInjection
         services.AddSingleton(paths);
         services.AddSingleton<IPasswordHasher>(new Pbkdf2PasswordHasher(passwordIterations));
         services.AddSingleton<ISecretProtector>(new SecretProtector(paths.Config));
+        services.AddSingleton<IHistoryTableWriterFactory, HistoryTableWriterFactory>();
         return services;
     }
 }

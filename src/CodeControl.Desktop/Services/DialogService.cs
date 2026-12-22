@@ -34,6 +34,9 @@ public interface IDialogService
 
     /// <summary>Copia um texto para a área de transferência. Retorna false se ela estiver ocupada por outro programa.</summary>
     bool CopyText(string text);
+
+    /// <summary>Pergunta onde salvar um arquivo. Retorna o caminho escolhido ou null se cancelado.</summary>
+    string? SaveFile(string title, string filter, string fileName);
 }
 
 public sealed class DialogService(IServiceProvider services) : IDialogService
@@ -102,6 +105,20 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
         {
             return false; // área de transferência aberta por outro programa
         }
+    }
+
+    public string? SaveFile(string title, string filter, string fileName)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = title,
+            Filter = filter,
+            FileName = fileName,
+            AddExtension = true,
+            OverwritePrompt = true,
+            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        };
+        return dialog.ShowDialog(ActiveWindow()) == true ? dialog.FileName : null;
     }
 
     /// <summary>Fecha o diálogo uma única vez (o botão Cancelar com IsCancel e o comando podem disparar juntos).</summary>

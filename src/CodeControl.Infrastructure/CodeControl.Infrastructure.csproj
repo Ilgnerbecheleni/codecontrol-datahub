@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
+    <ProjectReference Include="..\CodeControl.Application\CodeControl.Application.csproj" />
     <ProjectReference Include="..\CodeControl.Contracts\CodeControl.Contracts.csproj" />
   </ItemGroup>
 

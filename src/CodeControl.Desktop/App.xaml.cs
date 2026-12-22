@@ -183,6 +183,7 @@ public partial class App
         builder.Services.AddTransient<MqttBrokerUserEditorViewModel>();
         builder.Services.AddTransient<MqttImportViewModel>();
         builder.Services.AddTransient<DatabaseViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.History.HistoryViewModel>();
         builder.Services.AddTransient<ExternalDatabaseEditorViewModel>();
         builder.Services.AddTransient<StorageTableEditorViewModel>();
         builder.Services.AddTransient<StructurePlanViewModel>();
