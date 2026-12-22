@@ -25,6 +25,8 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
   contador de avisos/erros na barra de status (fica vermelho com erro) ou Ctrl+L.
 - A barra de status diz se o serviço do Windows **não está instalado** ou está **instalado mas não respondeu**,
   com um aviso no log explicando o que fazer.
+- Instalar/desinstalar esperam o processo do serviço terminar antes de trocar os arquivos (antes podia falhar
+  com "acesso negado" a um .dll ainda em uso).
 - Avaliação de bibliotecas para Siemens S7 (S7netplus, MIT) e OPC UA (UA-.NETStandard, MIT) em `docs/Protocols.md`
   (adiados a pedido do usuário).
 
