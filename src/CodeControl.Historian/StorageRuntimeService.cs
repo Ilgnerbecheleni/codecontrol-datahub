@@ -422,6 +422,45 @@ public sealed partial class StorageRuntimeService : IStorageRuntime, IHostedServ
         return new StorageOperationResult(true, $"Histórico compactado: {before / 1024:N0} KB → {after / 1024:N0} KB.");
     }
 
+    public async Task<HistoryResult> QueryHistoryAsync(HistoryQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        try
+        {
+            var variables = (await _variables.ListAsync(ct).ConfigureAwait(false)).ToDictionary(v => v.Id);
+            var devices = (await _devices.ListAsync(ct).ConfigureAwait(false)).ToDictionary(d => d.Id, d => d.Name);
+            HistoryVariableInfo? Info(Guid id)
+            {
+                if (variables.TryGetValue(id, out var v))
+                {
+                    return new HistoryVariableInfo(id, v.Name, devices.GetValueOrDefault(v.DeviceId, "?"), v.Unit, v.DataType, v.Decimals);
+                }
+
+                // Variável excluída do cadastro: o histórico continua consultável com os dados gravados nele.
+                return _history.MetaOf(id) is { } m ? new HistoryVariableInfo(id, m.Name, m.DeviceName, m.Unit, m.DataType, 2) : null;
+            }
+
+            return await Task.Run(() => HistoryReader.Query(_history, query, Info), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
+        {
+            return new HistoryResult(query.From, query.To, 0, [], $"Falha ao consultar o histórico: {ex.Message}");
+        }
+    }
+
+    public async Task<HistoryRawPage> ReadHistoryAsync(HistoryRawRequest request, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        try
+        {
+            return await Task.Run(() => HistoryReader.ReadRaw(_history, request), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
+        {
+            return new HistoryRawPage([], request.AfterT, request.AfterRecordId, false, $"Falha ao ler o histórico: {ex.Message}");
+        }
+    }
+
     private async Task<(string Target, SqlDialect Dialect, string? Schema, IReadOnlyList<TableSpec> Specs, Func<Task<DbConnection>> Open)> StructureTargetAsync(Guid? databaseId, CancellationToken ct)
     {
         var tables = await _tables.ListAsync(ct).ConfigureAwait(false);

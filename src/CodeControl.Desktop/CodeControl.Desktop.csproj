@@ -2,7 +2,8 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- windows10.0.19041: exigido pelo SkiaSharp.Views.WPF (gráficos do ScottPlot). Windows 10 2004 ou superior. -->
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <!-- Permite compilar (não executar) em Linux/macOS, útil para CI e revisão. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -28,6 +29,7 @@
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
+    <PackageReference Include="ScottPlot.WPF" Version="5.1.59" />
     <PackageReference Include="Serilog.Extensions.Hosting" Version="10.0.0" />
   </ItemGroup>
 

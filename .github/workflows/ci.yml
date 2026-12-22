@@ -63,7 +63,7 @@ jobs:
       - name: Teste de fumaça da interface (WPF)
         shell: pwsh
         run: |
-          $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
+          $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows10.0.19041.0/CodeControl.DataHub.exe"
           $out = Join-Path $PWD "smoke-output"
           if ($env:DATAHUB_PG) { $env:CODECONTROL_SMOKE_POSTGRES = "$env:DATAHUB_PG;database=datahub_smoke" }
           $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru

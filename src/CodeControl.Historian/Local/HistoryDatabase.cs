@@ -141,6 +141,15 @@ public sealed class HistoryDatabase
         }
     }
 
+    /// <summary>Dados da variável como gravados no histórico (servem também para variáveis já excluídas do cadastro).</summary>
+    public VariableMeta? MetaOf(Guid variableId)
+    {
+        lock (_keysLock)
+        {
+            return _variableKeys.TryGetValue(variableId, out var entry) ? entry.Meta : null;
+        }
+    }
+
     public Guid? VariableOfKey(long key)
     {
         lock (_keysLock)

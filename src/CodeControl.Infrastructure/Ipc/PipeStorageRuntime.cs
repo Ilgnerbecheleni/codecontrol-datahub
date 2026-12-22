@@ -33,6 +33,14 @@ public sealed class PipeStorageRuntime(PipeRuntimeClient client) : IStorageRunti
     public async Task<StorageOperationResult> CompactAsync(string user, CancellationToken ct = default) =>
         Result(await client.SendStorageAsync(new StorageRequest(StorageOperation.Compact), ct).ConfigureAwait(false));
 
+    public async Task<HistoryResult> QueryHistoryAsync(HistoryQuery query, CancellationToken ct = default) =>
+        (await client.SendStorageAsync(new StorageRequest(StorageOperation.QueryHistory, Query: query), ct).ConfigureAwait(false)).History
+        ?? throw new InvalidDataException("Resposta sem dados do histórico.");
+
+    public async Task<HistoryRawPage> ReadHistoryAsync(HistoryRawRequest request, CancellationToken ct = default) =>
+        (await client.SendStorageAsync(new StorageRequest(StorageOperation.ReadHistory, Raw: request), ct).ConfigureAwait(false)).RawPage
+        ?? throw new InvalidDataException("Resposta sem registros do histórico.");
+
     private static StorageOperationResult Result(StorageResponse response) =>
         response.Result ?? throw new InvalidDataException("Resposta sem resultado.");
 }

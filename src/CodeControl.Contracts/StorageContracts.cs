@@ -107,4 +107,10 @@ public interface IStorageRuntime
     Task<StorageOperationResult> RunCleanupAsync(string user, CancellationToken ct = default);
 
     Task<StorageOperationResult> CompactAsync(string user, CancellationToken ct = default);
+
+    /// <summary>Série agregada e estatísticas do histórico local (etapa 6).</summary>
+    Task<HistoryResult> QueryHistoryAsync(HistoryQuery query, CancellationToken ct = default);
+
+    /// <summary>Registros brutos do histórico local, em páginas (tabela e exportação).</summary>
+    Task<HistoryRawPage> ReadHistoryAsync(HistoryRawRequest request, CancellationToken ct = default);
 }

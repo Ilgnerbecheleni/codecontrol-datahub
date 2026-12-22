@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 4; // 2: comando Write (etapa 3); 3: comando Mqtt (etapa 4); 4: comando Storage (etapa 5)
+    public const int Version = 5; // 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -147,16 +147,22 @@ public enum StorageOperation
     PreviewTable,
     Cleanup,
     Compact,
+    QueryHistory,
+    ReadHistory,
 }
 
-public sealed record StorageRequest(StorageOperation Operation, Guid? DatabaseId = null, string? Fingerprint = null, string? Table = null, int MaxRows = 0);
+public sealed record StorageRequest(
+    StorageOperation Operation, Guid? DatabaseId = null, string? Fingerprint = null, string? Table = null, int MaxRows = 0,
+    HistoryQuery? Query = null, HistoryRawRequest? Raw = null);
 
 public sealed record StorageResponse(
     StorageStatus? Status = null,
     StorageOperationResult? Result = null,
     StructurePlan? Plan = null,
     IReadOnlyList<string>? Tables = null,
-    TablePreview? Preview = null);
+    TablePreview? Preview = null,
+    HistoryResult? History = null,
+    HistoryRawPage? RawPage = null);
 
 /// <summary>Traduz um <see cref="StorageRequest"/> em chamada ao <see cref="IStorageRuntime"/> (lado do serviço).</summary>
 public static class StorageRequestDispatcher
@@ -175,6 +181,8 @@ public static class StorageRequestDispatcher
             StorageOperation.PreviewTable => new StorageResponse(Preview: await storage.PreviewTableAsync(request.DatabaseId, request.Table ?? throw new InvalidDataException("Informe a tabela."), request.MaxRows, ct).ConfigureAwait(false)),
             StorageOperation.Cleanup => new StorageResponse(Result: await storage.RunCleanupAsync(user, ct).ConfigureAwait(false)),
             StorageOperation.Compact => new StorageResponse(Result: await storage.CompactAsync(user, ct).ConfigureAwait(false)),
+            StorageOperation.QueryHistory => new StorageResponse(History: await storage.QueryHistoryAsync(request.Query ?? throw new InvalidDataException("Informe a consulta."), ct).ConfigureAwait(false)),
+            StorageOperation.ReadHistory => new StorageResponse(RawPage: await storage.ReadHistoryAsync(request.Raw ?? throw new InvalidDataException("Informe a leitura."), ct).ConfigureAwait(false)),
             _ => throw new InvalidDataException($"Operação de armazenamento inválida: {request.Operation}."),
         };
     }
