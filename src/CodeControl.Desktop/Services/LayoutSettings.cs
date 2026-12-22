@@ -19,8 +19,6 @@ public sealed class LayoutSettings
 
     public bool SidebarCollapsed { get; set; }
 
-    public bool LogPanelVisible { get; set; } = true;
-
     public double LogPanelHeight { get; set; } = 180;
 
     public AppTheme Theme { get; set; } = AppTheme.Dark;

@@ -56,10 +56,17 @@ public sealed partial class LogPanelViewModel : ObservableObject
     private string? _search;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasWarnings))]
     private int _warningCount;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasErrors))]
     private int _errorCount;
+
+    /// <summary>Usados pelo contador da barra de status, que fica em destaque quando há algo a ver.</summary>
+    public bool HasWarnings => WarningCount > 0;
+
+    public bool HasErrors => ErrorCount > 0;
 
     [ObservableProperty]
     private LogEntry? _selectedEntry;

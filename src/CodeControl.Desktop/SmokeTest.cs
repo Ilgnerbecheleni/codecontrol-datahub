@@ -237,9 +237,19 @@ internal sealed partial class SmokeTest : IDisposable
         theme.Apply(AppTheme.Dark);
 
         shell.ToggleSidebarCommand.Execute(null);
-        shell.ToggleLogPanelCommand.Execute(null);
+        if (shell.IsLogPanelVisible)
+        {
+            RecordFailure("O painel de logs deveria começar fechado.");
+        }
+
         shell.Open("devices");
+        shell.Open(NavigationCatalog.LogsKey);
         await Task.Delay(1000);
+        if (!shell.IsLogPanelVisible || shell.SelectedDocument?.Key != "devices")
+        {
+            RecordFailure("O item \"Logs e eventos\" do menu não abriu o painel de logs mantendo a aba atual.");
+        }
+
         await CaptureAsync(window, "22-menu-recolhido-logs.png");
         shell.ToggleSidebarCommand.Execute(null);
         shell.ToggleLogPanelCommand.Execute(null);

@@ -21,6 +21,10 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - Endereço Modbus simplificado: lista **Tipo de registrador** com o código da função (03 - Holding Register,
   04 - Input Register, 01 - Coil, 02 - Discrete Input, Numeração Modicon) e campo só com o número. Variáveis
   salvas e a sintaxe com prefixo continuam valendo.
+- Painel de logs sob demanda: começa sempre fechado e abre pelo item **Logs e eventos** (menu Sistema), pelo
+  contador de avisos/erros na barra de status (fica vermelho com erro) ou Ctrl+L.
+- A barra de status diz se o serviço do Windows **não está instalado** ou está **instalado mas não respondeu**,
+  com um aviso no log explicando o que fazer.
 - Avaliação de bibliotecas para Siemens S7 (S7netplus, MIT) e OPC UA (UA-.NETStandard, MIT) em `docs/Protocols.md`
   (adiados a pedido do usuário).
 

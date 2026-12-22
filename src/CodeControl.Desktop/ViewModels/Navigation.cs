@@ -16,6 +16,9 @@ public interface INavigator
 
 public static class NavigationCatalog
 {
+    /// <summary>Item que não abre aba: mostra o painel de logs no rodapé, sob demanda.</summary>
+    public const string LogsKey = "logs";
+
     public static IReadOnlyList<NavigationItem> Items { get; } =
     [
         new("overview", "Visão geral", "\uE80F", "Operação"),
@@ -37,6 +40,8 @@ public static class NavigationCatalog
         new("users", "Usuários", "\uE716", "Sistema", null,
             "Cadastro de usuários e grupos, permissões granulares, senhas, histórico de acessos e auditoria."),
         new("diagnostics", "Diagnósticos", "\uE9D9", "Sistema"),
+        new(LogsKey, "Logs e eventos", "\uE7C3", "Sistema", null,
+            "Painel com os logs do sistema, aberto só quando você precisa (também pelo contador na barra de status ou Ctrl+L)."),
         new("settings", "Configurações", "\uE713", "Sistema"),
         new("licensing", "Licenciamento", "\uE8D7", "Sistema", null,
             "Edição em uso, recursos disponíveis, código da máquina e ativação offline da licença."),

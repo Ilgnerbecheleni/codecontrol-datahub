@@ -43,6 +43,22 @@ public partial class App
 
     public IServiceProvider Services => _host?.Services ?? throw new InvalidOperationException("Host não iniciado.");
 
+    private const string WindowsServiceName = "CodeControlDataHub";
+
+    /// <summary>O serviço existe no Windows? (chave do Gerenciador de Serviços; sem dependência nova.)</summary>
+    private static bool IsWindowsServiceInstalled()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey($@"SYSTEM\CurrentControlSet\Services\{WindowsServiceName}");
+            return key is not null;
+        }
+        catch (System.Security.SecurityException)
+        {
+            return false;
+        }
+    }
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -66,8 +82,11 @@ public partial class App
             DispatcherUnhandledException += OnDispatcherUnhandledException;
             TaskScheduler.UnobservedTaskException += (_, args) => Log.Error(args.Exception, "Exceção não observada em tarefa assíncrona.");
 
+            var serviceInstalled = !useService && selection.Mode != RuntimeMode.Embedded && IsWindowsServiceInstalled();
             var description = useService ? null
-                : selection.Mode == RuntimeMode.Embedded ? "Integrado à interface" : "Integrado à interface (serviço não encontrado)";
+                : selection.Mode == RuntimeMode.Embedded ? "Integrado à interface"
+                : serviceInstalled ? "Integrado à interface (serviço instalado, mas não respondeu)"
+                : "Integrado à interface (serviço não instalado)";
             _host = BuildHost(e.Args, paths, memorySink, smokeTest is null ? LayoutStore.DefaultPath : Path.Combine(paths.Root, "layout.json"), useService ? selection.PipeName : null, description);
 
             await Task.Run(() => _host.Services.GetRequiredService<ConfigDatabaseMigrator>().Migrate());
@@ -75,6 +94,16 @@ public partial class App
             if (_host.Services.GetService<PipeRuntimeClient>() is { } client)
             {
                 await client.ConnectAsync();
+            }
+
+            if (description is not null && selection.Mode != RuntimeMode.Embedded)
+            {
+                Log.Warning(
+                    serviceInstalled
+                        ? "O serviço '{Service}' está instalado, mas não respondeu: a interface usa o motor integrado (a aquisição para quando ela fecha). Veja em services.msc se ele está parado e o log do serviço em {Logs}."
+                        : "O serviço '{Service}' não está instalado: a interface usa o motor integrado (a aquisição para quando ela fecha). Para aquisição contínua, rode o Instalar.cmd do pacote.",
+                    WindowsServiceName,
+                    paths.Logs);
             }
 
             Log.Information(

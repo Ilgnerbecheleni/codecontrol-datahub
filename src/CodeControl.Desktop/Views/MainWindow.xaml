@@ -521,6 +521,33 @@
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
+                    <Button x:Name="LogStatusChip" DockPanel.Dock="Left" Command="{Binding ToggleLogPanelCommand}" ToolTip="Logs e eventos: avisos e erros desde a abertura (clique para abrir ou fechar, Ctrl+L)" Cursor="Hand" Padding="0">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Chip" CornerRadius="9" Padding="8,1" Margin="0,0,12,0" Background="Transparent">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="Icon" Text="&#xE7C3;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
+                                        <TextBlock x:Name="Label" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center">
+                                            <Run Text="Logs ·" /><Run Text="{Binding Logs.WarningCount, Mode=OneWay}" /><Run Text=" avisos ·" /><Run Text="{Binding Logs.ErrorCount, Mode=OneWay}" /><Run Text=" erros" />
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Logs.HasWarnings}" Value="True">
+                                        <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Logs.HasErrors}" Value="True">
+                                        <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Danger}" />
+                                        <Setter TargetName="Icon" Property="Foreground" Value="White" />
+                                        <Setter TargetName="Label" Property="Foreground" Value="White" />
+                                    </DataTrigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Label" Property="TextDecorations" Value="Underline" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
                     <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Espaço usado pelo diretório de dados">
                         <TextBlock Text="&#xEDA2;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
                         <TextBlock Text="{Binding StorageText, StringFormat='Dados {0}'}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />

@@ -77,7 +77,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
 
         var settings = layout.Current;
         _isSidebarCollapsed = settings.SidebarCollapsed;
-        _isLogPanelVisible = settings.LogPanelVisible;
+        // O painel de logs começa sempre fechado (pedido do usuário): abre pelo menu, pela barra de status ou Ctrl+L.
+        _isLogPanelVisible = false;
         _logPanelHeight = Math.Clamp(settings.LogPanelHeight, 90, 600);
 
         _timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
@@ -222,6 +223,16 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
 
     private void Open(string key, bool select)
     {
+        if (key == NavigationCatalog.LogsKey)
+        {
+            IsLogPanelVisible = true;
+
+            // O item do menu não vira aba: devolve a seleção para a aba atual depois do clique.
+            System.Windows.Application.Current?.Dispatcher.InvokeAsync(() =>
+                SelectedNavigation = SelectedDocument is null ? null : NavigationCatalog.Find(SelectedDocument.Key));
+            return;
+        }
+
         var existing = Documents.FirstOrDefault(d => d.Key == key);
         if (existing is null)
         {
@@ -397,7 +408,6 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
     {
         var settings = _layout.Current;
         settings.SidebarCollapsed = IsSidebarCollapsed;
-        settings.LogPanelVisible = IsLogPanelVisible;
         settings.LogPanelHeight = LogPanelHeight;
         settings.Theme = _theme.Current;
         settings.OpenDocuments = [.. Documents.Select(d => d.Key)];
