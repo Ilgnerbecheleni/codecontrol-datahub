@@ -18,6 +18,9 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - Botão **Testar conexão** no formulário do banco externo: testa os dados digitados antes de salvar (com a
   senha guardada, se o campo ficar em branco), pelo serviço, sem gravar nada. Pipe na versão 9.
 - O serviço registra no log a edição da licença e o código da máquina ao iniciar.
+- Endereço Modbus simplificado: lista **Tipo de registrador** com o código da função (03 - Holding Register,
+  04 - Input Register, 01 - Coil, 02 - Discrete Input, Numeração Modicon) e campo só com o número. Variáveis
+  salvas e a sintaxe com prefixo continuam valendo.
 - Avaliação de bibliotecas para Siemens S7 (S7netplus, MIT) e OPC UA (UA-.NETStandard, MIT) em `docs/Protocols.md`
   (adiados a pedido do usuário).
 

@@ -38,7 +38,10 @@ pede para criar o administrador (não existe senha padrão). Guarde essa senha.
    Informe o IP do CLP/medidor, a porta (normalmente 502) e o Unit ID (normalmente 1).
    Ajuste o intervalo de leitura (ex.: 1000 ms) e a ordem de bytes padrão do equipamento.
    Depois de salvar, selecione o dispositivo e use "Testar conexão".
-2) Variáveis > Nova variável, escolhendo o dispositivo. Endereços aceitos:
+2) Variáveis > Nova variável, escolhendo o dispositivo. Escolha o "Tipo de registrador"
+   (03 - Holding Register, 04 - Input Register, 01 - Coil, 02 - Discrete Input) e digite só o
+   número da tabela do fabricante. Ex.: tensão L1-L2 do Siemens PAC4200 = 03 - Holding Register,
+   número 7, tipo Float32. Quem prefere a notação completa ainda pode digitar:
      HR:100  (holding register, começa em 0)      40101   (mesmo registrador, notação Modicon)
      IR:0    (input register)                      CO:5 / DI:2  (bobina / entrada digital, Booleano)
      HR:10.3 (bit 3 do registrador)                HR:3@CDAB    (ordem de bytes só desta variável)

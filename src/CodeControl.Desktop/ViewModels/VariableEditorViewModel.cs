@@ -64,8 +64,30 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private Option<DataType>? _selectedDataType;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AddressInfo), nameof(AddressIsValid))]
+    [NotifyPropertyChangedFor(nameof(AddressInfo), nameof(AddressIsValid), nameof(EffectiveAddress))]
     private string? _address;
+
+    /// <summary>
+    /// Tipo de registrador Modbus, com o código da função de leitura na frente (pedido do usuário). Com ele, o campo de
+    /// endereço aceita só o número da tabela do fabricante. Valor nulo = numeração Modicon (40001, 30001...).
+    /// </summary>
+    public IReadOnlyList<Option<ModbusArea?>> ModbusAreas { get; } =
+    [
+        new(ModbusArea.HoldingRegister, "03 - Holding Register"),
+        new(ModbusArea.InputRegister, "04 - Input Register"),
+        new(ModbusArea.Coil, "01 - Coil"),
+        new(ModbusArea.DiscreteInput, "02 - Discrete Input"),
+        new(null, "Numeração Modicon (40001, 30001...)"),
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddressInfo), nameof(AddressIsValid), nameof(EffectiveAddress), nameof(AddressHint))]
+    private Option<ModbusArea?>? _selectedModbusArea;
+
+    /// <summary>Endereço que será gravado: no Modbus, tipo de registrador + número; nos demais protocolos, o texto digitado.</summary>
+    public string? EffectiveAddress => IsModbus
+        ? ModbusAddress.Compose(SelectedModbusArea is null ? ModbusArea.HoldingRegister : SelectedModbusArea.Value, Address)
+        : Address;
 
     // ---------- MQTT (seção 13) ----------
 
@@ -95,7 +117,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
 
     public bool IsMqtt => SelectedDevice?.Protocol == ProtocolType.Mqtt;
 
-    public string AddressLabel => IsMqtt ? "Tópico *" : IsCalculated ? "Expressão *" : "Endereço";
+    public string AddressLabel => IsMqtt ? "Tópico *" : IsCalculated ? "Expressão *" : IsModbus ? "Número do registrador *" : "Endereço";
 
     /// <summary>Resultado do decodificador do driver aplicado ao payload de exemplo: o mesmo código da aquisição.</summary>
     public string MqttPreview
@@ -282,7 +304,9 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         + (IsRockwell ? "No CLP, a tag precisa permitir escrita externa (External Access = Read/Write); bits de inteiro são só leitura." : "Só bobinas e registradores de retenção aceitam escrita.");
 
     public string AddressHint => IsModbus
-        ? "Ex.: HR:100, IR:0, CO:5, DI:2 ou 40101 (Modicon). Sufixos: .3 (bit), #10 (texto com 10 registradores), @CDAB (ordem de bytes)."
+        ? SelectedModbusArea is { Value: null }
+            ? "Número Modicon como no manual: 40001 = primeiro holding register, 30001 = primeiro input register. Sufixos opcionais: .3 (bit), #10 (texto), @CDAB (ordem de bytes)."
+            : "Digite só o número do registrador, como na tabela do fabricante (começa em 0). Se a leitura vier deslocada, o manual conta a partir de 1: use o número menos 1. Sufixos opcionais: .3 (bit), #10 (texto), @CDAB (ordem de bytes)."
         : IsRockwell ? "Nome da tag: Velocidade, Contagem[3], Motor.Corrente, Program:Principal.Nivel ou bit de inteiro Status.5."
         : IsMqtt ? "Tópico assinado, ex.: fabrica/linha1/sensor1. Curingas: + (um nível) e # (vários níveis, só no final)."
         : IsCalculated ? "Ex.: [Tensão L1] * [Corrente L1] / 1000 · media([Temp 1]; [Temp 2]) · se([Nível] < 20; 1; 0). Variáveis entre colchetes: [Nome] ou [Dispositivo/Nome]."
@@ -317,7 +341,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
                 return null;
             }
 
-            if (!ModbusAddress.TryParse(Address, out var parsed, out var error))
+            if (!ModbusAddress.TryParse(EffectiveAddress, out var parsed, out var error))
             {
                 return error;
             }
@@ -331,7 +355,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     public bool AddressIsValid => AddressInfo is null
         || (IsRockwell
             ? Core.Rockwell.RockwellTagAddress.TryParse(Address, out var t, out _) && !t.ValidateFor(SelectedDataType?.Value ?? DataType.Float32).Any()
-            : ModbusAddress.TryParse(Address, out var a, out _) && !a.ValidateFor(SelectedDataType?.Value ?? DataType.UInt16).Any());
+            : ModbusAddress.TryParse(EffectiveAddress, out var a, out _) && !a.ValidateFor(SelectedDataType?.Value ?? DataType.UInt16).Any());
 
     public bool IsNumeric => SelectedDataType?.Value.IsNumeric() ?? false;
 
@@ -389,6 +413,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         SelectedDataType = DataTypes.First(t => t.Value == DataType.Float32);
         SelectedScaling = ScalingModes[0];
         SelectedSignal = Signals.First(s => s.Value == SimulatorSignalType.Sine);
+        SelectedModbusArea = ModbusAreas[0];
         SelectedDevice = Devices.FirstOrDefault(d => d.Id == (variable?.DeviceId ?? deviceId)) ?? Devices.FirstOrDefault();
         _original = variable;
         await InitializeStorageAsync(variable);
@@ -404,7 +429,17 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         Description = variable.Description;
         Group = variable.Group;
         SelectedDataType = DataTypes.First(t => t.Value == variable.DataType);
-        Address = variable.Address;
+        if (SelectedDevice?.Protocol.IsModbus() == true)
+        {
+            var (area, text) = ModbusAddress.Split(variable.Address);
+            SelectedModbusArea = ModbusAreas.First(a => a.Value == area);
+            Address = text;
+        }
+        else
+        {
+            Address = variable.Address;
+        }
+
         AllowWrite = variable.AllowWrite;
         Unit = variable.Unit;
         Decimals = variable.Decimals.ToString(CultureInfo.CurrentCulture);
@@ -455,7 +490,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         variable.Description = Description;
         variable.Group = Group;
         variable.DataType = SelectedDataType?.Value ?? DataType.Float32;
-        variable.Address = Address;
+        variable.Address = EffectiveAddress;
         variable.Unit = Unit;
         variable.Decimals = p.Int(Decimals, "Casas decimais", 2);
         variable.MinValue = p.OptionalDouble(MinValue, "Valor mínimo");

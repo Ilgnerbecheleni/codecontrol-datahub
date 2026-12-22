@@ -96,6 +96,13 @@ A única dependência nova do produto é `System.IO.Ports` (Microsoft, MIT), par
 
 ### Endereços das variáveis
 
+No editor de variável, o campo **Tipo de registrador** (`03 - Holding Register`, `04 - Input Register`,
+`01 - Coil`, `02 - Discrete Input` ou `Numeração Modicon`) monta o prefixo sozinho: o usuário digita só o
+número (`7` com Holding vira `HR:7`). Um número puro é sempre o offset direto (começa em 0); `40101` só é
+lido como Modicon com a opção "Numeração Modicon". A linha de informação mostra a função, os registradores e
+o equivalente Modicon antes de salvar. As formas abaixo continuam valendo (um texto com prefixo é gravado
+como está):
+
 | Forma | Exemplo | Significado |
 |---|---|---|
 | Área + offset (começa em 0, como no protocolo) | `HR:100`, `IR:0`, `CO:5`, `DI:2` | Holding register, Input register, Coil, Discrete input |

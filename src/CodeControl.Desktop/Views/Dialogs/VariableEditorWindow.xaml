@@ -58,6 +58,11 @@
                             <TextBlock Text="Tipo de dado *" Style="{StaticResource Text.Label}" />
                             <ComboBox ItemsSource="{Binding DataTypes}" SelectedItem="{Binding SelectedDataType}" />
                         </StackPanel>
+                        <StackPanel x:Name="ModbusAreaField" Style="{StaticResource Field}" Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Tipo de registrador *" Style="{StaticResource Text.Label}" />
+                            <ComboBox ItemsSource="{Binding ModbusAreas}" SelectedItem="{Binding SelectedModbusArea}"
+                                      ToolTip="Código da função Modbus de leitura e a área de memória, como na tabela do fabricante." />
+                        </StackPanel>
                         <StackPanel Style="{StaticResource Field}">
                             <TextBlock Text="{Binding AddressLabel}" Style="{StaticResource Text.Label}" />
                             <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding AddressHint}" FontFamily="{StaticResource Font.Mono}" />

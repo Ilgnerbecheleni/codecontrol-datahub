@@ -239,6 +239,45 @@ public sealed partial record ModbusAddress(ModbusArea Area, ushort Offset, int? 
         }
     }
 
+    /// <summary>
+    /// Monta o endereço a partir do formulário simplificado (etapa 10): área escolhida numa lista e só o número do
+    /// registrador, como na tabela do fabricante (ex.: Holding + "7" → <c>HR:7</c>). Área nula = numeração Modicon
+    /// (o número é usado como está, ex.: 40008). Um texto que já tem prefixo (HR:, IR:, CO:, DI:) vale como está.
+    /// </summary>
+    public static string Compose(ModbusArea? area, string? text)
+    {
+        var value = text?.Trim() ?? string.Empty;
+        if (area is not { } chosen || value.Length == 0 || !char.IsAsciiDigit(value[0]))
+        {
+            return value;
+        }
+
+        return $"{Prefix(chosen)}:{value}";
+    }
+
+    /// <summary>
+    /// O inverso de <see cref="Compose"/>, para abrir uma variável salva no formulário: <c>HR:7@CDAB</c> →
+    /// (Holding, "7@CDAB"); <c>40008</c> → (null = Modicon, "40008"). Texto não reconhecido volta inteiro com Holding.
+    /// </summary>
+    public static (ModbusArea? Area, string Text) Split(string? address)
+    {
+        var value = address?.Trim() ?? string.Empty;
+        var match = PrefixPattern().Match(value);
+        if (match.Success)
+        {
+            var area = match.Groups["prefix"].Value.ToUpperInvariant() switch
+            {
+                "HR" => ModbusArea.HoldingRegister,
+                "IR" => ModbusArea.InputRegister,
+                "CO" => ModbusArea.Coil,
+                _ => ModbusArea.DiscreteInput,
+            };
+            return (area, value[match.Length..]);
+        }
+
+        return value.Length > 0 && char.IsAsciiDigit(value[0]) && TryParse(value, out _, out _) ? (null, value) : (ModbusArea.HoldingRegister, value);
+    }
+
     private static string Prefix(ModbusArea area) => area switch
     {
         ModbusArea.Coil => "CO",
@@ -249,4 +288,7 @@ public sealed partial record ModbusAddress(ModbusArea Area, ushort Offset, int? 
 
     [GeneratedRegex(@"^(?:(?<prefix>HR|IR|CO|DI)\s*[:\s]?\s*(?<offset>\d{1,5})|(?<modicon>[0134]\d{4,5}))(?:\.(?<bit>\d{1,2}))?(?:#(?<length>\d{1,3}))?(?:@(?<order>ABCD|CDAB|BADC|DCBA))?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AddressPattern();
+
+    [GeneratedRegex(@"^(?<prefix>HR|IR|CO|DI)\s*[:\s]?\s*", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PrefixPattern();
 }

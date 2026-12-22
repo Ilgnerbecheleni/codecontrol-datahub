@@ -9,6 +9,44 @@ namespace CodeControl.UnitTests;
 
 public class ModbusAddressTests
 {
+    // Formulário simplificado: tipo de registrador na lista + só o número (ex.: tensão do PAC4200 = 03 Holding, 7, Float32).
+    [Theory]
+    [InlineData(ModbusArea.HoldingRegister, "7", "HR:7")]
+    [InlineData(ModbusArea.InputRegister, " 12 ", "IR:12")]
+    [InlineData(ModbusArea.Coil, "5", "CO:5")]
+    [InlineData(ModbusArea.DiscreteInput, "2", "DI:2")]
+    [InlineData(ModbusArea.HoldingRegister, "40101", "HR:40101")]
+    [InlineData(ModbusArea.HoldingRegister, "7@CDAB", "HR:7@CDAB")]
+    [InlineData(ModbusArea.HoldingRegister, "IR:3", "IR:3")]
+    [InlineData(null, "40101", "40101")]
+    public void Compose_PrefixesTheChosenArea(ModbusArea? area, string text, string expected)
+    {
+        ModbusAddress.Compose(area, text).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Compose_PlainNumberIsADirectOffset_NotModicon()
+    {
+        ModbusAddress.TryParse(ModbusAddress.Compose(ModbusArea.HoldingRegister, "7"), out var address, out _).ShouldBeTrue();
+        address.ShouldBe(new ModbusAddress(ModbusArea.HoldingRegister, 7));
+        address.ModiconNumber().ShouldBe("400008");
+    }
+
+    [Theory]
+    [InlineData("HR:7", ModbusArea.HoldingRegister, "7")]
+    [InlineData("ir:12.3", ModbusArea.InputRegister, "12.3")]
+    [InlineData("CO:5", ModbusArea.Coil, "5")]
+    [InlineData("HR:100#10@CDAB", ModbusArea.HoldingRegister, "100#10@CDAB")]
+    [InlineData("40101", null, "40101")]
+    [InlineData("300001", null, "300001")]
+    public void Split_RoundTripsSavedAddresses(string saved, ModbusArea? area, string text)
+    {
+        var (splitArea, splitText) = ModbusAddress.Split(saved);
+        splitArea.ShouldBe(area);
+        splitText.ShouldBe(text);
+        ModbusAddress.Compose(splitArea, splitText).ShouldBe(saved.ToUpperInvariant().StartsWith("IR", StringComparison.Ordinal) ? "IR:12.3" : saved);
+    }
+
     [Theory]
     [InlineData("HR:100", ModbusArea.HoldingRegister, 100)]
     [InlineData("hr 7", ModbusArea.HoldingRegister, 7)]
