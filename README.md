@@ -66,7 +66,7 @@ Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os 
 | Pacote de instalação (ZIP com Instalar.cmd) testado no CI com o serviço instalado | ✅ etapa 5 |
 | Históricos: gráfico com zoom, pan, cursor, eixo por unidade e legenda interativa; tabela e estatísticas | ✅ etapa 6 |
 | Exportação CSV, XLSX, PNG e relatório PDF, com alinhamento por horário exato ou por intervalo | ✅ etapa 6 |
-| Dashboards personalizados | ⏳ etapa 6 |
+| Dashboards personalizados | ✅ etapa 6 |
 
 ## Requisitos
 

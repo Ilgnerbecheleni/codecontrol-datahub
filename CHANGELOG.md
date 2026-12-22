@@ -27,7 +27,18 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - Consulta no motor: agregação por intervalo em SQL (média, mínimo, máximo, contagem e qualidade ruim),
   estatísticas sobre os registros brutos, tempo ligado e bordas de subida das digitais considerando o estado
   anterior ao período, leitura paginada por chave (horário, registro).
-- 21 testes novos (299 no total).
+- Tela **Dashboards** (seção 21): editor visual com 14 componentes (indicador numérico e digital, gauge,
+  barra de progresso, tanque, termômetro, gráfico em tempo real e histórico, tabela de variáveis, texto,
+  imagem, indicador de comunicação, horímetro e contador). Arrastar e redimensionar com encaixe de 10 px
+  (Alt desliga), setas movem, Delete remove, Ctrl+D duplica, Ctrl+S salva; trazer para frente/enviar para trás.
+- Propriedades por componente: título, variável, unidade, casas decimais, faixa mínimo/máximo, tamanho da
+  fonte, cor, fundo e cores condicionais (primeira regra que bate). Valores sem leitura mostram "—", nunca zero.
+- Visualização escalável (a área lógica, ex. 1600×900, cabe em qualquer tela), tela cheia (Esc sai, setas
+  trocam de dashboard) e rotação automática entre os dashboards marcados.
+- Dashboards guardados no `config.db` (migração 4), com auditoria; imagens copiadas para a pasta de
+  configuração com nome aleatório, só PNG/JPEG reconhecidos pelo conteúdo e até 5 MB.
+- Lista de alarmes nos dashboards fica para a etapa 7 (módulo de alarmes).
+- 35 testes novos (305 no total).
 
 ### Alterado
 - Protocolo do pipe na versão 5 (`QueryHistory` e `ReadHistory`).

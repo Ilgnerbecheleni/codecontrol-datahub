@@ -125,16 +125,16 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - Armazenamento: sem backup automático do cadastro; alerta ao administrador só na tela/log (e-mail na etapa 7);
   pacote sem assinatura digital (SmartScreen pede confirmação).
 - Históricos: só o histórico local é consultado (não os bancos externos); exportação XLSX limitada a
-  1 048 575 linhas (limite do Excel; use CSV ou alinhamento por intervalo); dashboards ainda não existem.
-- Sem dashboards, alarmes, relatórios programados ou licenciamento — telas aparecem como
+  1 048 575 linhas (limite do Excel; use CSV ou alinhamento por intervalo).
+- Dashboards: sem componente de lista de alarmes (etapa 7); gráfico histórico do dashboard lê só o histórico local.
+- Sem alarmes, relatórios programados ou licenciamento — telas aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
 ## Próximos passos
 
-1. Etapa 6 (resto): dashboards personalizados (seção 21).
+1. Etapa 7: alarmes e notificações (inclui a lista de alarmes nos dashboards).
 2. Backups automáticos do `config.db` (seção 6 da especificação).
-3. Etapa 7: alarmes e notificações.
 
 ## Como retomar
 
