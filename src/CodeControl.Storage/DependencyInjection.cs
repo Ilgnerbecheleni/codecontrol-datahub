@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddSingleton<IExternalDatabaseRepository, ExternalDatabaseRepository>();
         services.AddSingleton<IStorageTableRepository, StorageTableRepository>();
         services.AddSingleton<ISchemaChangeRepository, SchemaChangeRepository>();
+        services.AddSingleton<IDashboardRepository, DashboardRepository>();
         return services;
     }
 }

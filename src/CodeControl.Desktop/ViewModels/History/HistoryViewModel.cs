@@ -673,11 +673,13 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
     private async Task LoadTableAsync(List<Guid> ids, DateTimeOffset from, DateTimeOffset to)
     {
         var columns = Columns();
+        // Nomes técnicos (c0, c1…) nas colunas: "/", "." e parênteses dos cabeçalhos quebrariam o caminho do binding
+        // da grade. O texto exibido vai em Caption (a view usa no cabeçalho).
         var table = new DataTable { Locale = Culture };
-        table.Columns.Add("Data/hora", typeof(string));
-        foreach (var column in columns)
+        table.Columns.Add(new DataColumn("c0", typeof(string)) { Caption = "Data/hora" });
+        for (var i = 0; i < columns.Count; i++)
         {
-            table.Columns.Add(UniqueColumn(table, column.Header), typeof(string));
+            table.Columns.Add(new DataColumn($"c{i + 1}", typeof(string)) { Caption = columns[i].Header });
         }
 
         var aligner = new HistoryRowAligner(columns, ExportAlignmentOptions.Default);
@@ -726,17 +728,6 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
             ? $"Mostrando as primeiras {table.Rows.Count:N0} linhas do período. Para ver todas, exporte em CSV ou XLSX. Células vazias = sem leitura naquele horário."
             : $"{table.Rows.Count:N0} linha(s). Células vazias = sem leitura naquele horário (nenhum valor é inventado).";
         Table = table.DefaultView;
-    }
-
-    private static string UniqueColumn(DataTable table, string header)
-    {
-        var name = header;
-        for (var i = 2; table.Columns.Contains(name); i++)
-        {
-            name = $"{header} ({i})";
-        }
-
-        return name;
     }
 
     private List<ExportColumn> Columns()

@@ -174,3 +174,18 @@ public interface ISchemaChangeRepository
 
     Task<IReadOnlyList<Storage.SchemaChange>> ListRecentAsync(int limit, CancellationToken ct = default);
 }
+
+public interface IDashboardRepository
+{
+    Task<IReadOnlyList<Dashboards.Dashboard>> ListAsync(CancellationToken ct = default);
+
+    Task<Dashboards.Dashboard?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Dashboards.Dashboard dashboard, CancellationToken ct = default);
+
+    Task UpdateAsync(Dashboards.Dashboard dashboard, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}

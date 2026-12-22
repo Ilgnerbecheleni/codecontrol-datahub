@@ -192,6 +192,17 @@ public sealed partial class ConfigDatabaseMigrator(ConfigDatabase database, ILog
 
             CREATE INDEX IX_SchemaChanges_Timestamp ON SchemaChanges(Timestamp);
             """),
+        (4, "Dashboards personalizados", """
+            CREATE TABLE Dashboards (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                SortOrder INTEGER NOT NULL,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+            """),
     ];
 
     public static int LatestVersion => Migrations[^1].Version;

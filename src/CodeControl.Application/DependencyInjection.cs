@@ -1,4 +1,5 @@
 using CodeControl.Application.Configuration;
+using CodeControl.Application.Dashboards;
 using CodeControl.Application.Devices;
 using CodeControl.Application.History;
 using CodeControl.Application.Mqtt;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         services.AddSingleton<MqttOperationsService>();
         services.AddSingleton<StorageConfigurationService>();
         services.AddSingleton<HistoryExportService>();
+        services.AddSingleton<DashboardService>();
         return services;
     }
 }

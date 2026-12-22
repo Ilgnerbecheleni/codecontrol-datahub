@@ -30,6 +30,13 @@ public partial class HistoryView : UserControl
         };
         Chart.MouseMove += OnChartMouseMove;
         Chart.MouseLeave += (_, _) => HideCursor();
+        RawTable.AutoGeneratingColumn += (_, e) =>
+        {
+            if (_vm?.Table?.Table is { } table && table.Columns.Contains(e.PropertyName))
+            {
+                e.Column.Header = table.Columns[e.PropertyName]!.Caption;
+            }
+        };
         ConfigureMenu();
     }
 

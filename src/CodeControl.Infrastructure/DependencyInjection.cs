@@ -1,3 +1,4 @@
+using CodeControl.Application.Dashboards;
 using CodeControl.Application.History;
 using CodeControl.Core.Abstractions;
 using CodeControl.Infrastructure.Export;
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher>(new Pbkdf2PasswordHasher(passwordIterations));
         services.AddSingleton<ISecretProtector>(new SecretProtector(paths.Config));
         services.AddSingleton<IHistoryTableWriterFactory, HistoryTableWriterFactory>();
+        services.AddSingleton<IDashboardImageStore, DashboardImageStore>();
         return services;
     }
 }
