@@ -216,6 +216,13 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
         return response.Mqtt ?? throw new InvalidDataException("O serviço não devolveu a resposta MQTT.");
     }
 
+    /// <summary>Operação de armazenamento no serviço (usada por <see cref="PipeStorageRuntime"/>).</summary>
+    public async Task<StorageResponse> SendStorageAsync(StorageRequest request, CancellationToken ct = default)
+    {
+        var response = await SendAsync(RuntimeCommand.Storage, ct, storage: request).ConfigureAwait(false);
+        return response.Storage ?? throw new InvalidDataException("O serviço não devolveu a resposta de armazenamento.");
+    }
+
     private async Task SendCommandAsync(RuntimeCommand command, CancellationToken ct)
     {
         await SendAsync(command, ct).ConfigureAwait(false);
@@ -224,7 +231,7 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
     }
 
     private async Task<RuntimeResponse> SendAsync(
-        RuntimeCommand command, CancellationToken ct, long logsAfter = 0, Guid? deviceId = null, Guid? variableId = null, VariableValue? value = null, MqttRequest? mqtt = null)
+        RuntimeCommand command, CancellationToken ct, long logsAfter = 0, Guid? deviceId = null, Guid? variableId = null, VariableValue? value = null, MqttRequest? mqtt = null, StorageRequest? storage = null)
     {
         if (!_connected)
         {
@@ -235,7 +242,7 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
             }
         }
 
-        var request = new RuntimeRequest(RuntimeProtocol.Version, Interlocked.Increment(ref _nextId), command, _options.CurrentUser(), logsAfter, deviceId, variableId, value, mqtt);
+        var request = new RuntimeRequest(RuntimeProtocol.Version, Interlocked.Increment(ref _nextId), command, _options.CurrentUser(), logsAfter, deviceId, variableId, value, mqtt, storage);
         await _io.WaitAsync(ct).ConfigureAwait(false);
         try
         {

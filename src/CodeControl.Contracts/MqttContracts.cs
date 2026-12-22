@@ -66,7 +66,8 @@ public sealed record MqttPublicationStatus(
     long Failed,
     long Skipped,
     DateTimeOffset? LastPublished,
-    string? LastError);
+    string? LastError,
+    long Buffered = 0);
 
 public sealed record MqttExplorerTopic(
     string Topic,

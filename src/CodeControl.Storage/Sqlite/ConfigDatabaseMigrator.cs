@@ -155,6 +155,43 @@ public sealed partial class ConfigDatabaseMigrator(ConfigDatabase database, ILog
                 UpdatedAt TEXT NOT NULL
             );
             """),
+        (3, "Armazenamento: política por variável, bancos externos, tabelas personalizadas, histórico de schema e buffer offline MQTT", """
+            ALTER TABLE Variables ADD COLUMN StorageSettings TEXT NULL;
+            ALTER TABLE MqttPublications ADD COLUMN BufferOffline INTEGER NOT NULL DEFAULT 0;
+
+            CREATE TABLE ExternalDatabases (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Kind TEXT NOT NULL,
+                Enabled INTEGER NOT NULL,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+
+            CREATE TABLE StorageTables (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                DestinationId TEXT NULL,
+                Enabled INTEGER NOT NULL,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+
+            CREATE TABLE SchemaChanges (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Timestamp TEXT NOT NULL,
+                Target TEXT NOT NULL,
+                TableName TEXT NOT NULL,
+                Statements TEXT NOT NULL,
+                UserName TEXT NULL
+            );
+
+            CREATE INDEX IX_SchemaChanges_Timestamp ON SchemaChanges(Timestamp);
+            """),
     ];
 
     public static int LatestVersion => Migrations[^1].Version;

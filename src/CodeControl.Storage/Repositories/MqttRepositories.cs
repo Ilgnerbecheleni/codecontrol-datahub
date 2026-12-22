@@ -157,7 +157,7 @@ public sealed class MqttPublicationRepository(ConfigDatabase db) : IMqttPublicat
 {
     private const string Columns = """
         Id, Name, ConnectionId, VariableIds, TopicTemplate, Qos, Retain, TriggerMode, IntervalMs, Format, Template,
-        PublishBadQuality, Enabled, CreatedAt, UpdatedAt
+        PublishBadQuality, BufferOffline, Enabled, CreatedAt, UpdatedAt
         """;
 
     public Task<IReadOnlyList<MqttPublication>> ListAsync(CancellationToken ct = default) =>
@@ -178,9 +178,9 @@ public sealed class MqttPublicationRepository(ConfigDatabase db) : IMqttPublicat
             c => c.Execute(
                 """
                 INSERT INTO MqttPublications (Id, Name, NormalizedName, ConnectionId, VariableIds, TopicTemplate, Qos, Retain,
-                    TriggerMode, IntervalMs, Format, Template, PublishBadQuality, Enabled, CreatedAt, UpdatedAt)
+                    TriggerMode, IntervalMs, Format, Template, PublishBadQuality, BufferOffline, Enabled, CreatedAt, UpdatedAt)
                 VALUES (@Id, @Name, @NormalizedName, @ConnectionId, @VariableIds, @TopicTemplate, @Qos, @Retain,
-                    @TriggerMode, @IntervalMs, @Format, @Template, @PublishBadQuality, @Enabled, @CreatedAt, @UpdatedAt);
+                    @TriggerMode, @IntervalMs, @Format, @Template, @PublishBadQuality, @BufferOffline, @Enabled, @CreatedAt, @UpdatedAt);
                 """,
                 ToParameters(publication)),
             ct);
@@ -192,7 +192,7 @@ public sealed class MqttPublicationRepository(ConfigDatabase db) : IMqttPublicat
                 UPDATE MqttPublications SET Name = @Name, NormalizedName = @NormalizedName, ConnectionId = @ConnectionId,
                     VariableIds = @VariableIds, TopicTemplate = @TopicTemplate, Qos = @Qos, Retain = @Retain,
                     TriggerMode = @TriggerMode, IntervalMs = @IntervalMs, Format = @Format, Template = @Template,
-                    PublishBadQuality = @PublishBadQuality, Enabled = @Enabled, UpdatedAt = @UpdatedAt
+                    PublishBadQuality = @PublishBadQuality, BufferOffline = @BufferOffline, Enabled = @Enabled, UpdatedAt = @UpdatedAt
                 WHERE Id = @Id;
                 """,
                 ToParameters(publication)),
@@ -216,6 +216,7 @@ public sealed class MqttPublicationRepository(ConfigDatabase db) : IMqttPublicat
         Format = p.Format.ToString(),
         p.Template,
         p.PublishBadQuality,
+        p.BufferOffline,
         p.Enabled,
         CreatedAt = p.CreatedAt.ToDb(),
         UpdatedAt = p.UpdatedAt.ToDb(),
@@ -235,6 +236,7 @@ public sealed class MqttPublicationRepository(ConfigDatabase db) : IMqttPublicat
         Format = r.Format.ToEnum<PublicationPayloadFormat>(),
         Template = r.Template,
         PublishBadQuality = r.PublishBadQuality != 0,
+        BufferOffline = r.BufferOffline != 0,
         Enabled = r.Enabled != 0,
         CreatedAt = r.CreatedAt.ToDateTimeOffset(),
         UpdatedAt = r.UpdatedAt.ToDateTimeOffset(),
@@ -265,6 +267,8 @@ public sealed class MqttPublicationRepository(ConfigDatabase db) : IMqttPublicat
         public string? Template { get; set; }
 
         public long PublishBadQuality { get; set; }
+
+        public long BufferOffline { get; set; }
 
         public long Enabled { get; set; }
 

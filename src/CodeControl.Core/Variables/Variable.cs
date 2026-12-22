@@ -39,7 +39,7 @@ public sealed class Variable
     /// <summary>Intervalo de aquisição próprio. Nulo = usa o intervalo padrão do dispositivo.</summary>
     public int? AcquisitionIntervalMs { get; set; }
 
-    /// <summary>Intervalo de armazenamento (usado pelo motor de histórico na etapa 5).</summary>
+    /// <summary>Intervalo de armazenamento (políticas periódica e por evento). Nulo = 1 s.</summary>
     public int? StorageIntervalMs { get; set; }
 
     public ScalingMode ScalingMode { get; set; } = ScalingMode.None;
@@ -56,6 +56,7 @@ public sealed class Variable
 
     public double EngineeringMax { get; set; } = 100;
 
+    /// <summary>Deadband absoluto do armazenamento (políticas por deadband e híbrida).</summary>
     public double Deadband { get; set; }
 
     /// <summary>Tempo sem atualização para a qualidade virar STALE. Nulo = 3 × intervalo de aquisição.</summary>
@@ -69,8 +70,11 @@ public sealed class Variable
 
     public bool AlarmsEnabled { get; set; }
 
-    /// <summary>Destinos de armazenamento (Ids separados por vírgula). Usado a partir da etapa 5.</summary>
+    /// <summary>Destinos de armazenamento: "local" e/ou Ids de bancos externos. Ver <see cref="Storage.StorageTargetSet"/>.</summary>
     public string? StorageTargets { get; set; }
+
+    /// <summary>Política de gravação, retenção e limite de registros em JSON. Ver <see cref="Storage.VariableStorageSettings"/>.</summary>
+    public string? StorageSettingsJson { get; set; }
 
     /// <summary>Configuração específica do protocolo em JSON (MQTT: caminho JSON, timestamp de origem, tópico de escrita).</summary>
     public string? ProtocolSettingsJson { get; set; }
@@ -115,6 +119,7 @@ public sealed class Variable
         AllowWrite = false, // escrita nunca é herdada: precisa ser habilitada explicitamente
         AlarmsEnabled = AlarmsEnabled,
         StorageTargets = StorageTargets,
+        StorageSettingsJson = StorageSettingsJson,
         ProtocolSettingsJson = ProtocolSettingsJson,
         Simulation = Simulation,
     };

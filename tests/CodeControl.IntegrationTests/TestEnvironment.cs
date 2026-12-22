@@ -3,6 +3,7 @@ using CodeControl.Application.Security;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Simulation;
 using CodeControl.Core.Variables;
+using CodeControl.Historian;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Protocols.Modbus;
@@ -46,6 +47,7 @@ public sealed class TestEnvironment : IAsyncDisposable
         services.AddRuntime();
         services.AddModbus();
         services.AddMqtt();
+        services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer, RetentionInterval = TimeSpan.FromHours(1) });
         configure?.Invoke(services);
         var provider = services.BuildServiceProvider();
         provider.GetRequiredService<ConfigDatabaseMigrator>().Migrate();

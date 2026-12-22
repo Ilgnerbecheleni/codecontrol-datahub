@@ -21,6 +21,9 @@ public static class DependencyInjection
         services.AddSingleton<ISettingsRepository, SettingsRepository>();
         services.AddSingleton<IMqttConnectionRepository, MqttConnectionRepository>();
         services.AddSingleton<IMqttPublicationRepository, MqttPublicationRepository>();
+        services.AddSingleton<IExternalDatabaseRepository, ExternalDatabaseRepository>();
+        services.AddSingleton<IStorageTableRepository, StorageTableRepository>();
+        services.AddSingleton<ISchemaChangeRepository, SchemaChangeRepository>();
         return services;
     }
 }

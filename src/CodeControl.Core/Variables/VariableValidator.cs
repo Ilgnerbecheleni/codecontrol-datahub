@@ -3,6 +3,7 @@ using CodeControl.Core.Devices;
 using CodeControl.Core.Modbus;
 using CodeControl.Core.Mqtt;
 using CodeControl.Core.Simulation;
+using CodeControl.Core.Storage;
 
 namespace CodeControl.Core.Variables;
 
@@ -74,6 +75,11 @@ public static class VariableValidator
         if (variable.Deadband < 0 || !double.IsFinite(variable.Deadband))
         {
             yield return Error.Validation(nameof(Variable.Deadband), "O deadband deve ser um número maior ou igual a zero.");
+        }
+
+        foreach (var error in ValidateStorage(variable))
+        {
+            yield return error;
         }
 
         if (variable.ScalingMode != ScalingMode.None && !variable.DataType.IsNumeric())
@@ -159,6 +165,45 @@ public static class VariableValidator
             {
                 yield return error;
             }
+        }
+    }
+
+    private static IEnumerable<Error> ValidateStorage(Variable variable)
+    {
+        if (!variable.StoreHistory)
+        {
+            yield break;
+        }
+
+        VariableStorageSettings settings;
+        try
+        {
+            settings = VariableStorageSettings.Read(variable.StorageSettingsJson);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            settings = null!;
+        }
+
+        if (settings is null)
+        {
+            yield return Error.Validation(nameof(Variable.StorageSettingsJson), "A configuração de armazenamento está corrompida. Edite e salve novamente.");
+            yield break;
+        }
+
+        foreach (var error in settings.Validate(variable.StorageIntervalMs, variable.Deadband, variable.Id))
+        {
+            yield return error;
+        }
+
+        if (StorageTargetSet.Parse(variable.StorageTargets).IsEmpty)
+        {
+            yield return Error.Validation(nameof(Variable.StorageTargets), "Escolha pelo menos um destino (banco interno ou externo) ou desligue o histórico.");
+        }
+
+        if (settings.Policy is (StoragePolicy.Deadband or StoragePolicy.Percent or StoragePolicy.Event) && !variable.DataType.IsNumeric() && variable.DataType != DataType.Boolean)
+        {
+            yield return Error.Validation("Policy", "Políticas por deadband, percentual ou condição só se aplicam a variáveis numéricas.");
         }
     }
 }

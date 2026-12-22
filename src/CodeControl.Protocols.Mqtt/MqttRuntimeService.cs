@@ -39,7 +39,8 @@ public sealed partial class MqttRuntimeService : IMqttRuntime, IHostedService, I
         IVariableRepository variables,
         AcquisitionEngine engine,
         TimeProvider clock,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IEnumerable<CodeControl.Runtime.Buffering.IOfflineBuffer>? buffers = null)
     {
         _hub = hub;
         _settings = settings;
@@ -47,7 +48,7 @@ public sealed partial class MqttRuntimeService : IMqttRuntime, IHostedService, I
         _engine = engine;
         _logger = loggerFactory.CreateLogger<MqttRuntimeService>();
         _explorer = new MqttExplorer(hub);
-        _republisher = new MqttRepublisher(hub, publications, devices, variables, engine, hops, clock, loggerFactory.CreateLogger<MqttRepublisher>());
+        _republisher = new MqttRepublisher(hub, publications, devices, variables, engine, hops, clock, loggerFactory.CreateLogger<MqttRepublisher>(), buffers?.FirstOrDefault());
     }
 
     public MqttBrokerHost Broker => _hub.Broker;

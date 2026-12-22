@@ -137,3 +137,40 @@ public interface ISecretProtector
     /// <summary>Lança <see cref="System.Security.Cryptography.CryptographicException"/> se o valor não puder ser aberto nesta máquina.</summary>
     string Unprotect(string protectedSecret);
 }
+
+public interface IExternalDatabaseRepository
+{
+    Task<IReadOnlyList<Storage.ExternalDatabase>> ListAsync(CancellationToken ct = default);
+
+    Task<Storage.ExternalDatabase?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Storage.ExternalDatabase database, CancellationToken ct = default);
+
+    Task UpdateAsync(Storage.ExternalDatabase database, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IStorageTableRepository
+{
+    Task<IReadOnlyList<Storage.StorageTable>> ListAsync(CancellationToken ct = default);
+
+    Task<Storage.StorageTable?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Storage.StorageTable table, CancellationToken ct = default);
+
+    Task UpdateAsync(Storage.StorageTable table, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface ISchemaChangeRepository
+{
+    Task AddAsync(Storage.SchemaChange change, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Storage.SchemaChange>> ListRecentAsync(int limit, CancellationToken ct = default);
+}

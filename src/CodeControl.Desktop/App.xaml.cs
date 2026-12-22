@@ -9,6 +9,7 @@ using CodeControl.Desktop.ViewModels;
 using CodeControl.Desktop.ViewModels.Mqtt;
 using CodeControl.Desktop.Views;
 using CodeControl.Application.Security;
+using CodeControl.Historian;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Ipc;
 using CodeControl.Infrastructure.Logging;
@@ -145,6 +146,7 @@ public partial class App
             builder.Services.AddModbus();
             builder.Services.AddMqttProtocolCatalog();
             builder.Services.AddSingleton<IMqttRuntime>(sp => new PipeMqttRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddSingleton<IStorageRuntime>(sp => new PipeStorageRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
         }
         else
         {
@@ -152,6 +154,7 @@ public partial class App
             builder.Services.AddRuntime(o => o.HostDescription = embeddedDescription ?? "Integrado à interface");
             builder.Services.AddModbus();
             builder.Services.AddMqtt();
+            builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
         }
 
         builder.Services.AddSingleton<ThemeService>();

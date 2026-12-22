@@ -208,6 +208,18 @@ public sealed partial class RuntimePipeServer(
                     }
 
                     return new RuntimeResponse(request.Id, true, Mqtt: await MqttRequestDispatcher.DispatchAsync(mqtt, mqttRequest, $"{request.User ?? "?"} (Windows: {osUser})", ct).ConfigureAwait(false));
+                case RuntimeCommand.Storage when request.Storage is { } storageRequest:
+                    if (services.GetService<IStorageRuntime>() is not { } storage)
+                    {
+                        return new RuntimeResponse(request.Id, false, "O módulo de armazenamento não está instalado neste serviço.");
+                    }
+
+                    if (storageRequest.Operation is StorageOperation.ApplyStructure or StorageOperation.Cleanup or StorageOperation.Compact)
+                    {
+                        LogCommand(logger, storageRequest.Operation switch { StorageOperation.ApplyStructure => "aplicar estrutura de banco", StorageOperation.Cleanup => "limpar histórico", _ => "compactar histórico" }, request.User ?? "?", osUser);
+                    }
+
+                    return new RuntimeResponse(request.Id, true, Storage: await StorageRequestDispatcher.DispatchAsync(storage, storageRequest, $"{request.User ?? "?"} (Windows: {osUser})", ct).ConfigureAwait(false));
                 case RuntimeCommand.TestConnection when request.DeviceId is { } id:
                     return new RuntimeResponse(request.Id, true, Test: await engine.TestConnectionAsync(id, ct).ConfigureAwait(false));
                 default:

@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 3; // 2: comando Write (etapa 3); 3: comando Mqtt (etapa 4)
+    public const int Version = 4; // 2: comando Write (etapa 3); 3: comando Mqtt (etapa 4); 4: comando Storage (etapa 5)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -132,6 +132,52 @@ public enum RuntimeCommand
 
     /// <summary>Operações de MQTT: broker, explorer, conexões e republicações (etapa 4).</summary>
     Mqtt,
+
+    /// <summary>Armazenamento: estado, testes, estrutura, tabelas, limpeza e compactação (etapa 5).</summary>
+    Storage,
+}
+
+public enum StorageOperation
+{
+    Status,
+    TestDatabase,
+    InspectStructure,
+    ApplyStructure,
+    ListTables,
+    PreviewTable,
+    Cleanup,
+    Compact,
+}
+
+public sealed record StorageRequest(StorageOperation Operation, Guid? DatabaseId = null, string? Fingerprint = null, string? Table = null, int MaxRows = 0);
+
+public sealed record StorageResponse(
+    StorageStatus? Status = null,
+    StorageOperationResult? Result = null,
+    StructurePlan? Plan = null,
+    IReadOnlyList<string>? Tables = null,
+    TablePreview? Preview = null);
+
+/// <summary>Traduz um <see cref="StorageRequest"/> em chamada ao <see cref="IStorageRuntime"/> (lado do serviço).</summary>
+public static class StorageRequestDispatcher
+{
+    public static async Task<StorageResponse> DispatchAsync(IStorageRuntime storage, StorageRequest request, string user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Operation switch
+        {
+            StorageOperation.Status => new StorageResponse(Status: await storage.GetStatusAsync(ct).ConfigureAwait(false)),
+            StorageOperation.TestDatabase => new StorageResponse(Result: await storage.TestDatabaseAsync(request.DatabaseId ?? throw new InvalidDataException("Informe o banco."), ct).ConfigureAwait(false)),
+            StorageOperation.InspectStructure => new StorageResponse(Plan: await storage.InspectStructureAsync(request.DatabaseId, ct).ConfigureAwait(false)),
+            StorageOperation.ApplyStructure => new StorageResponse(Result: await storage.ApplyStructureAsync(request.DatabaseId, request.Fingerprint ?? string.Empty, user, ct).ConfigureAwait(false)),
+            StorageOperation.ListTables => new StorageResponse(Tables: await storage.ListTablesAsync(request.DatabaseId, ct).ConfigureAwait(false)),
+            StorageOperation.PreviewTable => new StorageResponse(Preview: await storage.PreviewTableAsync(request.DatabaseId, request.Table ?? throw new InvalidDataException("Informe a tabela."), request.MaxRows, ct).ConfigureAwait(false)),
+            StorageOperation.Cleanup => new StorageResponse(Result: await storage.RunCleanupAsync(user, ct).ConfigureAwait(false)),
+            StorageOperation.Compact => new StorageResponse(Result: await storage.CompactAsync(user, ct).ConfigureAwait(false)),
+            _ => throw new InvalidDataException($"Operação de armazenamento inválida: {request.Operation}."),
+        };
+    }
 }
 
 public enum MqttOperation
@@ -205,7 +251,8 @@ public sealed record RuntimeRequest(
     Guid? DeviceId = null,
     Guid? VariableId = null,
     VariableValue? Value = null,
-    MqttRequest? Mqtt = null);
+    MqttRequest? Mqtt = null,
+    StorageRequest? Storage = null);
 
 public sealed record RuntimeResponse(
     long Id,
@@ -215,7 +262,8 @@ public sealed record RuntimeResponse(
     RuntimePollResult? Poll = null,
     ConnectionTestResult? Test = null,
     WriteValueResult? Write = null,
-    MqttResponse? Mqtt = null);
+    MqttResponse? Mqtt = null,
+    StorageResponse? Storage = null);
 
 public sealed record RuntimeServerInfo(
     int ProtocolVersion,

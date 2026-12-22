@@ -1,5 +1,6 @@
 using CodeControl.Contracts;
 using CodeControl.Contracts.Ipc;
+using CodeControl.Historian;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
@@ -37,6 +38,7 @@ try
     });
     builder.Services.AddModbus();
     builder.Services.AddMqtt();
+    builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
     builder.Services.AddRuntimePipeServer(o =>
     {
         o.PipeName = RuntimeProtocol.ResolvePipeName(args);

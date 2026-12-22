@@ -74,6 +74,12 @@ public sealed class MqttPublication
     /// <summary>Publica também quando a qualidade não é GOOD (com o último valor e a qualidade real).</summary>
     public bool PublishBadQuality { get; set; } = true;
 
+    /// <summary>
+    /// Buffer offline (store and forward): com o broker fora, guarda as mensagens no buffer.db e as reenvia em ordem
+    /// quando ele volta, com o horário original no payload. Desligado = mensagens do período sem broker são puladas (e contadas).
+    /// </summary>
+    public bool BufferOffline { get; set; }
+
     public bool Enabled { get; set; } = true;
 
     public DateTimeOffset CreatedAt { get; set; }

@@ -5,6 +5,7 @@ using CodeControl.Core.Devices;
 using CodeControl.Core.Mqtt;
 using CodeControl.Core.Values;
 using CodeControl.Core.Variables;
+using CodeControl.Runtime.Buffering;
 using CodeControl.Runtime.Engine;
 using Microsoft.Extensions.Logging;
 
@@ -28,8 +29,13 @@ internal sealed partial class MqttRepublisher(
     AcquisitionEngine engine,
     MqttHopRegistry hops,
     TimeProvider clock,
-    ILogger<MqttRepublisher> logger) : IAsyncDisposable
+    ILogger<MqttRepublisher> logger,
+    IOfflineBuffer? buffer = null) : IAsyncDisposable
 {
+    /// <summary>Capacidade do buffer offline por republicação (descarta as mais antigas, contando).</summary>
+    public const long BufferCapacity = 100_000;
+    private const int DrainPerTick = 200;
+
     /// <summary>Identifica este DataHub nas mensagens que ele publica (propriedade MQTT 5).</summary>
     public static readonly string InstanceId = $"{Environment.MachineName}/{Guid.NewGuid().ToString("N")[..8]}";
 
@@ -118,7 +124,7 @@ internal sealed partial class MqttRepublisher(
         return all.Select(p => active.TryGetValue(p.Id, out var a)
                 ? new MqttPublicationStatus(p.Id, p.Name, a.Lease?.Endpoint.IsConnected == true && engine.State == AcquisitionState.Running,
                     a.Stats.Published, a.Stats.Failed, a.Stats.Skipped, a.Stats.LastPublished,
-                    a.Stats.LastError ?? a.Stats.ConfigurationProblem)
+                    a.Stats.LastError ?? a.Stats.ConfigurationProblem, buffer?.Count(BufferKey(p.Id)) ?? 0)
                 : new MqttPublicationStatus(p.Id, p.Name, false, 0, 0, 0, null, p.Enabled ? "Aguardando recarga do cadastro." : "Desabilitada."))
             .ToList();
     }
@@ -182,6 +188,11 @@ internal sealed partial class MqttRepublisher(
         }
 
         var p = active.Publication;
+        if (buffer is not null && endpoint.IsConnected && buffer.Count(BufferKey(p.Id)) > 0 && !await DrainAsync(active, endpoint, ct).ConfigureAwait(false))
+        {
+            return; // ainda esvaziando o buffer: mantém a ordem das mensagens
+        }
+
         var now = clock.GetUtcNow();
         if (p.IsGrouped)
         {
@@ -247,8 +258,18 @@ internal sealed partial class MqttRepublisher(
 
         if (!endpoint.IsConnected)
         {
-            stats.Skipped++;
             stats.LastError = $"{endpoint.Name} desconectado. {endpoint.LastError}".Trim();
+            if (buffer is not null && active.Publication.BufferOffline)
+            {
+                // Store and forward: guarda com o horário original (já no payload) e reenvia na volta do broker.
+                var entry = new BufferEntry("mqtt", Guid.CreateVersion7(), clock.GetUtcNow(),
+                    System.Text.Json.JsonSerializer.Serialize(new BufferedMessage(topic, payload, active.Publication.Qos, active.Publication.Retain, hopCount)));
+                var result = buffer.Enqueue(BufferKey(active.Publication.Id), [entry], new BufferLimits(BufferCapacity, DiscardOldest: true));
+                stats.Skipped += result.Discarded;
+                return result.Accepted > 0;
+            }
+
+            stats.Skipped++;
             return false;
         }
 
@@ -276,6 +297,41 @@ internal sealed partial class MqttRepublisher(
             return false;
         }
     }
+
+    public static string BufferKey(Guid publicationId) => $"mqtt:{publicationId:D}";
+
+    /// <summary>Reenvia o buffer em ordem. Só remove cada mensagem depois que o broker confirmou a publicação.</summary>
+    private async Task<bool> DrainAsync(ActivePublication active, IMqttEndpoint endpoint, CancellationToken ct)
+    {
+        var key = BufferKey(active.Publication.Id);
+        var items = buffer!.Peek(key, DrainPerTick);
+        var sent = new List<long>();
+        try
+        {
+            foreach (var item in items)
+            {
+                var message = System.Text.Json.JsonSerializer.Deserialize<BufferedMessage>(item.Payload)!;
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                await endpoint.PublishAsync(new MqttOutboundMessage(message.Topic, Encoding.UTF8.GetBytes(message.Payload), message.Qos, message.Retain, message.Hops, InstanceId), timeout.Token).ConfigureAwait(false);
+                sent.Add(item.Sequence);
+                active.Stats.Published++;
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            active.Stats.Failed++;
+            active.Stats.LastError = $"Reenvio do buffer offline interrompido: {(ex is OperationCanceledException ? "sem confirmação do broker em 5 s" : ex.Message)}";
+        }
+        finally
+        {
+            buffer.Remove(key, sent);
+        }
+
+        return buffer.Count(key) == 0;
+    }
+
+    private sealed record BufferedMessage(string Topic, string Payload, int Qos, bool Retain, int Hops);
 
     private static bool Usable(MqttPublication p, VariableSnapshot? s) =>
         s is not null && s.Quality is not (DataQuality.Waiting or DataQuality.Disabled) && s.Value.HasValue && (p.PublishBadQuality || s.Quality == DataQuality.Good);

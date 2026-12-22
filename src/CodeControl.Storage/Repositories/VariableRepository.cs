@@ -16,7 +16,7 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         SELECT Id, DeviceId, Name, Description, GroupName, DataType, Address, Unit, Decimals, MinValue, MaxValue,
                AcquisitionIntervalMs, StorageIntervalMs, ScalingMode, Factor, Offset, RawMin, RawMax,
                EngineeringMin, EngineeringMax, Deadband, StaleTimeoutMs, Enabled, StoreHistory, AllowWrite,
-               AlarmsEnabled, StorageTargets, Simulation, ProtocolSettings, CreatedAt, UpdatedAt
+               AlarmsEnabled, StorageTargets, StorageSettings, Simulation, ProtocolSettings, CreatedAt, UpdatedAt
         FROM Variables
         """;
 
@@ -24,11 +24,11 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         INSERT INTO Variables (Id, DeviceId, Name, NormalizedName, Description, GroupName, DataType, Address, Unit, Decimals,
             MinValue, MaxValue, AcquisitionIntervalMs, StorageIntervalMs, ScalingMode, Factor, Offset, RawMin, RawMax,
             EngineeringMin, EngineeringMax, Deadband, StaleTimeoutMs, Enabled, StoreHistory, AllowWrite, AlarmsEnabled,
-            StorageTargets, Simulation, ProtocolSettings, CreatedAt, UpdatedAt)
+            StorageTargets, StorageSettings, Simulation, ProtocolSettings, CreatedAt, UpdatedAt)
         VALUES (@Id, @DeviceId, @Name, @NormalizedName, @Description, @GroupName, @DataType, @Address, @Unit, @Decimals,
             @MinValue, @MaxValue, @AcquisitionIntervalMs, @StorageIntervalMs, @ScalingMode, @Factor, @Offset, @RawMin, @RawMax,
             @EngineeringMin, @EngineeringMax, @Deadband, @StaleTimeoutMs, @Enabled, @StoreHistory, @AllowWrite, @AlarmsEnabled,
-            @StorageTargets, @Simulation, @ProtocolSettings, @CreatedAt, @UpdatedAt);
+            @StorageTargets, @StorageSettings, @Simulation, @ProtocolSettings, @CreatedAt, @UpdatedAt);
         """;
 
     public Task<IReadOnlyList<Variable>> ListAsync(CancellationToken ct = default) =>
@@ -81,7 +81,7 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
                     StorageIntervalMs = @StorageIntervalMs, ScalingMode = @ScalingMode, Factor = @Factor, Offset = @Offset,
                     RawMin = @RawMin, RawMax = @RawMax, EngineeringMin = @EngineeringMin, EngineeringMax = @EngineeringMax,
                     Deadband = @Deadband, StaleTimeoutMs = @StaleTimeoutMs, Enabled = @Enabled, StoreHistory = @StoreHistory,
-                    AllowWrite = @AllowWrite, AlarmsEnabled = @AlarmsEnabled, StorageTargets = @StorageTargets,
+                    AllowWrite = @AllowWrite, AlarmsEnabled = @AlarmsEnabled, StorageTargets = @StorageTargets, StorageSettings = @StorageSettings,
                     Simulation = @Simulation, ProtocolSettings = @ProtocolSettings, UpdatedAt = @UpdatedAt
                 WHERE Id = @Id;
                 """,
@@ -121,6 +121,7 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         v.AllowWrite,
         v.AlarmsEnabled,
         v.StorageTargets,
+        StorageSettings = v.StorageSettingsJson,
         Simulation = v.Simulation is null ? null : JsonSerializer.Serialize(v.Simulation, Json),
         ProtocolSettings = v.ProtocolSettingsJson,
         CreatedAt = v.CreatedAt.ToDb(),
@@ -156,6 +157,7 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         AllowWrite = r.AllowWrite != 0,
         AlarmsEnabled = r.AlarmsEnabled != 0,
         StorageTargets = r.StorageTargets,
+        StorageSettingsJson = r.StorageSettings,
         Simulation = r.Simulation is null ? null : JsonSerializer.Deserialize<SimulatorSignalSettings>(r.Simulation, Json),
         ProtocolSettingsJson = r.ProtocolSettings,
         CreatedAt = r.CreatedAt.ToDateTimeOffset(),
@@ -217,6 +219,8 @@ public sealed class VariableRepository(ConfigDatabase db) : IVariableRepository
         public long AlarmsEnabled { get; set; }
 
         public string? StorageTargets { get; set; }
+
+        public string? StorageSettings { get; set; }
 
         public string? Simulation { get; set; }
 

@@ -2,6 +2,7 @@ using CodeControl.Application.Configuration;
 using CodeControl.Application.Devices;
 using CodeControl.Application.Mqtt;
 using CodeControl.Application.Security;
+using CodeControl.Application.Storage;
 using CodeControl.Application.Values;
 using CodeControl.Application.Variables;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,7 @@ public static class DependencyInjection
         services.AddSingleton<ValueWriteService>();
         services.AddSingleton<MqttConfigurationService>();
         services.AddSingleton<MqttOperationsService>();
+        services.AddSingleton<StorageConfigurationService>();
         return services;
     }
 }
