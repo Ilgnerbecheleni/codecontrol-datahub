@@ -71,6 +71,17 @@ public sealed class HistoryExportTests
     }
 
     [Fact]
+    public void Round_UsesEachColumnDecimals_AndKeepsTextAndEmptyCells()
+    {
+        var row = new ExportRow(0, [new ExportCell(84.80000000000001, null, "GOOD"), null]);
+        var rounded = HistoryExportService.Round(row, Columns);
+        rounded.Cells[0]!.Value.Number.ShouldBe(84.8);
+        rounded.Cells[1].ShouldBeNull();
+        HistoryExportService.Round(new ExportRow(0, [new ExportCell(1.005, null, "GOOD"), new ExportCell(null, "x", "GOOD")]), Columns)
+            .Cells[1]!.Value.Text.ShouldBe("x");
+    }
+
+    [Fact]
     public void OutOfOrderRecords_AreRejected()
     {
         var aligner = new HistoryRowAligner(Columns, ExportAlignmentOptions.Default);

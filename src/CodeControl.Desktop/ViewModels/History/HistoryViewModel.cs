@@ -166,7 +166,7 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
         _selectedAggregation = Aggregations[0];
         _selectedChartKind = ChartKinds[0];
         _selectedSeparator = Separators[0];
-        _selectedAlignment = Alignments[0];
+        _selectedAlignment = Alignments[1];
         var now = DateTime.Now;
         _customFromDate = now.AddHours(-1).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         _customFromTime = now.AddHours(-1).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
@@ -300,13 +300,21 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
     private string _emptyText = "Selecione uma ou mais variáveis à esquerda, escolha o período e clique em Consultar.";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FooterText))]
     private string _resultSummary = string.Empty;
 
     [ObservableProperty]
     private string? _errorText;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FooterText))]
     private string _cursorText = string.Empty;
+
+    /// <summary>Rodapé do gráfico: valores no cursor quando o mouse está sobre ele; senão, o resumo da consulta.</summary>
+    public string FooterText => CursorText.Length > 0 ? CursorText : ResultSummary;
+
+    [ObservableProperty]
+    private bool _showExportOptions;
 
     [ObservableProperty]
     private bool _showChart = true;
@@ -345,13 +353,16 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
     public bool UsesIntervalAlignment => SelectedAlignment.Value == ExportAlignment.Interval;
 
     [ObservableProperty]
-    private string _alignmentSeconds = "60";
+    private string _alignmentSeconds = "1";
 
     [ObservableProperty]
     private bool _keepIncompleteRows = true;
 
     [ObservableProperty]
     private bool _includeQuality;
+
+    [ObservableProperty]
+    private bool _roundToDecimals = true;
 
     [ObservableProperty]
     private string? _exportResult;
@@ -430,6 +441,9 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
             v.IsSelected = false;
         }
     }
+
+    [RelayCommand]
+    private void DismissExportResult() => ExportResult = null;
 
     [RelayCommand]
     private void ResetZoom() => ZoomResetRequested?.Invoke(this, EventArgs.Empty);
@@ -682,7 +696,7 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
             table.Columns.Add(new DataColumn($"c{i + 1}", typeof(string)) { Caption = columns[i].Header });
         }
 
-        var aligner = new HistoryRowAligner(columns, ExportAlignmentOptions.Default);
+        var aligner = new HistoryRowAligner(columns, TableAlignment());
         var page = await _storage.ReadHistoryAsync(new HistoryRawRequest(ids, from, to, Limit: TableRowLimit * Math.Max(1, ids.Count)));
         if (page.Error is not null)
         {
@@ -725,10 +739,20 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
         }
 
         TableNote = page.HasMore || table.Rows.Count >= TableRowLimit
-            ? $"Mostrando as primeiras {table.Rows.Count:N0} linhas do período. Para ver todas, exporte em CSV ou XLSX. Células vazias = sem leitura naquele horário."
-            : $"{table.Rows.Count:N0} linha(s). Células vazias = sem leitura naquele horário (nenhum valor é inventado).";
+            ? $"Mostrando as primeiras {table.Rows.Count:N0} linhas do período ({AlignmentText()}). Para ver todas, exporte em CSV ou XLSX. Células vazias = sem leitura."
+            : $"{table.Rows.Count:N0} linha(s) ({AlignmentText()}). Células vazias = sem leitura (nenhum valor é inventado).";
         Table = table.DefaultView;
     }
+
+    private string AlignmentText() => TableAlignment() is { Alignment: ExportAlignment.Interval } a
+        ? $"último valor de cada intervalo de {FormatDuration(TimeSpan.FromMilliseconds(a.IntervalMs))}"
+        : "uma linha por horário exato de leitura";
+
+    /// <summary>A tabela usa o mesmo alinhamento escolhido para a exportação (intervalo inválido = horário exato).</summary>
+    private ExportAlignmentOptions TableAlignment() =>
+        UsesIntervalAlignment && int.TryParse(AlignmentSeconds, NumberStyles.Integer, Culture, out var seconds) && seconds is >= 1 and <= 86_400
+            ? new ExportAlignmentOptions(ExportAlignment.Interval, seconds * 1000L, true)
+            : ExportAlignmentOptions.Default;
 
     private List<ExportColumn> Columns()
     {
@@ -833,7 +857,7 @@ public sealed partial class HistoryViewModel : DocumentViewModel, IDisposable
         var request = new HistoryExportRequest(
             Columns(), from, to,
             new ExportAlignmentOptions(SelectedAlignment.Value, intervalMs, KeepIncompleteRows),
-            format, path, new CsvOptions(SelectedSeparator.Value, Utf8Bom), IncludeQuality);
+            format, path, new CsvOptions(SelectedSeparator.Value, Utf8Bom), IncludeQuality, RoundToDecimals);
 
         IsWorking = true;
         IsExporting = true;

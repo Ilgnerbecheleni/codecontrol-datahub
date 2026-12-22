@@ -179,7 +179,8 @@ public sealed record HistoryExportRequest(
     ExportFormat Format,
     string FilePath,
     CsvOptions Csv,
-    bool IncludeQuality);
+    bool IncludeQuality,
+    bool RoundToDecimals = false);
 
 public sealed record HistoryExportProgress(long Records, long Rows);
 
@@ -196,6 +197,25 @@ public sealed record HistoryExportResult(bool Success, long Records, long Rows, 
 public sealed class HistoryExportService(IStorageRuntime storage, IHistoryTableWriterFactory writers)
 {
     public const int PageSize = 20_000;
+
+    /// <summary>
+    /// Arredonda para as casas decimais da variável (o que a tela mostra). Valores Float32 viram double com "ruído"
+    /// (84,80000000000001); arredondar deixa o arquivo legível sem mudar o valor medido além da precisão configurada.
+    /// </summary>
+    public static ExportRow Round(ExportRow row, IReadOnlyList<ExportColumn> columns)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        ArgumentNullException.ThrowIfNull(columns);
+        var cells = new ExportCell?[row.Cells.Count];
+        for (var i = 0; i < cells.Length; i++)
+        {
+            cells[i] = row.Cells[i] is { Number: { } n } c && double.IsFinite(n) && i < columns.Count
+                ? c with { Number = Math.Round(n, Math.Clamp(columns[i].Decimals, 0, 10), MidpointRounding.AwayFromZero) }
+                : row.Cells[i];
+        }
+
+        return row with { Cells = cells };
+    }
 
     public async Task<HistoryExportResult> ExportAsync(HistoryExportRequest request, IProgress<HistoryExportProgress>? progress = null, CancellationToken ct = default)
     {
@@ -277,7 +297,7 @@ public sealed class HistoryExportService(IStorageRuntime storage, IHistoryTableW
                 return false;
             }
 
-            writer.WriteRow(row, request.Columns, request.IncludeQuality);
+            writer.WriteRow(request.RoundToDecimals ? Round(row, request.Columns) : row, request.Columns, request.IncludeQuality);
             rows++;
             return true;
         }
