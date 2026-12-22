@@ -135,7 +135,8 @@ public sealed class ReportTests : IAsyncLifetime
         report.CreatedAt = report.UpdatedAt = DateTimeOffset.UtcNow.AddDays(-5).AddMinutes(-5);
         await _env.Get<IReportRepository>().AddAsync(report);
 
-        (await Engine.CheckScheduleAsync(CancellationToken.None)).ShouldBe(3);
+        // O laço do motor também está rodando e pode atender parte das gerações: o que importa é o total (3, nunca 4).
+        (await Engine.CheckScheduleAsync(CancellationToken.None)).ShouldBeInRange(0, 3);
         (await Engine.CheckScheduleAsync(CancellationToken.None)).ShouldBe(0);
 
         var runs = await Engine.GetRunsAsync(10);
