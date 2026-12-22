@@ -24,7 +24,8 @@ public sealed class AlarmConfigurationService(
     IAuditRepository audit,
     IUserSession session,
     IConfigurationChangeNotifier notifier,
-    TimeProvider clock)
+    TimeProvider clock,
+    Core.Licensing.ILicenseProvider? licenses = null)
 {
     private static readonly JsonSerializerOptions SmtpJsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -44,6 +45,11 @@ public sealed class AlarmConfigurationService(
         if (auth.IsFailure)
         {
             return Result<AlarmDefinition>.Failure(auth.Errors);
+        }
+
+        if (await Licensing.LicenseGuard.FeatureAsync(licenses, Core.Licensing.LicenseFeature.Alarms, ct) is { } licenseError)
+        {
+            return Result<AlarmDefinition>.Failure(licenseError);
         }
 
         alarm.Name = alarm.Name?.Trim() ?? string.Empty;

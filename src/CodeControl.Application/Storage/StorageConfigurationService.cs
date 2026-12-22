@@ -22,7 +22,8 @@ public sealed class StorageConfigurationService(
     IAuditRepository audit,
     IUserSession session,
     IConfigurationChangeNotifier notifier,
-    TimeProvider clock)
+    TimeProvider clock,
+    Core.Licensing.ILicenseProvider? licenses = null)
 {
     // ---------------- Limites globais ----------------
 
@@ -76,6 +77,11 @@ public sealed class StorageConfigurationService(
         if (auth.IsFailure)
         {
             return Result<ExternalDatabase>.Failure(auth.Errors);
+        }
+
+        if (await Licensing.LicenseGuard.FeatureAsync(licenses, Core.Licensing.LicenseFeature.ExternalDatabases, ct) is { } licenseError)
+        {
+            return Result<ExternalDatabase>.Failure(licenseError);
         }
 
         database.Name = database.Name?.Trim() ?? string.Empty;

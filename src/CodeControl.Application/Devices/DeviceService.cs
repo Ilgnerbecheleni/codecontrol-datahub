@@ -25,7 +25,8 @@ public sealed partial class DeviceService(
     IUserSession session,
     IConfigurationChangeNotifier notifier,
     TimeProvider clock,
-    ILogger<DeviceService> logger)
+    ILogger<DeviceService> logger,
+    Core.Licensing.ILicenseProvider? licenses = null)
 {
     public Task<IReadOnlyList<Device>> ListAsync(CancellationToken ct = default) => devices.ListAsync(ct);
 
@@ -38,6 +39,16 @@ public sealed partial class DeviceService(
         if (auth.IsFailure)
         {
             return Result<Device>.Failure(auth.Errors);
+        }
+
+        if (await Licensing.LicenseGuard.CapacityAsync(licenses, device.Enabled ? 1 : 0, 0, ct) is { } licenseError)
+        {
+            return Result<Device>.Failure(licenseError);
+        }
+
+        if (await (device.Protocol == ProtocolType.Calculated ? Licensing.LicenseGuard.FeatureAsync(licenses, Core.Licensing.LicenseFeature.CalculatedVariables, ct) : Task.FromResult<Error?>(null)) is { } featureError)
+        {
+            return Result<Device>.Failure(featureError);
         }
 
         Normalize(device);

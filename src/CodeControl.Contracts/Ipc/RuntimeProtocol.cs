@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 7; // 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6); 6: alarmes (etapa 7); 7: relatórios (etapa 8)
+    public const int Version = 8; // 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6); 6: alarmes (etapa 7); 7: relatórios (etapa 8); 8: licença (etapa 9)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -141,7 +141,20 @@ public enum RuntimeCommand
 
     /// <summary>Relatórios programados: situação, gerações e "gerar agora" (etapa 8).</summary>
     Reports,
+
+    /// <summary>Licença: situação e ativação, conferidas no serviço (etapa 9).</summary>
+    License,
 }
+
+public enum LicenseOperation
+{
+    Status,
+    Activate,
+}
+
+public sealed record LicenseRequest(LicenseOperation Operation, string? LicenseText = null);
+
+public sealed record LicenseResponse(Core.Licensing.LicenseStatus Status, bool? Activated = null, string? Message = null);
 
 public enum ReportOperation
 {
@@ -338,7 +351,8 @@ public sealed record RuntimeRequest(
     MqttRequest? Mqtt = null,
     StorageRequest? Storage = null,
     AlarmRequest? Alarms = null,
-    ReportRequest? Reports = null);
+    ReportRequest? Reports = null,
+    LicenseRequest? License = null);
 
 public sealed record RuntimeResponse(
     long Id,
@@ -351,7 +365,8 @@ public sealed record RuntimeResponse(
     MqttResponse? Mqtt = null,
     StorageResponse? Storage = null,
     AlarmResponse? Alarms = null,
-    ReportResponse? Reports = null);
+    ReportResponse? Reports = null,
+    LicenseResponse? License = null);
 
 public sealed record RuntimeServerInfo(
     int ProtocolVersion,

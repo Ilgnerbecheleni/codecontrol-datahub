@@ -30,6 +30,10 @@ try
     builder.Services.AddSerilog();
     builder.Services.AddSingleton<ILogFeed>(memorySink);
     builder.Services.AddInfrastructure(paths);
+#if DEBUG
+    // Compilação de desenvolvimento: todos os recursos liberados (seção 30).
+    builder.Services.AddSingleton(new CodeControl.Infrastructure.Licensing.LicenseOptions { DevelopmentMode = true });
+#endif
     builder.Services.AddConfigStorage(paths.ConfigDatabase);
     builder.Services.AddRuntime(o =>
     {

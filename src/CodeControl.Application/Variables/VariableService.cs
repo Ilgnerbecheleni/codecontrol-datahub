@@ -17,7 +17,8 @@ public sealed partial class VariableService(
     IUserSession session,
     IConfigurationChangeNotifier notifier,
     TimeProvider clock,
-    ILogger<VariableService> logger)
+    ILogger<VariableService> logger,
+    Core.Licensing.ILicenseProvider? licenses = null)
 {
     public Task<IReadOnlyList<Variable>> ListAsync(CancellationToken ct = default) => variables.ListAsync(ct);
 
@@ -33,6 +34,11 @@ public sealed partial class VariableService(
         if (auth.IsFailure)
         {
             return Result<Variable>.Failure(auth.Errors);
+        }
+
+        if (await Licensing.LicenseGuard.CapacityAsync(licenses, 0, variable.Enabled ? 1 : 0, ct) is { } licenseError)
+        {
+            return Result<Variable>.Failure(licenseError);
         }
 
         Normalize(variable);
@@ -92,6 +98,11 @@ public sealed partial class VariableService(
         if (auth.IsFailure)
         {
             return Result<IReadOnlyList<Variable>>.Failure(auth.Errors);
+        }
+
+        if (await Licensing.LicenseGuard.CapacityAsync(licenses, 0, items.Count(v => v.Enabled), ct) is { } licenseError)
+        {
+            return Result<IReadOnlyList<Variable>>.Failure(licenseError);
         }
 
         if (items.Count == 0)

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using CodeControl.Application.Dashboards;
 using CodeControl.Application.History;
 using CodeControl.Core.Abstractions;
@@ -17,6 +18,9 @@ public static class DependencyInjection
         services.AddSingleton<ISecretProtector>(new SecretProtector(paths.Config));
         services.AddSingleton<IHistoryTableWriterFactory, HistoryTableWriterFactory>();
         services.AddSingleton<IDashboardImageStore, DashboardImageStore>();
+        services.AddSingleton(sp => new Licensing.LicenseOptions { DevelopmentMode = Licensing.LicenseOptions.DevelopmentFromEnvironment() });
+        services.AddSingleton<Licensing.LicenseService>();
+        services.TryAddSingleton<Core.Licensing.ILicenseProvider>(sp => sp.GetRequiredService<Licensing.LicenseService>());
         return services;
     }
 }

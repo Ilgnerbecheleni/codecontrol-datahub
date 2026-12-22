@@ -241,6 +241,21 @@ public sealed partial class RuntimePipeServer(
                     // No reconhecimento fica o nome do usuário da interface (é o que aparece no histórico de alarmes).
                     var alarmUser = alarmRequest.Operation == AlarmOperation.Acknowledge ? request.User ?? osUser : $"{request.User ?? "?"} (Windows: {osUser})";
                     return new RuntimeResponse(request.Id, true, Alarms: await AlarmRequestDispatcher.DispatchAsync(alarms, alarmRequest, alarmUser, ct).ConfigureAwait(false));
+                case RuntimeCommand.License when request.License is { } licenseRequest:
+                    var licenses = services.GetRequiredService<Core.Licensing.ILicenseProvider>();
+                    if (licenseRequest.Operation == LicenseOperation.Activate)
+                    {
+                        LogCommand(logger, "ativar licença", request.User ?? "?", osUser);
+                        var activation = await licenses.ActivateAsync(licenseRequest.LicenseText ?? string.Empty, request.User ?? osUser, ct).ConfigureAwait(false);
+                        if (activation.Success)
+                        {
+                            await engine.ReloadConfigurationAsync(ct).ConfigureAwait(false);
+                        }
+
+                        return new RuntimeResponse(request.Id, true, License: new LicenseResponse(activation.Status, activation.Success, activation.Message));
+                    }
+
+                    return new RuntimeResponse(request.Id, true, License: new LicenseResponse(await licenses.GetStatusAsync(ct).ConfigureAwait(false)));
                 case RuntimeCommand.Reports when request.Reports is { } reportRequest:
                     if (services.GetService<IReportRuntime>() is not { } reports)
                     {

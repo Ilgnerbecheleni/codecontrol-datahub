@@ -229,6 +229,12 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
         return response.Alarms ?? throw new InvalidDataException("O serviço não devolveu a resposta de alarmes.");
     }
 
+    public async Task<LicenseResponse> SendLicenseAsync(LicenseRequest request, CancellationToken ct = default)
+    {
+        var response = await SendAsync(RuntimeCommand.License, ct, license: request).ConfigureAwait(false);
+        return response.License ?? throw new InvalidDataException("O serviço não devolveu a situação da licença.");
+    }
+
     public async Task<ReportResponse> SendReportsAsync(ReportRequest request, CancellationToken ct = default)
     {
         var response = await SendAsync(RuntimeCommand.Reports, ct, reports: request).ConfigureAwait(false);
@@ -243,7 +249,7 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
     }
 
     private async Task<RuntimeResponse> SendAsync(
-        RuntimeCommand command, CancellationToken ct, long logsAfter = 0, Guid? deviceId = null, Guid? variableId = null, VariableValue? value = null, MqttRequest? mqtt = null, StorageRequest? storage = null, AlarmRequest? alarms = null, ReportRequest? reports = null)
+        RuntimeCommand command, CancellationToken ct, long logsAfter = 0, Guid? deviceId = null, Guid? variableId = null, VariableValue? value = null, MqttRequest? mqtt = null, StorageRequest? storage = null, AlarmRequest? alarms = null, ReportRequest? reports = null, LicenseRequest? license = null)
     {
         if (!_connected)
         {
@@ -254,7 +260,7 @@ public sealed partial class PipeRuntimeClient : IRuntimeClient, ILogFeed, IAsync
             }
         }
 
-        var request = new RuntimeRequest(RuntimeProtocol.Version, Interlocked.Increment(ref _nextId), command, _options.CurrentUser(), logsAfter, deviceId, variableId, value, mqtt, storage, alarms, reports);
+        var request = new RuntimeRequest(RuntimeProtocol.Version, Interlocked.Increment(ref _nextId), command, _options.CurrentUser(), logsAfter, deviceId, variableId, value, mqtt, storage, alarms, reports, license);
         await _io.WaitAsync(ct).ConfigureAwait(false);
         try
         {

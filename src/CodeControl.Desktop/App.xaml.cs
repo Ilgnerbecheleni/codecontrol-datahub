@@ -130,6 +130,10 @@ public partial class App
         var builder = Host.CreateApplicationBuilder(args);
         builder.Services.AddSerilog();
         builder.Services.AddInfrastructure(paths);
+#if DEBUG
+        // Compilação de desenvolvimento: todos os recursos liberados (seção 30).
+            builder.Services.AddSingleton(new CodeControl.Infrastructure.Licensing.LicenseOptions { DevelopmentMode = true });
+#endif
         builder.Services.AddConfigStorage(paths.ConfigDatabase);
         builder.Services.AddApplication();
         if (servicePipe is not null)
@@ -151,6 +155,7 @@ public partial class App
             builder.Services.AddSingleton<IStorageRuntime>(sp => new PipeStorageRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddSingleton<IAlarmRuntime>(sp => new PipeAlarmRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddSingleton<IReportRuntime>(sp => new PipeReportRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddSingleton<CodeControl.Core.Licensing.ILicenseProvider>(sp => new PipeLicenseProvider(sp.GetRequiredService<PipeRuntimeClient>()));
         }
         else
         {

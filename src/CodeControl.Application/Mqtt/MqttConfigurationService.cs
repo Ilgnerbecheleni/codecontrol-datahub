@@ -41,7 +41,8 @@ public sealed class MqttConfigurationService(
     IAuditRepository audit,
     IUserSession session,
     IConfigurationChangeNotifier notifier,
-    TimeProvider clock)
+    TimeProvider clock,
+    Core.Licensing.ILicenseProvider? licenses = null)
 {
     public const int MinBrokerPasswordLength = 8;
 
@@ -149,6 +150,11 @@ public sealed class MqttConfigurationService(
         if (auth.IsFailure)
         {
             return Result<MqttPublication>.Failure(auth.Errors);
+        }
+
+        if (await Licensing.LicenseGuard.FeatureAsync(licenses, Core.Licensing.LicenseFeature.MqttRepublish, ct) is { } licenseError)
+        {
+            return Result<MqttPublication>.Failure(licenseError);
         }
 
         publication.Name = publication.Name?.Trim() ?? string.Empty;

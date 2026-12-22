@@ -18,7 +18,8 @@ public sealed class ReportService(
     IReportRuntime runtime,
     IAuditRepository audit,
     IUserSession session,
-    TimeProvider clock)
+    TimeProvider clock,
+    Core.Licensing.ILicenseProvider? licenses = null)
 {
     /// <summary>Algum relatório foi criado, alterado, excluído ou gerado (as telas abertas recarregam).</summary>
     public event EventHandler? Changed;
@@ -42,6 +43,11 @@ public sealed class ReportService(
         if (auth.IsFailure)
         {
             return Result<ReportDefinition>.Failure(auth.Errors);
+        }
+
+        if (await Licensing.LicenseGuard.FeatureAsync(licenses, Core.Licensing.LicenseFeature.Reports, ct) is { } licenseError)
+        {
+            return Result<ReportDefinition>.Failure(licenseError);
         }
 
         report.Name = report.Name?.Trim() ?? string.Empty;
