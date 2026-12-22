@@ -3,6 +3,37 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.6.0-etapa6] — 2026-12-22
+
+### Adicionado
+- Tela **Históricos** (seção 20): seleção de variáveis com busca e filtro por dispositivo, períodos rápidos
+  (5 min, 15 min, 1 h, 6 h, 24 h, 7 dias, 30 dias) e personalizado, agregação automática ou fixa (1 s a 1 dia) e
+  modo "acompanhar em tempo real" (nova consulta a cada 5 s).
+- Gráfico com ScottPlot 5.1 (MIT): linha, área, barras e degrau; um eixo Y por unidade (digitais em eixo 0/1);
+  zoom pela roda do mouse, arrastar para mover, zoom em área com botão direito, cursor com o valor de cada
+  série no horário mais próximo; faixa mínimo–máximo quando agregado (picos não somem); legenda interativa
+  (mostrar/ocultar, trocar cor). Intervalos sem registro quebram a linha em vez de ligar pontos distantes.
+- Tabela com as primeiras 2 000 linhas alinhadas por horário e estatísticas por variável (registros, mínimo,
+  máximo, média, desvio padrão, último valor, tempo ligado, acionamentos, qualidade ruim), calculadas pelo
+  motor sobre todos os registros do período.
+- Exportação CSV (separador `;`, `,` ou tabulação, BOM UTF-8, proteção contra fórmula), XLSX em fluxo
+  (DocumentFormat.OpenXml 3.5, MIT; datas e números reais), PNG do gráfico como está na tela e relatório PDF
+  com gráfico e estatísticas. Alinhamento por horário exato ou por intervalo (último valor do intervalo),
+  opção de manter ou omitir linhas incompletas e coluna de qualidade. Células sem leitura ficam vazias.
+- Gerador de PDF próprio (`SimplePdfWriter`): PDFsharp 6.5 passou para AGPL e QuestPDF é pago para empresas
+  maiores, então o relatório usa um escritor mínimo de PDF 1.4 (Helvetica WinAnsi + imagem JPEG).
+- Arquivos exportados são gravados como `.parcial` e só renomeados no fim: erro ou cancelamento não deixam
+  arquivo pela metade nem apagam um arquivo existente.
+- Consulta no motor: agregação por intervalo em SQL (média, mínimo, máximo, contagem e qualidade ruim),
+  estatísticas sobre os registros brutos, tempo ligado e bordas de subida das digitais considerando o estado
+  anterior ao período, leitura paginada por chave (horário, registro).
+- 21 testes novos (299 no total).
+
+### Alterado
+- Protocolo do pipe na versão 5 (`QueryHistory` e `ReadHistory`).
+- Interface com TFM `net10.0-windows10.0.19041.0` (exigência do SkiaSharp.Views.WPF usado pelo ScottPlot).
+- Infrastructure passa a referenciar a Application (implementa as portas de exportação).
+
 ## [0.5.0-etapa5] — 2026-12-22
 
 ### Adicionado

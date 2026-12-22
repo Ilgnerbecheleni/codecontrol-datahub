@@ -64,6 +64,9 @@ Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os 
 | Tabelas personalizadas (uma coluna por variável) e prévia dos comandos antes de criar/alterar tabelas | ✅ etapa 5 |
 | Tela Banco de dados e visualizador de tabelas (somente leitura) | ✅ etapa 5 |
 | Pacote de instalação (ZIP com Instalar.cmd) testado no CI com o serviço instalado | ✅ etapa 5 |
+| Históricos: gráfico com zoom, pan, cursor, eixo por unidade e legenda interativa; tabela e estatísticas | ✅ etapa 6 |
+| Exportação CSV, XLSX, PNG e relatório PDF, com alinhamento por horário exato ou por intervalo | ✅ etapa 6 |
+| Dashboards personalizados | ⏳ etapa 6 |
 
 ## Requisitos
 
@@ -209,7 +212,7 @@ src/
   CodeControl.Service           Serviço do Windows (motor + Named Pipes)
   CodeControl.Protocols.Modbus  Drivers Modbus TCP e RTU
   CodeControl.Protocols.Mqtt    Broker interno, brokers externos, driver, explorer, republicação
-  CodeControl.Alarms            (etapa 7)   CodeControl.Reporting      (etapa 6)
+  CodeControl.Alarms            (etapa 7)   CodeControl.Reporting      (etapa 8)
 tests/
   CodeControl.UnitTests         regras de domínio, escala, simulador, backoff, senhas
   CodeControl.IntegrationTests  SQLite real, serviços, aquisição e fluxo ponta a ponta

@@ -20,7 +20,8 @@ Público: integradores e equipes de manutenção/automação. Interface 100% em 
 - Named Pipes (`System.IO.Pipes` + `System.IO.Pipes.AccessControl`, do próprio .NET) e
   `Microsoft.Extensions.Hosting.WindowsServices` no serviço (etapa 2).
 - Modbus: implementação própria + System.IO.Ports (MIT); FluentModbus (MIT) só em testes e `tools/`.
-- Futuro: MQTTnet (etapa 4), biblioteca de gráficos (etapa 6) — sempre validando licença comercial e manutenção antes.
+- Gráficos: ScottPlot 5.1 (MIT) na tela Históricos; XLSX: DocumentFormat.OpenXml 3.5 (MIT); PDF: escritor próprio
+  (PDFsharp 6.5 é AGPL, QuestPDF é pago para empresas maiores). Sempre validar licença e manutenção antes.
 
 ## Arquitetura (resumo)
 
@@ -122,15 +123,18 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - MQTT: sessões persistentes e retidas só em memória;
   TLS sem teste automatizado com certificado real; contador de saltos só em MQTT 5; DPAPI no escopo da máquina.
 - Armazenamento: sem backup automático do cadastro; alerta ao administrador só na tela/log (e-mail na etapa 7);
-  consulta do histórico com gráfico é da etapa 6; pacote sem assinatura digital (SmartScreen pede confirmação).
-- Sem consultas/gráficos de histórico, alarmes, exportações ou licenciamento — telas aparecem como
+  pacote sem assinatura digital (SmartScreen pede confirmação).
+- Históricos: só o histórico local é consultado (não os bancos externos); exportação XLSX limitada a
+  1 048 575 linhas (limite do Excel; use CSV ou alinhamento por intervalo); dashboards ainda não existem.
+- Sem dashboards, alarmes, relatórios programados ou licenciamento — telas aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
 ## Próximos passos
 
-1. Backups automáticos do `config.db` (pendência da etapa 5, seção 6 da especificação).
-2. Etapa 6: consulta do histórico com gráficos, zoom, estatísticas e exportação; dashboards.
+1. Etapa 6 (resto): dashboards personalizados (seção 21).
+2. Backups automáticos do `config.db` (seção 6 da especificação).
+3. Etapa 7: alarmes e notificações.
 
 ## Como retomar
 

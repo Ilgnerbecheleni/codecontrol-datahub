@@ -144,8 +144,8 @@ compartilhados.
 
 O painel usa um controle leve (`Controls/TrendChart.cs`, desenhado em `OnRender`). Avaliamos o
 ScottPlot.WPF, mas ele traz OpenTK e SkiaSharp — dependência desnecessária para dois gráficos de
-tendência. Os gráficos históricos completos (zoom, cursores, exportação) chegam na etapa 6, quando
-uma biblioteca de gráficos será avaliada de novo (licença, manutenção e tamanho).
+tendência. Os gráficos históricos completos (zoom, cursores, exportação) chegaram na etapa 6 com o ScottPlot 5.1 (MIT),
+avaliado de novo nessa hora: o tamanho extra se justifica pelo zoom, pan e cursores (ver decisão 12).
 
 ### 9. Comunicação interface ↔ serviço (etapa 2)
 
@@ -215,6 +215,23 @@ e a perda é sempre visível (contadores de leituras perdidas por fila cheia e d
 O gravador não depende do motor (evita dependência circular na injeção de dependência): o serviço de
 armazenamento entrega a ele uma função que lê os valores atuais (`Snapshots`), usada pelas tabelas
 personalizadas para montar cada linha.
+
+### 12. Históricos: o motor agrega, a interface desenha e exporta (etapa 6)
+
+A consulta vai pelo mesmo `IStorageRuntime` (no modo serviço, pelo pipe v5). O motor faz o trabalho pesado no
+SQLite: agrega por intervalo com `GROUP BY TimestampUtc / bucket` (média, mínimo, máximo) para devolver no máximo
+~2 000 pontos por variável, e calcula as estatísticas sobre todos os registros brutos. A tela recebe pouco dado e
+só desenha (ScottPlot), então 30 dias de leitura a cada segundo não travam a interface.
+
+A exportação segue o padrão "portas e adaptadores": a regra (`HistoryRowAligner`, `HistoryExportService`) fica
+na Application e conversa com uma interface `IHistoryTableWriter`; CSV e XLSX são adaptadores na Infrastructure.
+Em TypeScript seria como um serviço que recebe `writer: TableWriter` por injeção, e o teste passa um falso.
+O alinhamento funciona em fluxo (lê páginas de 20 000 registros e grava linha a linha), sem carregar tudo na
+memória. Células sem leitura ficam vazias: nada é interpolado nem repetido (seção 17).
+
+O ScottPlot é um controle com estado (eixos, zoom), por isso o desenho fica no code-behind da view
+(`HistoryChartRenderer`), alimentado por eventos do view model. Isso não fere o MVVM: o view model não sabe
+de pixels, e a view não tem regra de negócio.
 
 ## Fluxo de inicialização
 

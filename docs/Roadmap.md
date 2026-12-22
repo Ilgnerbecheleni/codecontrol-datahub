@@ -104,9 +104,15 @@ Limitações conhecidas / pendências:
 
 ## Etapa 6 — Consultas, gráficos e dashboards
 
-- Consulta histórica com gráficos (zoom, cursores, estatísticas).
-- Exportação CSV, XLSX, PNG e PDF (bibliotecas com licença compatível).
-- Editor de dashboards com indicadores, gauges, tanques e modo tela cheia.
+Entregue (0.6.0-etapa6):
+- Tela Históricos: filtros, períodos rápidos e personalizado, agregação, gráfico (linha, área, barras, degrau)
+  com zoom, pan, cursor, eixo por unidade e legenda interativa; tabela e estatísticas.
+- Exportação CSV, XLSX, PNG e PDF com alinhamento exato ou por intervalo. Pipe na versão 5. 299 testes.
+
+Pendente:
+- Editor de dashboards com indicadores, gauges, tanques e modo tela cheia (seção 21).
+- Consulta do histórico gravado em bancos externos (hoje só o histórico local).
+- Cursor duplo (diferença entre dois instantes) e anotações no gráfico.
 
 ## Etapa 7 — Alarmes e notificações
 
