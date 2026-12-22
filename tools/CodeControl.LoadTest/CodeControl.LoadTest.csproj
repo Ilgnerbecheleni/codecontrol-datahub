@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Testes de desempenho e de longa duração (etapa 9). NÃO faz parte do produto instalado: sobe o motor real
+    (aquisição + histórico local) com variáveis simuladas, mede leituras/s, gravações, descartes e memória, e
+    falha (código 1) se algum critério for violado. O CI roda 2 minutos; para longa duração, rode por horas.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>CodeControl.LoadTest</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CodeControl.Infrastructure\CodeControl.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\CodeControl.Storage\CodeControl.Storage.csproj" />
+    <ProjectReference Include="..\..\src\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+    <ProjectReference Include="..\..\src\CodeControl.Historian\CodeControl.Historian.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,322 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.MqttBrokerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="KpiLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+        <Style x:Key="KpiValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
+        </Style>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style x:Key="StatusDot" TargetType="Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource Brush.Neutral}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusKind}" Value="running">
+                    <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="error">
+                    <Setter Property="Fill" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="16">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="420" />
+        </Grid.ColumnDefinitions>
+
+        <!-- ===== Estado e clientes (rola em janelas baixas; em janelas normais as tabelas ocupam o resto) ===== -->
+        <ScrollViewer x:Name="LeftScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <DockPanel MinHeight="620" Height="{Binding ViewportHeight, ElementName=LeftScroll}">
+            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                <TextBlock Text="Broker MQTT" Style="{StaticResource Text.PageTitle}" />
+                <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0" TextWrapping="Wrap"
+                           Text="Broker integrado: recebe dados de sensores e gateways e entrega aos clientes autorizados. Autenticação obrigatória por padrão." />
+            </StackPanel>
+
+            <Border DockPanel.Dock="Top" Style="{StaticResource Border.Card}" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,24,0">
+                        <Ellipse Width="12" Height="12" Style="{StaticResource StatusDot}" VerticalAlignment="Center" />
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Text.Section}" FontSize="17" />
+                            <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" MaxWidth="320" ToolTip="{Binding StatusDetail}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock Text="ENDEREÇO PARA OS CLIENTES" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,4" />
+                        <StackPanel Orientation="Horizontal">
+                            <Border Background="{DynamicResource Brush.Input}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6" Padding="10,5">
+                                <TextBlock Text="{Binding AddressText}" FontFamily="{StaticResource Font.Mono}" FontSize="14" FontWeight="SemiBold" />
+                            </Border>
+                            <Button Style="{StaticResource Button.Icon}" Content="&#xE8C8;" FontSize="13" Margin="6,0,0,0" ToolTip="Copiar endereço"
+                                    Command="{Binding CopyAddressCommand}" CommandParameter="{Binding AddressText}" />
+                            <Border Background="{DynamicResource Brush.Input}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6" Padding="10,5" Margin="12,0,0,0"
+                                    Visibility="{Binding TlsAddressText, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="{Binding TlsAddressText}" FontFamily="{StaticResource Font.Mono}" FontSize="14" FontWeight="SemiBold" />
+                            </Border>
+                            <Button Style="{StaticResource Button.Icon}" Content="&#xE8C8;" FontSize="13" Margin="6,0,0,0" ToolTip="Copiar endereço TLS"
+                                    Command="{Binding CopyAddressCommand}" CommandParameter="{Binding TlsAddressText}"
+                                    Visibility="{Binding TlsAddressText, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding CopyFeedback}" Style="{StaticResource Text.Caption}" Margin="0,4,0,0" Foreground="{DynamicResource Brush.Success}"
+                                   Visibility="{Binding CopyFeedback, Converter={StaticResource BoolToVisibility}}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <TextBlock Text="SEGURANÇA" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,4" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding SecurityText}" HorizontalAlignment="Right" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" BorderThickness="1"
+                    Background="{DynamicResource Brush.WarningSoft}" BorderBrush="{DynamicResource Brush.Warning}"
+                    Visibility="{Binding ExposedWarning, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE7BA;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Warning}" />
+                    <TextBlock Margin="10,0,0,0" TextWrapping="Wrap"
+                               Text="O broker está acessível pela rede sem TLS: usuários, senhas e dados trafegam sem criptografia. Habilite TLS ou restrinja ao IP 127.0.0.1." />
+                </StackPanel>
+            </Border>
+
+            <UniformGrid DockPanel.Dock="Top" Columns="5" Margin="-6,-6,-6,6">
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <TextBlock Text="Clientes" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="{Binding ClientsText}" Style="{StaticResource KpiValue}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <TextBlock Text="Recebidas" Style="{StaticResource KpiLabel}" ToolTip="Mensagens recebidas por segundo" />
+                        <TextBlock Text="{Binding RateInText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource Brush.Accent}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <TextBlock Text="Entregues" Style="{StaticResource KpiLabel}" ToolTip="Mensagens entregues aos assinantes por segundo" />
+                        <TextBlock Text="{Binding RateOutText}" Style="{StaticResource KpiValue}" Foreground="{DynamicResource Brush.Info}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <TextBlock Text="Tópicos" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="{Binding TopicsText}" Style="{StaticResource KpiValue}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Border.Card}" Margin="6">
+                    <StackPanel>
+                        <TextBlock Text="Em execução há" Style="{StaticResource KpiLabel}" />
+                        <TextBlock Text="{Binding UptimeText}" Style="{StaticResource KpiValue}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Text.Caption}" Margin="0,0,0,12">
+                <Run Text="{Binding TrafficText, Mode=OneWay}" /><Run Text="   ·   " /><Run Text="{Binding TotalsText, Mode=OneWay}" /><Run Text="   ·   " /><Run Text="{Binding RejectedText, Mode=OneWay}" />
+            </TextBlock>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="2*" MinHeight="160" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="*" MinHeight="110" />
+                </Grid.RowDefinitions>
+                <Border Style="{StaticResource Border.Card}" Padding="0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Clientes conectados" Style="{StaticResource Text.Section}" Margin="14,12,14,8" />
+                        <Grid>
+                            <DataGrid ItemsSource="{Binding Clients}" BorderThickness="0">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Client ID" Binding="{Binding ClientId}" Width="1.4*" MinWidth="140" ElementStyle="{StaticResource Cell.Text}" />
+                                    <DataGridTextColumn Header="IP" Binding="{Binding RemoteAddress}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource Cell.Muted}" />
+                                    <DataGridTextColumn Header="Usuário" Binding="{Binding UserName}" Width="Auto" MinWidth="90" ElementStyle="{StaticResource Cell.Text}" />
+                                    <DataGridTextColumn Header="Versão" Binding="{Binding Protocol}" Width="Auto" ElementStyle="{StaticResource Cell.Muted}" />
+                                    <DataGridTextColumn Header="Conectado em" Binding="{Binding ConnectedAt}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                    <DataGridTextColumn Header="Tempo" Binding="{Binding ConnectedFor}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                    <DataGridTextColumn Header="Última atividade" Binding="{Binding LastActivity}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                    <DataGridTextColumn Header="Msgs rec. / env." Binding="{Binding Messages}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                    <DataGridTextColumn Header="Bytes rec. / env." Binding="{Binding Traffic}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                    <DataGridTemplateColumn Header="" Width="Auto">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE711;" FontSize="12" ToolTip="Desconectar cliente" Foreground="{DynamicResource Brush.Danger}"
+                                                        Command="{Binding DataContext.DisconnectClientCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="Nenhum cliente conectado." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,30,0,0"
+                                       Visibility="{Binding Clients.Count, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+                <Border Grid.Row="2" Style="{StaticResource Border.Card}" Padding="0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="Últimos erros e recusas" Style="{StaticResource Text.Section}" Margin="14,12,14,8" />
+                        <Grid>
+                            <ListBox ItemsSource="{Binding RecentErrors}" Style="{StaticResource ListBox.Plain}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="14,3">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Time}" FontFamily="{StaticResource Font.Mono}" Foreground="{DynamicResource Brush.TextMuted}" Width="110" />
+                                            <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock Text="Nenhum erro registrado." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding RecentErrors.Count, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </DockPanel>
+        </ScrollViewer>
+
+        <!-- ===== Configuração e usuários ===== -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Border Style="{StaticResource Border.Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Configuração" Style="{StaticResource Text.Section}" Margin="0,0,0,12" />
+                        <Border Style="{StaticResource Border.ErrorBanner}" Margin="0,0,0,12" Visibility="{Binding Errors.Count, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl ItemsSource="{Binding Errors}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                        <CheckBox Content="Broker habilitado" IsChecked="{Binding Enabled}" FontWeight="SemiBold" Margin="0,0,0,12" />
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Endereço de escuta" Style="{StaticResource Text.Label}" />
+                            <ComboBox ItemsSource="{Binding ListenOptions}" SelectedItem="{Binding SelectedListen}" />
+                            <TextBlock Text="Outros computadores só conseguem conectar se o broker escutar num IP da rede." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding IsExposed, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                            <TextBlock Text="Exposto na rede: libere a porta no firewall somente para quem precisa." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Foreground="{DynamicResource Brush.Warning}" Visibility="{Binding IsExposed, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}" Margin="0,0,8,12">
+                                <TextBlock Text="Porta" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Margin="8,0,0,12">
+                                <TextBlock Text="Limite de conexões" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxConnections, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Margin="0,0,8,12">
+                                <TextBlock Text="Mensagem máxima (KB)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxPayloadKb, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <CheckBox Content="Permitir clientes anônimos (só assinar)" IsChecked="{Binding AllowAnonymous}" Margin="0,0,0,8" />
+                        <CheckBox Content="Guardar mensagens retidas (retain)" IsChecked="{Binding RetainEnabled}" Margin="0,0,0,8" />
+                        <CheckBox Content="Sessões persistentes (enquanto o broker estiver ativo)" IsChecked="{Binding PersistentSessions}" Margin="0,0,0,14" />
+
+                        <TextBlock Text="TLS" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <CheckBox Content="Habilitar porta TLS (mqtts)" IsChecked="{Binding TlsEnabled}" Margin="0,0,0,10" />
+                        <StackPanel Visibility="{Binding TlsEnabled, Converter={StaticResource BoolToVisibility}}">
+                            <UniformGrid Columns="2">
+                                <StackPanel Style="{StaticResource Field}" Margin="0,0,8,12">
+                                    <TextBlock Text="Porta TLS" Style="{StaticResource Text.Label}" />
+                                    <TextBox Text="{Binding TlsPort, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </UniformGrid>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Certificado do servidor (.pfx com chave)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding TlsCertificatePath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Senha do certificado" Style="{StaticResource Text.Label}" />
+                                <PasswordBox x:Name="TlsPasswordBox" PasswordChanged="OnTlsPasswordChanged" />
+                                <DockPanel Margin="0,4,0,0" Visibility="{Binding HasTlsPassword, Converter={StaticResource BoolToVisibility}}">
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Remover senha" Command="{Binding ClearTlsPasswordCommand}" />
+                                    <TextBlock Text="Senha guardada protegida. Em branco mantém." Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </StackPanel>
+                            <CheckBox Content="Desligar a porta sem TLS" IsChecked="{Binding DisablePlainPort}" Margin="0,0,0,12" />
+                        </StackPanel>
+
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Content="Salvar configuração" Command="{Binding SaveSettingsCommand}" MinWidth="150" />
+                            <TextBlock Text="{Binding SaveResult}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Border.Card}" Padding="0">
+                    <StackPanel>
+                        <DockPanel Margin="14,12,10,8">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE710;" FontSize="13" ToolTip="Novo usuário do broker" Command="{Binding AddUserCommand}" />
+                            <StackPanel>
+                                <TextBlock Text="Usuários do broker" Style="{StaticResource Text.Section}" />
+                                <TextBlock Text="Credenciais dos clientes MQTT (diferentes dos usuários do DataHub)." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Height="1" Background="{DynamicResource Brush.Border}" />
+                        <ItemsControl ItemsSource="{Binding Users}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,0,0,1" Padding="14,8,10,8">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE74D;" FontSize="12" ToolTip="Excluir usuário"
+                                                    Command="{Binding DataContext.RemoveUserCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE70F;" FontSize="12" ToolTip="Editar usuário"
+                                                    Command="{Binding DataContext.EditUserCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" />
+                                            <TextBlock Text="&#xE77B;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" VerticalAlignment="Top" Margin="0,2,10,0" />
+                                            <StackPanel>
+                                                <TextBlock>
+                                                    <Run Text="{Binding UserName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="  " /><Run Text="{Binding StateText, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" FontSize="11" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding PermissionsText}" Style="{StaticResource Text.Caption}" FontFamily="{StaticResource Font.Mono}" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Margin="14,16" Visibility="{Binding Users.Count, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                            <TextBlock Text="Nenhum usuário cadastrado." Style="{StaticResource Text.Muted}" />
+                            <TextBlock Text="Sem usuários (e com o anônimo bloqueado) nenhum cliente consegue conectar." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                            <Button Style="{StaticResource Button.Primary}" Content="Criar usuário" Command="{Binding AddUserCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Border.Card}" Margin="0,12,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Interfaces de rede deste computador" Style="{StaticResource Text.Section}" Margin="0,0,0,8" />
+                        <ItemsControl ItemsSource="{Binding Interfaces}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Style="{StaticResource Text.Caption}" />
+                                        <TextBlock Text="{Binding Address}" FontFamily="{StaticResource Font.Mono}" Width="130" />
+                                        <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Brush.TextMuted}" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

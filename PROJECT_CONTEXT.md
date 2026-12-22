@@ -20,7 +20,8 @@ Público: integradores e equipes de manutenção/automação. Interface 100% em 
 - Named Pipes (`System.IO.Pipes` + `System.IO.Pipes.AccessControl`, do próprio .NET) e
   `Microsoft.Extensions.Hosting.WindowsServices` no serviço (etapa 2).
 - Modbus: implementação própria + System.IO.Ports (MIT); FluentModbus (MIT) só em testes e `tools/`.
-- Futuro: MQTTnet (etapa 4), biblioteca de gráficos (etapa 6) — sempre validando licença comercial e manutenção antes.
+- Gráficos: ScottPlot 5.1 (MIT) na tela Históricos; XLSX: DocumentFormat.OpenXml 3.5 (MIT); PDF: escritor próprio
+  (PDFsharp 6.5 é AGPL, QuestPDF é pago para empresas maiores). Sempre validar licença e manutenção antes.
 
 ## Arquitetura (resumo)
 
@@ -57,7 +58,14 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
   motor de aquisição, monitoramento, painel, diagnósticos, configurações, testes, CI.
 - [x] **Etapa 2** — serviço do Windows + Named Pipes (coleta sem a interface aberta).
 - [x] **Etapa 3** — Modbus TCP e RTU, agrupamento, ordem de bytes, escrita controlada, tráfego.
-- [ ] Etapas 3 a 10 — ver [ROADMAP.md](ROADMAP.md).
+- [x] **Etapa 4** — MQTT: broker interno, brokers externos, driver JSON, explorer, criação automática
+  de variáveis, republicação com proteção contra loop.
+- [x] **Etapa 5** — armazenamento: histórico local com políticas e retenção, bancos externos (SQL Server,
+  MySQL, MariaDB, PostgreSQL), buffer offline, tabelas personalizadas, prévia de estrutura, pacote ZIP.
+- [x] **Etapas 6 a 9** — histórico, dashboards, alarmes, usuários, relatórios, variáveis calculadas,
+  licenciamento e teste de carga (detalhes em [docs/Roadmap.md](docs/Roadmap.md)).
+- [x] **Etapa 10** — Rockwell EtherNet/IP (libplctag), API REST somente leitura, gateway Linux (systemd).
+  S7 e OPC UA avaliados, não implementados.
 
 ### Evidências da etapa 1
 
@@ -84,26 +92,59 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - CI no Windows: sobe `tools/CodeControl.ModbusTestServer`, e a interface (motor integrado) e o serviço
   real leem 9 variáveis Modbus, escrevem o setpoint e leem o valor de volta.
 
+### Evidências da etapa 4
+
+- Build: 0 avisos, 0 erros. `dotnet test`: 228 testes (179 unitários, 49 de integração). Novos: tópicos e
+  curingas, JsonPath e descoberta de campos, decodificação de payload, formatos de republicação, ACL,
+  proteção de segredos; integração com broker MQTTnet real via TCP (autenticação, IPv6 desligado, ACL,
+  driver JSON, retidas, timestamps, conexão externa compartilhada, escrita, explorer, republicação,
+  recusa de loop) e operações MQTT pelo pipe.
+- CI no Windows (motor integrado e serviço real): o teste de fumaça liga o broker com usuário, conecta
+  uma conexão "externa" ao próprio broker, publica JSON e texto, confere os valores GOOD
+  (23,5 / 1520,4 / OPERANDO / 61,2), a republicação, o explorer e captura as telas MQTT.
+
+### Evidências da etapa 5
+
+- Build: 0 avisos, 0 erros. `dotnet test`: 278 testes (215 unitários, 63 de integração). Novos: políticas de
+  gravação, validação de destinos/tabelas, SQL por dialeto; integração com gravação periódica, tabela
+  personalizada com prévia e impressão digital, retenção e arquivamento, parar e alertar, capacidade do buffer
+  e, com bancos reais, store and forward (offline → online sem duplicar) e tabela externa com `ADD COLUMN`.
+- CI: job Linux com SQL Server 2022, MySQL 8.4, MariaDB 11 e PostgreSQL 17 reais; job Windows com o PostgreSQL
+  da imagem nos testes e nos dois testes de fumaça (histórico local, tabela personalizada criada só após a
+  prévia, envio ao PostgreSQL, telas e editores). O modo serviço roda sobre o pacote ZIP instalado por
+  `scripts/install.ps1`.
+
 ### Limitações conhecidas
 
-- Qualquer usuário autenticado da máquina pode comandar o serviço pelo pipe (o nome do usuário vai
-  só para auditoria). Autorização por perfil: etapa 8.
+- O pipe aceita só usuários autenticados do Windows da máquina; o serviço confere a permissão do usuário
+  do DataHub informado pela interface (etapa 8).
 - A interface grava o cadastro direto no `config.db` compartilhado; o serviço apenas recarrega.
 - Atualização por polling (500 ms); sem push de eventos.
 - Modbus RTU sem teste automatizado em hardware RS-485 real; sem RTU-over-TCP nem ASCII.
 - Escrita em bit de registrador não suportada; sem tela de tráfego em tempo real (só contadores e log Debug).
-- Só existe o usuário administrador criado na primeira execução (cadastro de usuários: etapa 8).
-- Sem histórico, alarmes, MQTT, Modbus, exportações ou licenciamento — telas aparecem como
+- O serviço confere permissões pelo nome do usuário que a interface informa (sem sessão assinada no pipe).
+- MQTT: sessões persistentes e retidas só em memória;
+  TLS sem teste automatizado com certificado real; contador de saltos só em MQTT 5; DPAPI no escopo da máquina.
+- Armazenamento: sem backup automático do cadastro; alerta de armazenamento ao administrador só na tela/log;
+  pacote sem assinatura digital (SmartScreen pede confirmação).
+- Históricos: só o histórico local é consultado (não os bancos externos); exportação XLSX limitada a
+  1 048 575 linhas (limite do Excel; use CSV ou alinhamento por intervalo).
+- Dashboards: sem componente de lista de alarmes; gráfico histórico do dashboard lê só o histórico local.
+- Alarmes: alarmes de sistema (banco, MQTT) valem para qualquer banco ou conexão; só o canal e-mail;
+  histórico de eventos só local.
+- Relatórios programados: PDF só com tabelas (sem gráfico); horários no fuso do computador do serviço.
+- Licenciamento: chave pública provisória no repositório (rodar `LicenseTool keygen` antes de vender);
+  avaliação reinicia se o `config.db` for apagado.
+- Telas futuras aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
-## Próximos passos (etapa 4: MQTT)
+## Próximos passos
 
-1. MQTTnet (MIT): confirmar versão estável atual e manutenção antes de adicionar.
-2. Driver cliente MQTT (`IProtocolDriver` assinando tópicos; payload JSON por caminho) em
-   `CodeControl.Protocols.Mqtt`, registrado com `AddMqtt()` como o `AddModbus()`.
-3. Broker integrado com autenticação obrigatória (sem anônimo) e explorador de tópicos.
-4. Publicação dos valores adquiridos em tópicos configuráveis.
+1. Siemens S7 (S7netplus) e OPC UA (UA-.NETStandard), com servidor de teste no CI; integração com o SaaS.
+   Instalador MSI e assinatura digital.
+2. Lista de alarmes nos dashboards; gráfico no PDF dos relatórios.
+3. Backups automáticos do `config.db` (seção 6 da especificação).
 
 ## Como retomar
 

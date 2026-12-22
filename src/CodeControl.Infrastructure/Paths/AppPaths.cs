@@ -17,6 +17,8 @@ public sealed class AppPaths
         Buffer = Path.Combine(Root, "buffer");
         Logs = Path.Combine(Root, "logs");
         Backups = Path.Combine(Root, "backups");
+        Alarms = Path.Combine(Root, "alarms");
+        Reports = Path.Combine(Root, "reports");
     }
 
     public string Root { get; }
@@ -30,6 +32,12 @@ public sealed class AppPaths
     public string Logs { get; }
 
     public string Backups { get; }
+
+    /// <summary>Eventos de alarme e fila de notificações (events.db).</summary>
+    public string Alarms { get; }
+
+    /// <summary>Relatórios programados gerados (subpastas ano/mês) e reports.db.</summary>
+    public string Reports { get; }
 
     public string ConfigDatabase => Path.Combine(Config, "config.db");
 
@@ -46,7 +54,7 @@ public sealed class AppPaths
 
     public void EnsureCreated()
     {
-        foreach (var dir in new[] { Root, Config, History, Buffer, Logs, Backups })
+        foreach (var dir in new[] { Root, Config, History, Buffer, Logs, Backups, Alarms, Reports })
         {
             Directory.CreateDirectory(dir);
         }

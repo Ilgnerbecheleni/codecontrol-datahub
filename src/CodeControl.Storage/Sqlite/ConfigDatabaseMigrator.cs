@@ -109,6 +109,142 @@ public sealed partial class ConfigDatabaseMigrator(ConfigDatabase database, ILog
             CREATE INDEX IX_AccessLog_Timestamp ON AccessLog(Timestamp);
             CREATE INDEX IX_AuditLog_Timestamp ON AuditLog(Timestamp);
             """),
+        (2, "MQTT: conexões com brokers externos, republicações e configuração por protocolo nas variáveis", """
+            ALTER TABLE Variables ADD COLUMN ProtocolSettings TEXT NULL;
+
+            CREATE TABLE MqttConnections (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Host TEXT NOT NULL,
+                Port INTEGER NOT NULL,
+                ClientId TEXT NULL,
+                UserName TEXT NULL,
+                ProtectedPassword TEXT NULL,
+                UseTls INTEGER NOT NULL,
+                CaCertificatePath TEXT NULL,
+                ClientCertificatePath TEXT NULL,
+                ProtectedClientCertificatePassword TEXT NULL,
+                AllowUntrustedCertificate INTEGER NOT NULL,
+                KeepAliveSeconds INTEGER NOT NULL,
+                CleanSession INTEGER NOT NULL,
+                Qos INTEGER NOT NULL,
+                AutoReconnect INTEGER NOT NULL,
+                ProtocolVersion TEXT NOT NULL,
+                Enabled INTEGER NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+
+            CREATE TABLE MqttPublications (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                ConnectionId TEXT NULL,
+                VariableIds TEXT NOT NULL,
+                TopicTemplate TEXT NOT NULL,
+                Qos INTEGER NOT NULL,
+                Retain INTEGER NOT NULL,
+                TriggerMode TEXT NOT NULL,
+                IntervalMs INTEGER NOT NULL,
+                Format TEXT NOT NULL,
+                Template TEXT NULL,
+                PublishBadQuality INTEGER NOT NULL,
+                Enabled INTEGER NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+            """),
+        (3, "Armazenamento: política por variável, bancos externos, tabelas personalizadas, histórico de schema e buffer offline MQTT", """
+            ALTER TABLE Variables ADD COLUMN StorageSettings TEXT NULL;
+            ALTER TABLE MqttPublications ADD COLUMN BufferOffline INTEGER NOT NULL DEFAULT 0;
+
+            CREATE TABLE ExternalDatabases (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Kind TEXT NOT NULL,
+                Enabled INTEGER NOT NULL,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+
+            CREATE TABLE StorageTables (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                DestinationId TEXT NULL,
+                Enabled INTEGER NOT NULL,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+
+            CREATE TABLE SchemaChanges (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Timestamp TEXT NOT NULL,
+                Target TEXT NOT NULL,
+                TableName TEXT NOT NULL,
+                Statements TEXT NOT NULL,
+                UserName TEXT NULL
+            );
+
+            CREATE INDEX IX_SchemaChanges_Timestamp ON SchemaChanges(Timestamp);
+            """),
+        (4, "Dashboards personalizados", """
+            CREATE TABLE Dashboards (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                SortOrder INTEGER NOT NULL,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+            """),
+        (5, "Alarmes e grupos de notificação", """
+            CREATE TABLE Alarms (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+
+            CREATE TABLE NotificationGroups (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+            """),
+        (6, "Grupos de usuários com permissões granulares e troca obrigatória de senha", """
+            ALTER TABLE Users ADD COLUMN GroupId TEXT NULL;
+            ALTER TABLE Users ADD COLUMN MustChangePassword INTEGER NOT NULL DEFAULT 0;
+
+            CREATE TABLE UserGroups (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+            """),
+        (7, "Relatórios programados", """
+            CREATE TABLE Reports (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+            """),
     ];
 
     public static int LatestVersion => Migrations[^1].Version;

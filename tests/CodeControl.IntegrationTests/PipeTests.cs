@@ -74,6 +74,31 @@ public sealed class PipeTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MqttOperations_TravelThroughThePipe()
+    {
+        var client = await ConnectClientAsync();
+        var mqtt = new PipeMqttRuntime(client);
+
+        // Broker desligado por padrão: o estado chega pelo pipe com o motivo.
+        var status = await mqtt.GetBrokerStatusAsync();
+        status.Enabled.ShouldBeFalse();
+        status.Running.ShouldBeFalse();
+        status.ListenAddress.ShouldBe("127.0.0.1");
+
+        var explorer = await mqtt.GetExplorerTopicsAsync(null, null, 100);
+        explorer.Active.ShouldBeFalse();
+        explorer.Error!.ShouldContain("desligado");
+
+        var publish = await mqtt.PublishAsync(new MqttPublishRequest(null, "a/b", "1", 0, false), "admin");
+        publish.Success.ShouldBeFalse();
+        publish.Message.ShouldContain("desligado");
+
+        var invalid = await mqtt.PublishAsync(new MqttPublishRequest(null, "a/#", "1", 0, false), "admin");
+        invalid.Message.ShouldContain("curingas");
+        (await mqtt.GetConnectionStatusesAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task Client_ControlsTheServiceEngine_AndReadsLiveValues()
     {
         var client = await ConnectClientAsync();

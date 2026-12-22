@@ -1,0 +1,397 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.DatabaseView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource Toggle.Chip}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="14,5" />
+            <Setter Property="GroupName" Value="DatabaseSection" />
+        </Style>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,16,12" />
+        </Style>
+        <Style x:Key="StateText" TargetType="TextBlock" BasedOn="{StaticResource Cell.Text}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+        </Style>
+        <Style x:Key="DatabaseState" TargetType="TextBlock" BasedOn="{StaticResource StateText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Available}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding Available}" Value="False" />
+                        <Condition Binding="{Binding Enabled}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                </MultiDataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="TableState" TargetType="TextBlock" BasedOn="{StaticResource StateText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StateText}" Value="Gravando">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StateText}" Value="Com erro">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="KpiCard" TargetType="Border" BasedOn="{StaticResource Border.Card}">
+            <Setter Property="Margin" Value="0,0,12,0" />
+            <Setter Property="Padding" Value="16,12" />
+        </Style>
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+            <Setter Property="Margin" Value="0,0,8,0" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Banco de dados" Style="{StaticResource Text.PageTitle}" />
+            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0" TextWrapping="Wrap">
+                <Run Text="Histórico local em SQLite, bancos externos com buffer offline (store and forward) e tabelas personalizadas com uma coluna por variável." />
+                <LineBreak /><Run Text="{Binding SummaryText, Mode=OneWay}" Foreground="{DynamicResource Brush.Text}" />
+            </TextBlock>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+            <RadioButton Style="{StaticResource Segment}" Content="Histórico local" IsChecked="{Binding ShowLocal}" />
+            <RadioButton Style="{StaticResource Segment}" Content="Bancos externos" IsChecked="{Binding ShowExternal}" />
+            <RadioButton Style="{StaticResource Segment}" Content="Tabelas personalizadas" IsChecked="{Binding ShowTables}" />
+        </StackPanel>
+
+        <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" BorderThickness="1"
+                Visibility="{Binding OperationResult, Converter={StaticResource BoolToVisibility}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding OperationSuccess}" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Success}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding OperationSuccess}" Value="False">
+                            <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE946;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                <TextBlock Text="{Binding OperationResult}" Margin="10,0,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Style="{StaticResource Border.ErrorBanner}" Margin="0,0,0,12" Visibility="{Binding StatusError, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding StatusError}" TextWrapping="Wrap" />
+        </Border>
+
+        <Grid>
+            <!-- ================= Histórico local ================= -->
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ShowLocal, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <Border Style="{StaticResource Border.ErrorBanner}" Margin="0,0,0,12" Visibility="{Binding BlockedReason, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock TextWrapping="Wrap"><Run Text="Gravação local parada: " FontWeight="SemiBold" /><Run Text="{Binding BlockedReason, Mode=OneWay}" /></TextBlock>
+                    </Border>
+
+                    <UniformGrid Columns="4" Margin="0,0,-12,12">
+                        <Border Style="{StaticResource KpiCard}">
+                            <StackPanel>
+                                <TextBlock Text="Registros" Style="{StaticResource Text.Caption}" />
+                                <TextBlock Text="{Binding Records}" Style="{StaticResource Text.Kpi}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource KpiCard}">
+                            <StackPanel>
+                                <TextBlock Text="Tamanho do history.db" Style="{StaticResource Text.Caption}" />
+                                <TextBlock Text="{Binding FileSize}" Style="{StaticResource Text.Kpi}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource KpiCard}">
+                            <StackPanel>
+                                <TextBlock Text="Espaço livre no disco" Style="{StaticResource Text.Caption}" />
+                                <TextBlock Text="{Binding FreeDisk}" Style="{StaticResource Text.Kpi}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource KpiCard}">
+                            <StackPanel>
+                                <TextBlock Text="Gravação" Style="{StaticResource Text.Caption}" />
+                                <TextBlock Text="{Binding WriteRate}" Style="{StaticResource Text.Kpi}" />
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
+                    <Border Style="{StaticResource Border.Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,8">
+                                <Border DockPanel.Dock="Left" Style="{StaticResource Border.IconTile}" Width="30" Height="30" Margin="0,0,10,0">
+                                    <TextBlock Text="&#xE8F1;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" />
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Histórico local (SQLite)" Style="{StaticResource Text.Section}" />
+                                    <TextBlock Text="{Binding Period, StringFormat='Período armazenado: {0}'}" Style="{StaticResource Text.Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Text="{Binding DatabasePath}" FontFamily="{StaticResource Font.Mono}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,4" />
+                            <TextBlock Text="{Binding FileDetail}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Maintenance}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Counters}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding LastError, StringFormat='Último erro: {0}'}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap"
+                                       Visibility="{Binding LastError, Converter={StaticResource BoolToVisibility}}" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Style="{StaticResource ActionButton}" Command="{Binding CleanupCommand}" IsEnabled="{Binding IsIdle}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE74D;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                                        <TextBlock Text="Limpar agora" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ActionButton}" Command="{Binding CompactCommand}" IsEnabled="{Binding IsIdle}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE73F;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                                        <TextBlock Text="Compactar" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ActionButton}" Command="{Binding InspectLocalCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE9D5;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                                        <TextBlock Text="Verificar estrutura" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource ActionButton}" Command="{Binding BrowseLocalCommand}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8A9;" Style="{StaticResource Text.Icon}" FontSize="12" />
+                                        <TextBlock Text="Visualizar tabelas" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="2*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Style="{StaticResource Border.Card}">
+                            <StackPanel>
+                                <TextBlock Text="Limites globais" Style="{StaticResource Text.Section}" />
+                                <TextBlock Text="Proteção geral do histórico local, acima dos limites de cada variável. Zero = sem limite naquele critério." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,2,0,12" />
+                                <Border Style="{StaticResource Border.ErrorBanner}" Margin="0,0,16,12" Visibility="{Binding LimitErrors.Count, Converter={StaticResource BoolToVisibility}}">
+                                    <ItemsControl ItemsSource="{Binding LimitErrors}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                                <UniformGrid Columns="3">
+                                    <StackPanel Style="{StaticResource Field}">
+                                        <TextBlock Text="Retenção (dias)" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding RetentionDays, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource Field}">
+                                        <TextBlock Text="Tamanho máximo (MB)" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding MaxSizeMb, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource Field}">
+                                        <TextBlock Text="Máximo de registros" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding MaxRecords, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource Field}">
+                                        <TextBlock Text="Espaço livre mínimo (MB)" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding MinFreeDiskMb, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource Field}">
+                                        <TextBlock Text="Compactar às (hora)" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding CompactionHour, UpdateSourceTrigger=PropertyChanged}" ToolTip="0 a 23. Em branco: sem compactação automática." />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource Field}">
+                                        <TextBlock Text="Compactar se livre ≥ (%)" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding CompactionMinFreePercent, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <UniformGrid Columns="2">
+                                    <StackPanel Style="{StaticResource Field}">
+                                        <TextBlock Text="Ao atingir um limite" Style="{StaticResource Text.Label}" />
+                                        <ComboBox ItemsSource="{Binding LimitActions}" SelectedItem="{Binding SelectedLimitAction}" />
+                                    </StackPanel>
+                                    <StackPanel Style="{StaticResource Field}">
+                                        <TextBlock Text="Registros por lote de limpeza" Style="{StaticResource Text.Label}" />
+                                        <TextBox Text="{Binding CleanupBatchSize, UpdateSourceTrigger=PropertyChanged}" />
+                                    </StackPanel>
+                                </UniformGrid>
+                                <StackPanel Style="{StaticResource Field}">
+                                    <TextBlock Text="Pasta do histórico e do buffer" Style="{StaticResource Text.Label}" />
+                                    <TextBox Text="{Binding StorageDirectory, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                                             ToolTip="Em branco: pasta de dados padrão. Vale ao reiniciar o motor; os arquivos atuais não são movidos." />
+                                </StackPanel>
+                                <CheckBox Content="Registrar alerta para o administrador" IsChecked="{Binding NotifyAdministrator}" Margin="0,0,16,12" />
+                                <DockPanel Margin="0,0,16,0">
+                                    <Button DockPanel.Dock="Right" Content="Salvar limites" Style="{StaticResource Button.Primary}" Command="{Binding SaveLimitsCommand}" />
+                                    <TextBlock Text="{Binding LimitsSaved}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Success}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Column="2" Style="{StaticResource Border.Card}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <TextBlock Text="Alertas de armazenamento" Style="{StaticResource Text.Section}" />
+                                    <TextBlock Text="Limites, espaço em disco e destinos indisponíveis." Style="{StaticResource Text.Caption}" />
+                                </StackPanel>
+                                <Grid>
+                                    <ItemsControl ItemsSource="{Binding Alerts}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border CornerRadius="6" Padding="10,6" Margin="0,0,0,6">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsCritical}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <StackPanel>
+                                                        <TextBlock Style="{StaticResource Text.Caption}"><Run Text="{Binding Time, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Severity, Mode=OneWay}" FontWeight="SemiBold" /></TextBlock>
+                                                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="Nenhum alerta. Tudo dentro dos limites." Style="{StaticResource Text.Muted}" Margin="0,8,0,0"
+                                               Visibility="{Binding HasNoAlerts, Converter={StaticResource BoolToVisibility}}" />
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- ================= Bancos externos ================= -->
+            <Border Style="{StaticResource Border.Card}" Padding="0" Visibility="{Binding ShowExternal, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,12,10,8">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding NewDatabaseCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" Foreground="{DynamicResource Brush.TextOnAccent}" />
+                                <TextBlock Text="Novo banco" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Border DockPanel.Dock="Left" Style="{StaticResource Border.IconTile}" Width="30" Height="30" Margin="0,0,10,0">
+                            <TextBlock Text="&#xE968;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Bancos externos" Style="{StaticResource Text.Section}" />
+                            <TextBlock Text="SQL Server, MySQL, MariaDB e PostgreSQL. Uma falha num banco nunca para a aquisição nem os outros destinos: os registros esperam no buffer em disco." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid>
+                        <DataGrid ItemsSource="{Binding Databases}" BorderThickness="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.1*" MinWidth="170" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Tipo" Binding="{Binding Kind}" Width="Auto" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTextColumn Header="Servidor" Binding="{Binding Endpoint}" Width="1.3*" MinWidth="150" FontFamily="{StaticResource Font.Mono}" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Estado" Binding="{Binding StateText}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource DatabaseState}" />
+                                <DataGridTextColumn Header="Buffer offline" Binding="{Binding Buffer}" Width="Auto" MinWidth="130" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Enviados" Binding="{Binding Sent}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Última sincronização" Binding="{Binding LastSync}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Último erro" Binding="{Binding LastError}" Width="1.5*" MinWidth="140" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTemplateColumn Header="" Width="Auto">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE703;" FontSize="12" ToolTip="Testar conexão"
+                                                        Command="{Binding DataContext.TestDatabaseCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE9D5;" FontSize="12" ToolTip="Verificar / criar / atualizar estrutura"
+                                                        Command="{Binding DataContext.InspectDatabaseCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE8A9;" FontSize="12" ToolTip="Visualizar tabelas"
+                                                        Command="{Binding DataContext.BrowseDatabaseCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE7E8;" FontSize="12" ToolTip="Habilitar / desabilitar"
+                                                        Command="{Binding DataContext.ToggleDatabaseCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE70F;" FontSize="12" ToolTip="Editar"
+                                                        Command="{Binding DataContext.EditDatabaseCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE74D;" FontSize="12" ToolTip="Excluir cadastro (os dados no banco são mantidos)"
+                                                        Command="{Binding DataContext.DeleteDatabaseCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,30,0,0" Visibility="{Binding HasNoDatabases, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Nenhum banco externo cadastrado." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                            <TextBlock Text="O histórico local funciona sozinho; bancos externos são opcionais." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- ================= Tabelas personalizadas ================= -->
+            <Border Style="{StaticResource Border.Card}" Padding="0" Visibility="{Binding ShowTables, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,12,10,8">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding NewTableCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" Foreground="{DynamicResource Brush.TextOnAccent}" />
+                                <TextBlock Text="Nova tabela" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Border DockPanel.Dock="Left" Style="{StaticResource Border.IconTile}" Width="30" Height="30" Margin="0,0,10,0">
+                            <TextBlock Text="&#xE80A;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Tabelas personalizadas" Style="{StaticResource Text.Section}" />
+                            <TextBlock Text="Uma coluna por variável e uma linha por instante: pronta para SQL, Excel, Power BI e Grafana, sem PIVOT." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid>
+                        <DataGrid ItemsSource="{Binding Tables}" BorderThickness="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.1*" MinWidth="120" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Tabela" Binding="{Binding TableName}" Width="1*" MinWidth="120" FontFamily="{StaticResource Font.Mono}" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Destino" Binding="{Binding Destination}" Width="1*" MinWidth="110" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Gravação" Binding="{Binding Mode}" Width="1.2*" MinWidth="140" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTextColumn Header="Variáveis" Binding="{Binding Columns}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Estado" Binding="{Binding StateText}" Width="Auto" MinWidth="100" ElementStyle="{StaticResource TableState}" />
+                                <DataGridTextColumn Header="Linhas" Binding="{Binding RowsWritten}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Última linha" Binding="{Binding LastRow}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Último erro" Binding="{Binding LastError}" Width="1.3*" MinWidth="120" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTemplateColumn Header="" Width="Auto">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE9D5;" FontSize="12" ToolTip="Verificar / criar estrutura no destino"
+                                                        Command="{Binding DataContext.InspectTableCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE7E8;" FontSize="12" ToolTip="Habilitar / desabilitar"
+                                                        Command="{Binding DataContext.ToggleTableCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE70F;" FontSize="12" ToolTip="Editar"
+                                                        Command="{Binding DataContext.EditTableCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE74D;" FontSize="12" ToolTip="Excluir definição (os dados gravados são mantidos)"
+                                                        Command="{Binding DataContext.DeleteTableCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,30,0,0" Visibility="{Binding HasNoTables, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Nenhuma tabela personalizada." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                            <TextBlock Text="O histórico normalizado (uma linha por leitura) já é gravado sem nenhuma tabela aqui." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

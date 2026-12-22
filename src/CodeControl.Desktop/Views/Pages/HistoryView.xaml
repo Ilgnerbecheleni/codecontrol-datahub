@@ -1,0 +1,286 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.HistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:sp="clr-namespace:ScottPlot.WPF;assembly=ScottPlot.WPF">
+    <UserControl.Resources>
+        <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource Toggle.Chip}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="14,5" />
+            <Setter Property="GroupName" Value="HistorySection" />
+        </Style>
+        <Style x:Key="PeriodChip" TargetType="ListBoxItem">
+            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Root" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource Brush.Border}" Background="Transparent" Padding="10,3">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Brush.TextMuted}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Root" Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                                <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.Label}">
+            <Setter Property="Margin" Value="0,12,0,4" />
+        </Style>
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource Button.Base}">
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Padding" Value="10,4" />
+        </Style>
+        <Style x:Key="ResultBanner" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ExportSuccess}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ExportSuccess}" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="Históricos" Style="{StaticResource Text.PageTitle}" Margin="0,0,0,10" />
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ================= Variáveis ================= -->
+            <Border Style="{StaticResource Border.Card}" Padding="14">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Text="VARIÁVEIS" Style="{StaticResource Text.Label}" Margin="0,0,0,6" />
+                        <ComboBox ItemsSource="{Binding DeviceFilters}" SelectedItem="{Binding SelectedDeviceFilter}" DisplayMemberPath="Text" Margin="0,0,0,6" />
+                        <Grid>
+                            <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="30,0,8,0" ToolTip="Buscar por nome da variável ou do dispositivo" />
+                            <TextBlock Text="&#xE721;" Style="{StaticResource Text.Icon}" FontSize="12" HorizontalAlignment="Left" Margin="10,0,0,0"
+                                       Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False" />
+                            <TextBlock Text="Buscar variáveis…" Margin="31,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" IsHitTestVisible="False"
+                                       Visibility="{Binding SearchText, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                        </Grid>
+                        <DockPanel Margin="0,8,0,6">
+                            <Button DockPanel.Dock="Right" Content="Limpar" Style="{StaticResource Button.Ghost}" Padding="8,2" Command="{Binding ClearSelectionCommand}" />
+                            <TextBlock Text="{Binding SelectionText}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Text="Fonte: histórico local deste computador (history.db)." Style="{StaticResource Text.Caption}" Margin="0,8,0,0" TextWrapping="Wrap" />
+
+                    <ListBox ItemsSource="{Binding VariablesView}" Style="{StaticResource ListBox.Plain}" ItemContainerStyle="{StaticResource ListBoxItem.Plain}"
+                             BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" x:Name="VariableList">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsSelected}">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Caption}" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- ================= Resultado ================= -->
+            <DockPanel Grid.Column="2">
+                <!-- Período, agregação e consulta (uma linha) -->
+                <Border DockPanel.Dock="Top" Style="{StaticResource Border.Card}" Padding="12,8" Margin="0,0,0,8">
+                    <StackPanel>
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <ComboBox ItemsSource="{Binding Aggregations}" SelectedItem="{Binding SelectedAggregation}" DisplayMemberPath="Text" Width="200"
+                                          ToolTip="Agregação do gráfico. Automático escolhe o intervalo para até 2 000 pontos por variável; as estatísticas usam sempre todos os registros." />
+                                <ToggleButton Content="Ao vivo" Style="{StaticResource Toggle.Chip}" IsChecked="{Binding FollowLive}" IsEnabled="{Binding CanFollow}" Margin="8,0,0,0"
+                                              Padding="12,5" VerticalAlignment="Center" ToolTip="Repete a consulta a cada 5 segundos com o período rápido escolhido" />
+                                <Button Content="Consultar" Style="{StaticResource Button.Primary}" Command="{Binding QueryCommand}" MinWidth="110" Margin="8,0,0,0" x:Name="QueryButton" />
+                            </StackPanel>
+                            <ListBox ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod}" ItemContainerStyle="{StaticResource PeriodChip}" VerticalAlignment="Center"
+                                     Background="Transparent" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" Margin="0,0,8,-6" ToolTip="Período da consulta">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding Text}" FontSize="12" /></DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{Binding IsCustomPeriod, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="De" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding CustomFromDate, UpdateSourceTrigger=PropertyChanged}" Width="100" ToolTip="Data inicial (dd/mm/aaaa)" />
+                            <TextBox Text="{Binding CustomFromTime, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="6,0,0,0" ToolTip="Hora inicial (HH:mm:ss)" />
+                            <TextBlock Text="até" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="14,0,8,0" />
+                            <TextBox Text="{Binding CustomToDate, UpdateSourceTrigger=PropertyChanged}" Width="100" ToolTip="Data final (dd/mm/aaaa)" />
+                            <TextBox Text="{Binding CustomToTime, UpdateSourceTrigger=PropertyChanged}" Width="80" Margin="6,0,0,0" ToolTip="Hora final (HH:mm:ss)" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Seções e exportação -->
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" LastChildFill="False">
+                    <RadioButton Style="{StaticResource Segment}" Content="Gráfico" IsChecked="{Binding ShowChart}" />
+                    <RadioButton Style="{StaticResource Segment}" Content="Tabela" IsChecked="{Binding ShowTable}" />
+                    <RadioButton Style="{StaticResource Segment}" Content="Estatísticas" IsChecked="{Binding ShowStatistics}" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <TextBlock Text="Exportar" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button Content="CSV" Style="{StaticResource ToolButton}" Command="{Binding ExportCsvCommand}" ToolTip="Todos os registros do período, uma coluna por variável" />
+                        <Button Content="XLSX" Style="{StaticResource ToolButton}" Command="{Binding ExportXlsxCommand}" ToolTip="Planilha do Excel com datas e números" />
+                        <Button Content="PNG" Style="{StaticResource ToolButton}" Command="{Binding ExportPngCommand}" ToolTip="Imagem do gráfico como está na tela" />
+                        <Button Content="PDF" Style="{StaticResource ToolButton}" Command="{Binding ExportPdfCommand}" ToolTip="Relatório com gráfico e estatísticas" />
+                        <ToggleButton Style="{StaticResource Toggle.Chip}" IsChecked="{Binding ShowExportOptions}" Padding="9,5" Margin="0" VerticalAlignment="Center"
+                                      ToolTip="Opções de exportação (alinhamento, separador, qualidade)" x:Name="ExportOptionsToggle">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                        </ToggleButton>
+                    </StackPanel>
+                </DockPanel>
+
+                <Border DockPanel.Dock="Top" Style="{StaticResource Border.Card}" Padding="14,10" Margin="0,0,0,8" x:Name="ExportOptions"
+                        Visibility="{Binding ShowExportOptions, Converter={StaticResource BoolToVisibility}}">
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,20,6" Width="300">
+                            <TextBlock Text="Alinhamento das linhas (CSV, XLSX e tabela)" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding Alignments}" SelectedItem="{Binding SelectedAlignment}" DisplayMemberPath="Text" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,20,6" Width="110" Visibility="{Binding UsesIntervalAlignment, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Intervalo (s)" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding AlignmentSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,20,6" Width="280">
+                            <TextBlock Text="Separador do CSV" Style="{StaticResource Text.Label}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding Separators}" SelectedItem="{Binding SelectedSeparator}" DisplayMemberPath="Text" />
+                        </StackPanel>
+                        <StackPanel Margin="0,4,0,0">
+                            <CheckBox Content="Manter linhas incompletas (células vazias quando não houve leitura)" IsChecked="{Binding KeepIncompleteRows}" Margin="0,0,0,4" />
+                            <CheckBox Content="Incluir coluna de qualidade de cada variável" IsChecked="{Binding IncludeQuality}" Margin="0,0,0,4" />
+                            <CheckBox Content="Arredondar para as casas decimais de cada variável" IsChecked="{Binding RoundToDecimals}" Margin="0,0,0,4" />
+                            <CheckBox Content="CSV com BOM UTF-8 (acentos corretos no Excel)" IsChecked="{Binding Utf8Bom}" />
+                        </StackPanel>
+                    </WrapPanel>
+                </Border>
+
+                <Border DockPanel.Dock="Top" Style="{StaticResource Border.ErrorBanner}" Margin="0,0,0,8" Visibility="{Binding ErrorText, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" />
+                </Border>
+
+                <Border DockPanel.Dock="Top" Style="{StaticResource ResultBanner}" Margin="0,0,0,8" Visibility="{Binding ExportResult, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="&#xE711;" FontFamily="{StaticResource Font.Icons}" Style="{StaticResource Button.Ghost}" Padding="6,2" Command="{Binding DismissExportResultCommand}" ToolTip="Fechar" />
+                        <TextBlock Text="{Binding ExportResult}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+
+                <Border DockPanel.Dock="Top" Style="{StaticResource ResultBanner}" Margin="0,0,0,8" Visibility="{Binding IsExporting, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Cancelar" Style="{StaticResource Button.Ghost}" Padding="8,2" Command="{Binding CancelExportCommand}" />
+                        <TextBlock VerticalAlignment="Center"><Run Text="Exportando… " FontWeight="SemiBold" /><Run Text="{Binding ExportProgress, Mode=OneWay}" /></TextBlock>
+                    </DockPanel>
+                </Border>
+
+                <Grid>
+                    <!-- Gráfico -->
+                    <Border Style="{StaticResource Border.Card}" Padding="10" Visibility="{Binding ShowChart, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="2,0,0,4">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                    <ComboBox ItemsSource="{Binding ChartKinds}" SelectedItem="{Binding SelectedChartKind}" DisplayMemberPath="Text" Width="140" ToolTip="Tipo de gráfico" />
+                                    <ToggleButton Content="Eixo por unidade" Style="{StaticResource Toggle.Chip}" IsChecked="{Binding SeparateAxes}" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <ToggleButton Content="Mín–máx" Style="{StaticResource Toggle.Chip}" IsChecked="{Binding ShowMinMax}" VerticalAlignment="Center"
+                                                  ToolTip="Com agregação, mostra a faixa entre o menor e o maior valor de cada intervalo (picos não somem)" />
+                                    <Button Content="Ajustar zoom" Style="{StaticResource ToolButton}" Command="{Binding ResetZoomCommand}" Margin="0"
+                                            ToolTip="Roda do mouse = zoom · arrastar = mover · botão direito arrastando = zoom em área · botão direito = menu" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding SeriesItems}" VerticalAlignment="Center">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,2,14,2" ToolTip="{Binding Title}">
+                                                <Button Width="12" Height="12" Margin="0,0,6,0" Cursor="Hand"
+                                                        Command="{Binding DataContext.CycleColorCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border CornerRadius="3" Background="{Binding Color}" ToolTip="Clique para trocar a cor" />
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+                                                <CheckBox IsChecked="{Binding IsVisible}">
+                                                    <TextBlock><Run Text="{Binding Series.Name, Mode=OneWay}" /><Run Text="{Binding UnitText, StringFormat=' ({0})', Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" /></TextBlock>
+                                                </CheckBox>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+
+                            <TextBlock DockPanel.Dock="Bottom" Text="{Binding FooterText}" FontFamily="{StaticResource Font.Mono}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource Brush.TextMuted}" Margin="2,6,0,0" ToolTip="{Binding FooterText}" />
+
+                            <Grid>
+                                <sp:WpfPlot x:Name="Chart" />
+                                <Border Background="{DynamicResource Brush.Surface}" Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibility}}">
+                                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                                        <TextBlock Text="&#xE9D2;" Style="{StaticResource Text.Icon}" FontSize="36" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" />
+                                        <TextBlock Text="{Binding EmptyText}" Style="{StaticResource Text.Muted}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Tabela -->
+                    <DockPanel Visibility="{Binding ShowTable, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock DockPanel.Dock="Bottom" Text="{Binding TableNote}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                        <DataGrid ItemsSource="{Binding Table}" AutoGenerateColumns="True" IsReadOnly="True" CanUserAddRows="False" x:Name="RawTable"
+                                  EnableRowVirtualization="True" EnableColumnVirtualization="True" />
+                    </DockPanel>
+
+                    <!-- Estatísticas -->
+                    <DockPanel Visibility="{Binding ShowStatistics, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Calculadas sobre todos os registros do período (não sobre os pontos reduzidos do gráfico). Tempo ligado e acionamentos: só variáveis digitais, considerando o estado anterior ao início do período." />
+                        <DataGrid ItemsSource="{Binding SeriesItems}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" x:Name="StatsTable">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Variável" Binding="{Binding Title}" Width="2*" />
+                                <DataGridTextColumn Header="Unidade" Binding="{Binding UnitText}" Width="Auto" />
+                                <DataGridTextColumn Header="Registros" Binding="{Binding Count}" Width="Auto" />
+                                <DataGridTextColumn Header="Mínimo" Binding="{Binding Min}" Width="*" />
+                                <DataGridTextColumn Header="Máximo" Binding="{Binding Max}" Width="*" />
+                                <DataGridTextColumn Header="Média" Binding="{Binding Avg}" Width="*" />
+                                <DataGridTextColumn Header="Desvio padrão" Binding="{Binding StdDev}" Width="*" />
+                                <DataGridTextColumn Header="Último" Binding="{Binding Last}" Width="*" />
+                                <DataGridTextColumn Header="Último em" Binding="{Binding LastTime}" Width="Auto" />
+                                <DataGridTextColumn Header="Tempo ligado" Binding="{Binding OnTime}" Width="Auto" />
+                                <DataGridTextColumn Header="Acionamentos" Binding="{Binding Activations}" Width="Auto" />
+                                <DataGridTextColumn Header="Qualidade ruim" Binding="{Binding Bad}" Width="Auto" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Grid>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

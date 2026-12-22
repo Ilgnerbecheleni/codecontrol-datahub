@@ -1,8 +1,26 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Reservado para a etapa 6. Mantido vazio de propósito: nenhuma dependência é adicionada antes de ser usada. -->
+  <!--
+    Relatórios programados (etapa 8): roda no motor (serviço ou modo integrado), lê o histórico pelo IStorageRuntime,
+    gera PDF (escritor próprio), XLSX ou CSV (os mesmos escritores da exportação) e envia pela fila de e-mail dos alarmes.
+    Sem bibliotecas novas.
+  -->
   <ItemGroup>
+    <ProjectReference Include="..\CodeControl.Contracts\CodeControl.Contracts.csproj" />
     <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
+    <ProjectReference Include="..\CodeControl.Application\CodeControl.Application.csproj" />
+    <ProjectReference Include="..\CodeControl.Infrastructure\CodeControl.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Dapper" Version="2.1.100" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CodeControl.UnitTests" />
+    <InternalsVisibleTo Include="CodeControl.IntegrationTests" />
   </ItemGroup>
 
 </Project>

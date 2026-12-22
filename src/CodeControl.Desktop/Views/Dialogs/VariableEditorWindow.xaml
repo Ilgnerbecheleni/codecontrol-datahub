@@ -58,8 +58,13 @@
                             <TextBlock Text="Tipo de dado *" Style="{StaticResource Text.Label}" />
                             <ComboBox ItemsSource="{Binding DataTypes}" SelectedItem="{Binding SelectedDataType}" />
                         </StackPanel>
+                        <StackPanel x:Name="ModbusAreaField" Style="{StaticResource Field}" Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Tipo de registrador *" Style="{StaticResource Text.Label}" />
+                            <ComboBox ItemsSource="{Binding ModbusAreas}" SelectedItem="{Binding SelectedModbusArea}"
+                                      ToolTip="Código da função Modbus de leitura e a área de memória, como na tabela do fabricante." />
+                        </StackPanel>
                         <StackPanel Style="{StaticResource Field}">
-                            <TextBlock Text="Endereço ou tópico" Style="{StaticResource Text.Label}" />
+                            <TextBlock Text="{Binding AddressLabel}" Style="{StaticResource Text.Label}" />
                             <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding AddressHint}" FontFamily="{StaticResource Font.Mono}" />
                         </StackPanel>
                         <StackPanel Style="{StaticResource Field}">
@@ -79,7 +84,7 @@
                         </StackPanel>
                     </UniformGrid>
                     <Border Margin="0,0,16,14" Padding="12,8" CornerRadius="6" Background="{DynamicResource Brush.Surface}"
-                            Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                            Visibility="{Binding IsFieldDevice, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
                             <TextBlock Text="{Binding AddressHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding AddressInfo}" TextWrapping="Wrap" Margin="0,4,0,0" FontFamily="{StaticResource Font.Mono}"
@@ -97,10 +102,83 @@
                             </TextBlock>
                         </StackPanel>
                     </Border>
-                    <StackPanel Margin="0,0,16,14" Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                    <Border x:Name="CalculatedSection" Margin="0,0,16,14" Padding="12,10" CornerRadius="6" Background="{DynamicResource Brush.Surface}"
+                            Visibility="{Binding IsCalculated, Converter={StaticResource BoolToVisibility}}">
+                        <StackPanel>
+                            <TextBlock Text="VARIÁVEL CALCULADA" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            <TextBlock Text="{Binding AddressHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding FunctionsHelp}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                            <DockPanel Margin="0,10,0,0">
+                                <Button DockPanel.Dock="Right" Content="Verificar expressão" Command="{Binding CheckExpressionCommand}" Padding="12,4" Margin="8,0,0,0" />
+                                <ComboBox x:Name="ReferencePicker" ItemsSource="{Binding ReferenceOptions}" SelectionChanged="OnReferencePicked"
+                                          ToolTip="Escolha uma variável para acrescentar à expressão" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding ExpressionStatus}" TextWrapping="Wrap" Margin="0,8,0,0" FontFamily="{StaticResource Font.Mono}"
+                                       Visibility="{Binding ExpressionStatus, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ExpressionValid}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       Text="Somente leitura. A qualidade acompanha as entradas: leitura ruim ou ausente deixa o resultado sem valor (BAD); entrada STALE deixa UNCERTAIN. Contador e horímetro guardam o estado ao reiniciar o serviço." />
+                        </StackPanel>
+                    </Border>
+                    <StackPanel Margin="0,0,16,14" Visibility="{Binding IsFieldDevice, Converter={StaticResource BoolToVisibility}}">
                         <CheckBox Content="Permitir escrita no equipamento" IsChecked="{Binding AllowWrite}" />
-                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="24,2,0,0"
-                                   Text="Toda variável nasce somente leitura. Com a escrita liberada, usuários com permissão podem gravar valores (com confirmação e registro na auditoria). Só bobinas e registradores de retenção aceitam escrita." />
+                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="24,2,0,0" Text="{Binding WriteNote}" />
+                    </StackPanel>
+                    <StackPanel x:Name="MqttSection" Visibility="{Binding IsMqtt, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="MQTT — LEITURA DO PAYLOAD" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,4,0,10" />
+                        <TextBlock Text="{Binding AddressHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,-4,16,12" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Caminho no JSON" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding JsonPath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                                         ToolTip="Ex.: $.temperatura, $.energia.ativa, $.leituras[0].valor. Em branco: o payload inteiro é o valor." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Caminho do horário de origem" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding TimestampPath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                                         ToolTip="Opcional. ISO 8601 ou epoch (s/ms). Mensagens mais antigas que a última aceita são ignoradas." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Idade máxima da mensagem (ms)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxMessageAgeMs, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Com horário de origem: descarta medições mais velhas que isso (ex.: retidas antigas). Em branco: sem limite." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                                <CheckBox Content="Campo ausente mantém o último valor" IsChecked="{Binding IgnoreMissingField}" Margin="0,0,0,8"
+                                          ToolTip="Desmarcado: mensagem sem o campo deixa a variável BAD." />
+                            </StackPanel>
+                        </UniformGrid>
+                        <StackPanel Style="{StaticResource Field}">
+                            <TextBlock Text="Testar com um payload de exemplo" Style="{StaticResource Text.Label}" />
+                            <TextBox Text="{Binding SamplePayload, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="44" VerticalContentAlignment="Top" />
+                            <Border Margin="0,6,0,0" Padding="10,6" CornerRadius="6" Background="{DynamicResource Brush.Surface}">
+                                <TextBlock Text="{Binding MqttPreview}" FontFamily="{StaticResource Font.Mono}" TextWrapping="Wrap" />
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="MQTT — ESCRITA (PUBLICAÇÃO)" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,4,0,10" />
+                        <CheckBox Content="Permitir escrita (publicar valor)" IsChecked="{Binding AllowWrite}" Margin="0,0,16,8" />
+                        <UniformGrid Columns="2" Visibility="{Binding AllowWrite, Converter={StaticResource BoolToVisibility}}">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Tópico de escrita" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding WriteTopic, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                                         ToolTip="Em branco: publica no próprio tópico (só se ele não tiver curingas). Ex.: fabrica/linha1/setpoint/set" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                                <CheckBox Content="Publicar como retida" IsChecked="{Binding WriteRetain}" Margin="0,0,0,8" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14"
+                                   Text="A escrita publica uma única vez, com confirmação e registro na auditoria; não é reenviada automaticamente após reconexão." />
                     </StackPanel>
                     <StackPanel Style="{StaticResource Field}">
                         <TextBlock Text="Descrição" Style="{StaticResource Text.Label}" />
@@ -201,8 +279,73 @@
                         </UniformGrid>
                     </StackPanel>
 
+                    <TextBlock Text="ARMAZENAMENTO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                    <CheckBox x:Name="StoreHistoryCheck" Content="Gravar histórico desta variável" IsChecked="{Binding StoreHistory}" Margin="0,0,0,12" />
+                    <StackPanel Visibility="{Binding StoreHistory, Converter={StaticResource BoolToVisibility}}">
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Política de gravação" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding StoragePolicies}" SelectedItem="{Binding SelectedPolicy}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesInterval, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Intervalo de armazenamento (ms)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding StorageIntervalMs, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesDeadband, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Deadband (engenharia)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding StorageDeadband, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesPercent, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Variação mínima (%)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding PercentChange, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesMaxInterval, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Intervalo máximo sem gravação (ms)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxIntervalMs, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesEvent, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Condição: valor" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding ConditionOperators}" SelectedItem="{Binding SelectedOperator}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesEvent, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Valor de comparação" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding EventThreshold, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesTrigger, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Variável de disparo (booleana)" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding TriggerVariables}" SelectedItem="{Binding SelectedTriggerVariable}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesTrigger, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Borda" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding TriggerEdges}" SelectedItem="{Binding SelectedTriggerEdge}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Retenção própria (dias)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding RetentionDays, UpdateSourceTrigger=PropertyChanged}" ToolTip="Em branco: segue a retenção global do histórico local." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Máximo de registros" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxRecords, UpdateSourceTrigger=PropertyChanged}" ToolTip="Em branco: sem limite próprio (valem os limites globais)." />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="{Binding PolicyHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,10" />
+                        <TextBlock Text="Destinos" Style="{StaticResource Text.Label}" />
+                        <ItemsControl ItemsSource="{Binding StorageTargetOptions}" Margin="0,4,16,14">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsSelected}" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Caption}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,16,8"
-                               Text="Toda variável é somente leitura. Histórico, alarmes e escrita em equipamentos são configurados a partir das etapas 5, 7 e 3." />
+                               Text="Toda variável começa como somente leitura. Alarmes são configurados a partir da etapa 7." />
                     <TextBlock Text="{Binding AuditInfo}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,8"
                                Visibility="{Binding AuditInfo, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>

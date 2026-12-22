@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    API REST local de leitura (etapa 10), hospedada pelo serviço. Usa o Kestrel do próprio .NET
+    (Microsoft.AspNetCore.App, MIT): nenhuma biblioteca de terceiros, sem IIS e sem navegador.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
+    <ProjectReference Include="..\CodeControl.Contracts\CodeControl.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CodeControl.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

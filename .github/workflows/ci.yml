@@ -33,6 +33,37 @@ jobs:
       - name: Compilar (Release, avisos como erro)
         run: dotnet build CodeControl.DataHub.sln -c Release --no-restore
 
+      # Etapa 10: simulador de CLP Rockwell (ab_server) compilado do código-fonte da libplctag (MPL-2.0), versão fixa.
+      # Usado pelos testes de integração EtherNet/IP e pelos testes de fumaça. Se falhar, esses testes são pulados.
+      - name: Compilar simulador Rockwell (ab_server da libplctag)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:RUNNER_TEMP "libplctag"
+          git clone -q --depth 1 -b v2.7.3 https://github.com/libplctag/libplctag.git $src
+          cmake -S $src -B "$src/build" -DCMAKE_BUILD_TYPE=Release | Out-Null
+          cmake --build "$src/build" --config Release --target ab_server | Out-Null
+          $exe = Get-ChildItem -Path "$src/build" -Recurse -Filter ab_server.exe | Select-Object -First 1
+          if (-not $exe) { throw "ab_server.exe não foi gerado" }
+          "CODECONTROL_TEST_AB_SERVER=$($exe.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "ab_server: $($exe.FullName)"
+
+      # Etapa 5: o PostgreSQL já vem instalado (desligado) na imagem windows-latest. Ele é usado pelos testes de
+      # integração e pelos testes de fumaça como banco externo. Se não subir, os testes externos são pulados
+      # (com aviso) e o resto continua.
+      - name: Iniciar PostgreSQL (banco externo de teste)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $svc = Get-Service -Name "postgresql*" | Select-Object -First 1
+          Set-Service -InputObject $svc -StartupType Manual
+          Start-Service -InputObject $svc
+          $env:PGPASSWORD = "root"
+          foreach ($db in "datahub_test", "datahub_smoke", "datahub_smoke_svc") { & "$env:PGBIN\createdb.exe" -U postgres -h 127.0.0.1 $db }
+          "CODECONTROL_TEST_POSTGRES=host=127.0.0.1;port=5432;database=datahub_test;user=postgres;password=root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DATAHUB_PG=host=127.0.0.1;port=5432;user=postgres;password=root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "PostgreSQL $($svc.Name): $((Get-Service -Name $svc.Name).Status)"
+
       - name: Testes unitários e de integração
         run: dotnet test --solution CodeControl.DataHub.sln -c Release --no-build
 
@@ -47,39 +78,81 @@ jobs:
       - name: Teste de fumaça da interface (WPF)
         shell: pwsh
         run: |
-          $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
+          $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows10.0.19041.0/CodeControl.DataHub.exe"
           $out = Join-Path $PWD "smoke-output"
+          if ($env:DATAHUB_PG) { $env:CODECONTROL_SMOKE_POSTGRES = "$env:DATAHUB_PG;database=datahub_smoke" }
           $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
           Start-Sleep -Seconds 2
+          $rockwellArgs = @()
+          $ab = $null
+          if ($env:CODECONTROL_TEST_AB_SERVER) {
+            $ab = Start-Process -FilePath $env:CODECONTROL_TEST_AB_SERVER -ArgumentList "--plc=ControlLogix", "--path=1,0", "--port=44818", "--tag=Velocidade:REAL[1]", "--tag=Contagem:DINT[10]", "--tag=Ligado:BOOL[1]", "--tag=Receita:STRING[1]", "--tag=Setpoint:REAL[1]" -PassThru -WindowStyle Hidden
+            $rockwellArgs = @("--rockwell-test", "127.0.0.1:44818")
+          }
           Write-Host "Servidor Modbus de teste: processo $($modbus.Id), porta 1502 aberta: $((Test-NetConnection 127.0.0.1 -Port 1502 -WarningAction SilentlyContinue).TcpTestSucceeded)"
-          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--modbus-test", "127.0.0.1:1502" -PassThru -Wait
+          $p = Start-Process -FilePath $exe -ArgumentList (@("--smoke-test", "`"$out`"", "--modbus-test", "127.0.0.1:1502") + $rockwellArgs) -PassThru -Wait
           if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
           Write-Host "Código de saída: $($p.ExitCode)"
           Stop-Process -Id $modbus.Id -ErrorAction SilentlyContinue
+          if ($ab) { Stop-Process -Id $ab.Id -ErrorAction SilentlyContinue }
           exit $p.ExitCode
 
-      # Etapa 2: o motor roda no serviço do Windows real e a interface conversa com ele por Named Pipe.
-      - name: Publicar e instalar o serviço do Windows
+      # Pacote de instalação (o mesmo ZIP entregue ao usuário): interface e serviço autocontidos (sem exigir .NET
+      # instalado), scripts e LEIA-ME. O teste de fumaça seguinte roda sobre o pacote instalado por Instalar.cmd/install.ps1.
+      - name: Gerar pacote de instalação
         shell: pwsh
         run: |
-          dotnet publish src/CodeControl.Service -c Release -r win-x64 --self-contained false -o "$env:RUNNER_TEMP/datahub-service"
-          $data = Join-Path $env:RUNNER_TEMP "datahub-dados"
-          ./scripts/install-service.ps1 -ExePath "$env:RUNNER_TEMP/datahub-service/CodeControl.DataHub.Service.exe" -DataDir $data
+          [xml]$props = Get-Content Directory.Build.props
+          $version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          $name = "CodeControl.DataHub-$version-win-x64"
+          $pkg = Join-Path $env:RUNNER_TEMP $name
+          dotnet publish src/CodeControl.Desktop -c Release -r win-x64 --self-contained true -o "$pkg/app"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish src/CodeControl.Service -c Release -r win-x64 --self-contained true -o "$pkg/service"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Biblioteca nativa da libplctag (EtherNet/IP) já no pacote: o programa instalado não precisa extraí-la.
+          & tools/scripts/Export-PlcTagNative.ps1 -PublishDir "$pkg/app"
+          & tools/scripts/Export-PlcTagNative.ps1 -PublishDir "$pkg/service"
+          New-Item -ItemType Directory -Force "$pkg/scripts" | Out-Null
+          Copy-Item scripts/*.ps1 "$pkg/scripts"
+          Copy-Item packaging/* $pkg
+          Compress-Archive -Path "$pkg/*" -DestinationPath "$env:RUNNER_TEMP/$name.zip" -CompressionLevel Optimal
+          "DATAHUB_PKG=$pkg" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DATAHUB_ZIP=$env:RUNNER_TEMP/$name.zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DATAHUB_PKG_NAME=$name" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "Pacote: $name.zip ($([math]::Round((Get-Item "$env:RUNNER_TEMP/$name.zip").Length / 1MB, 1)) MB)"
+
+      # Etapa 2: o motor roda no serviço do Windows real e a interface conversa com ele por Named Pipe.
+      - name: Instalar pelo pacote (serviço do Windows)
+        shell: pwsh
+        run: |
+          & "$env:DATAHUB_PKG/scripts/install.ps1"
+          $data = Join-Path $env:ProgramData "CodeControl\DataHub"
           "DATAHUB_DATA=$data" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DATAHUB_APP=$env:ProgramFiles\CodeControl\DataHub\app\CodeControl.DataHub.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           Get-Service CodeControlDataHub | Format-List Name, Status, StartType
+          if (-not (Test-Path "$env:PUBLIC\Desktop\CodeControl DataHub.lnk")) { throw "Atalho da Área de Trabalho não foi criado." }
 
       - name: Teste de fumaça com o serviço do Windows
         shell: pwsh
         run: |
-          $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
+          $exe = $env:DATAHUB_APP
           $out = Join-Path $PWD "smoke-output/servico"
+          if ($env:DATAHUB_PG) { $env:CODECONTROL_SMOKE_POSTGRES = "$env:DATAHUB_PG;database=datahub_smoke_svc" }
           $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
           Start-Sleep -Seconds 2
+          $rockwellArgs = @()
+          $ab = $null
+          if ($env:CODECONTROL_TEST_AB_SERVER) {
+            $ab = Start-Process -FilePath $env:CODECONTROL_TEST_AB_SERVER -ArgumentList "--plc=ControlLogix", "--path=1,0", "--port=44818", "--tag=Velocidade:REAL[1]", "--tag=Contagem:DINT[10]", "--tag=Ligado:BOOL[1]", "--tag=Receita:STRING[1]", "--tag=Setpoint:REAL[1]" -PassThru -WindowStyle Hidden
+            $rockwellArgs = @("--rockwell-test", "127.0.0.1:44818")
+          }
           Write-Host "Servidor Modbus de teste: processo $($modbus.Id), porta 1502 aberta: $((Test-NetConnection 127.0.0.1 -Port 1502 -WarningAction SilentlyContinue).TcpTestSucceeded)"
-          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service", "--modbus-test", "127.0.0.1:1502" -PassThru -Wait
+          $p = Start-Process -FilePath $exe -ArgumentList (@("--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service", "--modbus-test", "127.0.0.1:1502") + $rockwellArgs) -PassThru -Wait
           if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
           Write-Host "Código de saída da interface: $($p.ExitCode)"
           Stop-Process -Id $modbus.Id -ErrorAction SilentlyContinue
+          if ($ab) { Stop-Process -Id $ab.Id -ErrorAction SilentlyContinue }
           # Fechar a interface não pode parar a aquisição.
           Start-Sleep -Seconds 2
           $status = (Get-Service CodeControlDataHub).Status
@@ -92,11 +165,23 @@ jobs:
         shell: pwsh
         run: |
           $failed = $false
-          try { ./scripts/uninstall-service.ps1 } catch { Write-Host "Falha ao desinstalar: $_"; $failed = $true }
           if ($env:DATAHUB_DATA -and (Test-Path "$env:DATAHUB_DATA/logs")) {
             Get-ChildItem "$env:DATAHUB_DATA/logs" -Filter "service*" | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_.FullName -Tail 80 }
           }
+          if ($env:DATAHUB_PKG) {
+            try { & "$env:DATAHUB_PKG/scripts/uninstall.ps1" } catch { Write-Host "Falha ao desinstalar: $_"; $failed = $true }
+            if (Test-Path "$env:ProgramFiles\CodeControl\DataHub\service") { Write-Host "A desinstalação deixou arquivos do programa."; $failed = $true }
+            if ($env:DATAHUB_DATA -and -not (Test-Path "$env:DATAHUB_DATA")) { Write-Host "A desinstalação não pode apagar os dados."; $failed = $true }
+          }
           if ($failed) { exit 1 }
+
+      - name: Publicar pacote de instalação como artefato
+        if: success()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ${{ env.DATAHUB_PKG_NAME }}
+          path: ${{ env.DATAHUB_ZIP }}
+          compression-level: 0
 
       - name: Publicar capturas como artefato
         if: always()
@@ -120,3 +205,144 @@ jobs:
           git add -A
           git commit -q -m "Capturas do teste de fumaça ($env:GITHUB_SHA)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-screenshots
+
+  # Etapa 5: gravação em SQL Server, MySQL e MariaDB reais (containers de serviço do GitHub, só para teste;
+  # o produto não usa Docker). O PostgreSQL é coberto no job do Windows.
+  external-databases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Teste#2026Sql"
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Teste#2026Sql' -Q 'SELECT 1' -b -o /dev/null"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: "Teste#2026"
+          MYSQL_DATABASE: datahub_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pTeste#2026" --health-interval 10s --health-timeout 5s --health-retries 12
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: "Teste#2026"
+          MARIADB_DATABASE: datahub_test
+        ports: ["3307:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 10s --health-timeout 5s --health-retries 12
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: "Teste#2026"
+          POSTGRES_DB: datahub_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 12
+    env:
+      CODECONTROL_TEST_SQLSERVER: "host=127.0.0.1;port=1433;database=datahub_test;user=sa;password=Teste#2026Sql"
+      CODECONTROL_TEST_MYSQL: "host=127.0.0.1;port=3306;database=datahub_test;user=root;password=Teste#2026"
+      CODECONTROL_TEST_MARIADB: "host=127.0.0.1;port=3307;database=datahub_test;user=root;password=Teste#2026"
+      CODECONTROL_TEST_POSTGRES: "host=127.0.0.1;port=5432;database=datahub_test;user=postgres;password=Teste#2026"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Criar banco no SQL Server
+        run: docker exec ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Teste#2026Sql' -Q "CREATE DATABASE datahub_test" -b
+
+      - name: Testes com bancos externos reais
+        run: dotnet test --project tests/CodeControl.IntegrationTests -c Release -- --filter-class "*ExternalDatabaseTests"
+
+      # Etapa 10: driver EtherNet/IP no Linux (gateway), contra o ab_server compilado da libplctag.
+      - name: EtherNet/IP no Linux (ab_server da libplctag)
+        run: |
+          git clone -q --depth 1 -b v2.7.3 https://github.com/libplctag/libplctag.git "$RUNNER_TEMP/libplctag"
+          cmake -S "$RUNNER_TEMP/libplctag" -B "$RUNNER_TEMP/libplctag/build" -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build "$RUNNER_TEMP/libplctag/build" --target ab_server -j 4 > /dev/null
+          export CODECONTROL_TEST_AB_SERVER="$(find "$RUNNER_TEMP/libplctag/build" -name ab_server -type f | head -1)"
+          echo "ab_server: $CODECONTROL_TEST_AB_SERVER"
+          dotnet test --project tests/CodeControl.IntegrationTests -c Release -- --filter-class "*RockwellIntegrationTests"
+
+      # Etapa 9: desempenho e estabilidade. Motor real com 1.000 variáveis simuladas por 3 minutos;
+      # falha se houver descarte, leitura abaixo do intervalo configurado, gravação atrasada ou memória subindo.
+      - name: Teste de carga (1.000 variáveis, 3 min)
+        run: dotnet run --project tools/CodeControl.LoadTest -c Release -- --variables 1000 --devices 10 --minutes 3 --csv loadtest.csv
+
+      - name: Resultado do teste de carga
+        if: always()
+        run: cat loadtest.csv || true
+
+      # Etapa 10: pacote do gateway Linux (serviço systemd, sem interface), com a libplctag nativa já extraída.
+      - name: Gerar pacote do gateway Linux
+        shell: bash
+        run: |
+          version="$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props | head -1)"
+          name="CodeControl.DataHub-Gateway-$version-linux-x64"
+          pkg="$RUNNER_TEMP/$name"
+          dotnet publish src/CodeControl.Service -c Release -r linux-x64 --self-contained true -o "$pkg"
+          pwsh -NoProfile -File tools/scripts/Export-PlcTagNative.ps1 -PublishDir "$pkg" -Runtime linux_x64
+          mkdir -p "$pkg/scripts/linux"
+          cp scripts/linux/* "$pkg/scripts/linux/"
+          chmod +x "$pkg/scripts/linux/install-gateway.sh" "$pkg/CodeControl.DataHub.Service"
+          cp packaging/LEIA-ME-GATEWAY.txt "$pkg/"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/$name.tar.gz" "$name"
+          echo "GATEWAY_TGZ=$RUNNER_TEMP/$name.tar.gz" >> "$GITHUB_ENV"
+          echo "GATEWAY_NAME=$name" >> "$GITHUB_ENV"
+          # O pacote precisa subir sozinho: serviço com API REST respondendo, sem nada instalado no sistema.
+          data="$RUNNER_TEMP/gw-data"
+          "$pkg/CodeControl.DataHub.Service" --data-dir "$data" > "$RUNNER_TEMP/gw.log" 2>&1 &
+          gw=$!
+          sleep 8
+          kill $gw
+          grep -q "Serviço CodeControl DataHub iniciando" "$data"/logs/service-*.log
+          ls -la "$pkg/libplctag.so"
+          du -sh "$RUNNER_TEMP/$name.tar.gz"
+
+      - name: Publicar pacote do gateway como artefato
+        uses: actions/upload-artifact@v5
+        with:
+          name: gateway-linux
+          path: ${{ env.GATEWAY_TGZ }}
+          compression-level: 0
+
+  # Pré-lançamento por branch (repositório privado): o link fica fixo e sempre aponta para o último pacote aprovado.
+  # Só depois que Windows (testes, fumaça com o serviço instalado) e Linux (bancos externos, carga, gateway) passarem.
+  release:
+    if: github.event_name == 'push'
+    needs: [build-test, external-databases]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: pacotes
+          merge-multiple: true
+          pattern: "CodeControl.DataHub-*"
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: gateway-linux
+          path: pacotes
+
+      - name: Publicar pacotes como pré-lançamento da branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          ls -la pacotes
+          tag="pacote-$(echo "$GITHUB_REF_NAME" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          zip="$(ls pacotes/*.zip | head -1)"
+          title="$(basename "$zip" .zip) ($GITHUB_REF_NAME)"
+          notes="Pacote gerado pelo CI no commit $GITHUB_SHA (branch $GITHUB_REF_NAME), depois dos testes e do teste de fumaça com o serviço instalado. Windows: extraia o ZIP e rode Instalar.cmd (veja LEIA-ME.txt). Gateway Linux: extraia o .tar.gz e rode sudo ./scripts/linux/install-gateway.sh (veja LEIA-ME-GATEWAY.txt)."
+          gh release create "$tag" pacotes/* --prerelease --target "$GITHUB_SHA" --title "$title" --notes "$notes"

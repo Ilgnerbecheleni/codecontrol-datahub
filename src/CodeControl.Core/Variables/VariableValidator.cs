@@ -1,7 +1,9 @@
 using CodeControl.Core.Common;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Modbus;
+using CodeControl.Core.Mqtt;
 using CodeControl.Core.Simulation;
+using CodeControl.Core.Storage;
 
 namespace CodeControl.Core.Variables;
 
@@ -75,6 +77,11 @@ public static class VariableValidator
             yield return Error.Validation(nameof(Variable.Deadband), "O deadband deve ser um número maior ou igual a zero.");
         }
 
+        foreach (var error in ValidateStorage(variable))
+        {
+            yield return error;
+        }
+
         if (variable.ScalingMode != ScalingMode.None && !variable.DataType.IsNumeric())
         {
             yield return Error.Validation(nameof(Variable.ScalingMode), "Conversão de engenharia só se aplica a tipos numéricos.");
@@ -126,12 +133,123 @@ public static class VariableValidator
             }
         }
 
+        if (protocol == ProtocolType.EtherNetIp)
+        {
+            if (!Rockwell.RockwellTagAddress.TryParse(variable.Address, out var tag, out var tagError))
+            {
+                yield return Error.Validation(nameof(Variable.Address), tagError);
+            }
+            else
+            {
+                foreach (var error in tag.ValidateFor(variable.DataType))
+                {
+                    yield return error;
+                }
+
+                if (variable.AllowWrite && tag.Bit is not null)
+                {
+                    yield return Error.Validation(nameof(Variable.AllowWrite), "Escrita em bit de inteiro não é suportada: exigiria ler, alterar e regravar o inteiro sem garantia de atomicidade. Use uma tag BOOL.");
+                }
+            }
+        }
+
+        if (protocol == ProtocolType.Mqtt)
+        {
+            MqttVariableSettings? mqtt = null;
+            Error? parseError = null;
+            try
+            {
+                mqtt = MqttVariableSettings.Read(variable.ProtocolSettingsJson);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                parseError = Error.Validation(nameof(Variable.ProtocolSettingsJson), "A configuração MQTT da variável está corrompida. Edite e salve novamente.");
+            }
+
+            if (parseError is not null)
+            {
+                yield return parseError;
+            }
+            else
+            {
+                foreach (var error in mqtt!.Validate(variable))
+                {
+                    yield return error;
+                }
+            }
+        }
+
+        if (protocol == ProtocolType.Calculated)
+        {
+            foreach (var error in ValidateCalculated(variable))
+            {
+                yield return error;
+            }
+        }
+
         if (protocol == ProtocolType.Simulator)
         {
             foreach (var error in SimulatorSignalSettings.Validate(variable.Simulation))
             {
                 yield return error;
             }
+        }
+    }
+
+    private static IEnumerable<Error> ValidateCalculated(Variable variable)
+    {
+        if (variable.DataType is DataType.String or DataType.DateTime)
+        {
+            yield return Error.Validation(nameof(Variable.DataType), "Variável calculada deve ser numérica ou booleana.");
+        }
+
+        if (variable.AllowWrite)
+        {
+            yield return Error.Validation(nameof(Variable.AllowWrite), "Variável calculada é somente leitura.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(variable.Address) && !Calculations.CalculatedExpression.TryParse(variable.Address, out _, out var error))
+        {
+            yield return Error.Validation(nameof(Variable.Address), "Expressão: " + error);
+        }
+    }
+
+    private static IEnumerable<Error> ValidateStorage(Variable variable)
+    {
+        if (!variable.StoreHistory)
+        {
+            yield break;
+        }
+
+        VariableStorageSettings settings;
+        try
+        {
+            settings = VariableStorageSettings.Read(variable.StorageSettingsJson);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            settings = null!;
+        }
+
+        if (settings is null)
+        {
+            yield return Error.Validation(nameof(Variable.StorageSettingsJson), "A configuração de armazenamento está corrompida. Edite e salve novamente.");
+            yield break;
+        }
+
+        foreach (var error in settings.Validate(variable.StorageIntervalMs, variable.Deadband, variable.Id))
+        {
+            yield return error;
+        }
+
+        if (StorageTargetSet.Parse(variable.StorageTargets).IsEmpty)
+        {
+            yield return Error.Validation(nameof(Variable.StorageTargets), "Escolha pelo menos um destino (banco interno ou externo) ou desligue o histórico.");
+        }
+
+        if (settings.Policy is (StoragePolicy.Deadband or StoragePolicy.Percent or StoragePolicy.Event) && !variable.DataType.IsNumeric() && variable.DataType != DataType.Boolean)
+        {
+            yield return Error.Validation("Policy", "Políticas por deadband, percentual ou condição só se aplicam a variáveis numéricas.");
         }
     }
 }

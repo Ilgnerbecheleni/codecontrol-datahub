@@ -127,3 +127,24 @@ public sealed class FractionToStarConverter : IValueConverter
 
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>
+/// "#RRGGBB" → pincel congelado. Texto inválido ou vazio (cor sendo digitada) vira UnsetValue: o elemento usa o
+/// valor do tema em vez de gerar erro de conversão.
+/// </summary>
+public sealed class HexBrushConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is string text && CodeControl.Core.Dashboards.Dashboard.IsColor(text))
+        {
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(text));
+            brush.Freeze();
+            return brush;
+        }
+
+        return DependencyProperty.UnsetValue;
+    }
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}

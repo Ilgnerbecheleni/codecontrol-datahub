@@ -1,18 +1,24 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
+using CodeControl.Alarms;
 using CodeControl.Application;
 using CodeControl.Application.Configuration;
 using CodeControl.Contracts;
 using CodeControl.Desktop.Services;
 using CodeControl.Desktop.ViewModels;
+using CodeControl.Desktop.ViewModels.Mqtt;
+using CodeControl.Desktop.ViewModels.Storage;
 using CodeControl.Desktop.Views;
 using CodeControl.Application.Security;
+using CodeControl.Historian;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Ipc;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Protocols.Modbus;
+using CodeControl.Protocols.Rockwell;
+using CodeControl.Protocols.Mqtt;
 using CodeControl.Runtime;
 using CodeControl.Storage;
 using CodeControl.Storage.Sqlite;
@@ -125,6 +131,10 @@ public partial class App
         var builder = Host.CreateApplicationBuilder(args);
         builder.Services.AddSerilog();
         builder.Services.AddInfrastructure(paths);
+#if DEBUG
+        // Compilação de desenvolvimento: todos os recursos liberados (seção 30).
+            builder.Services.AddSingleton(new CodeControl.Infrastructure.Licensing.LicenseOptions { DevelopmentMode = true });
+#endif
         builder.Services.AddConfigStorage(paths.ConfigDatabase);
         builder.Services.AddApplication();
         if (servicePipe is not null)
@@ -141,12 +151,28 @@ public partial class App
             builder.Services.AddSingleton<ILogFeed>(sp => new CompositeLogFeed(memorySink, sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddProtocolCatalog();
             builder.Services.AddModbus();
+            builder.Services.AddRockwellProtocolCatalog();
+            builder.Services.AddMqttProtocolCatalog();
+            builder.Services.AddSingleton<IMqttRuntime>(sp => new PipeMqttRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddSingleton<IStorageRuntime>(sp => new PipeStorageRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddSingleton<IAlarmRuntime>(sp => new PipeAlarmRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddSingleton<IReportRuntime>(sp => new PipeReportRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
+            builder.Services.AddSingleton<CodeControl.Core.Licensing.ILicenseProvider>(sp => new PipeLicenseProvider(sp.GetRequiredService<PipeRuntimeClient>()));
         }
         else
         {
             builder.Services.AddSingleton<ILogFeed>(memorySink);
-            builder.Services.AddRuntime(o => o.HostDescription = embeddedDescription ?? "Integrado à interface");
+            builder.Services.AddRuntime(o =>
+            {
+                o.HostDescription = embeddedDescription ?? "Integrado à interface";
+                o.CalculationStateFile = System.IO.Path.Combine(paths.Root, "calculated-state.json");
+            });
             builder.Services.AddModbus();
+            builder.Services.AddRockwell();
+            builder.Services.AddMqtt();
+            builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
+            builder.Services.AddAlarms(new CodeControl.Alarms.AlarmOptions { Directory = paths.Alarms });
+            CodeControl.Reporting.DependencyInjection.AddReporting(builder.Services, new CodeControl.Reporting.ReportOptions { Directory = paths.Reports });
         }
 
         builder.Services.AddSingleton<ThemeService>();
@@ -166,6 +192,33 @@ public partial class App
         builder.Services.AddTransient<DeviceEditorViewModel>();
         builder.Services.AddTransient<VariableEditorViewModel>();
         builder.Services.AddTransient<WriteValueViewModel>();
+        builder.Services.AddTransient<MqttBrokerViewModel>();
+        builder.Services.AddTransient<MqttExplorerViewModel>();
+        builder.Services.AddTransient<CommunicationViewModel>();
+        builder.Services.AddTransient<MqttConnectionEditorViewModel>();
+        builder.Services.AddTransient<MqttPublicationEditorViewModel>();
+        builder.Services.AddTransient<MqttBrokerUserEditorViewModel>();
+        builder.Services.AddTransient<MqttImportViewModel>();
+        builder.Services.AddTransient<DatabaseViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.History.HistoryViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Dashboards.DashboardsViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.AlarmsViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.UsersViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Reports.ReportsViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Licensing.LicensingViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Reports.ReportEditorViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.LockViewModel>();
+        builder.Services.AddSingleton<SessionLockService>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.UserEditorViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.UserGroupEditorViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.PasswordEditorViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.NotificationsViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.AlarmEditorViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.NotificationGroupEditorViewModel>();
+        builder.Services.AddTransient<ExternalDatabaseEditorViewModel>();
+        builder.Services.AddTransient<StorageTableEditorViewModel>();
+        builder.Services.AddTransient<StructurePlanViewModel>();
+        builder.Services.AddTransient<TableBrowserViewModel>();
         return builder.Build();
     }
 
@@ -177,6 +230,13 @@ public partial class App
         MainWindow = login;
         if (login.ShowDialog() == true)
         {
+            if (!await EnsurePasswordChangedAsync())
+            {
+                await Services.GetRequiredService<AuthService>().LogoutAsync();
+                await ShowLoginAsync();
+                return;
+            }
+
             ShowMain();
         }
         else
@@ -185,21 +245,50 @@ public partial class App
         }
     }
 
+    /// <summary>Senha definida pelo administrador: o usuário escolhe a dele antes de entrar (seção 24).</summary>
+    private async Task<bool> EnsurePasswordChangedAsync()
+    {
+        if (Services.GetRequiredService<IUserSession>().Current is not { MustChangePassword: true })
+        {
+            return true;
+        }
+
+        var changed = await Services.GetRequiredService<IDialogService>().EditAsync<CodeControl.Desktop.ViewModels.Users.PasswordEditorViewModel>(vm =>
+        {
+            vm.Initialize(null, forced: true);
+            return Task.CompletedTask;
+        }, 520, 500);
+        return changed is not null;
+    }
+
     internal MainWindow ShowMain()
     {
         var shell = Services.GetRequiredService<ShellViewModel>();
         Services.GetRequiredService<INavigatorAccessor>().Navigator = shell;
         _mainWindow = new MainWindow(shell, Services.GetRequiredService<LayoutStore>(), Services.GetRequiredService<IDialogService>(), Services.GetRequiredService<IRuntimeClient>());
+        var locker = Services.GetRequiredService<SessionLockService>();
         shell.LogoutRequested += async (_, _) =>
         {
+            locker.Detach();
             _mainWindow.CloseForLogout();
             await ShowLoginAsync();
         };
+        locker.SwitchUserRequested -= OnSwitchUserRequested;
+        locker.SwitchUserRequested += OnSwitchUserRequested;
+        _ = locker.StartAsync(_mainWindow);
         _mainWindow.ExitRequested += async (_, _) => await ShutdownAsync(0);
         MainWindow = _mainWindow;
         _mainWindow.Show();
         shell.Start();
         return _mainWindow;
+    }
+
+    private async void OnSwitchUserRequested(object? sender, EventArgs e)
+    {
+        await Services.GetRequiredService<AuthService>().LogoutAsync();
+        Services.GetRequiredService<SessionLockService>().Detach();
+        _mainWindow?.CloseForLogout();
+        await ShowLoginAsync();
     }
 
     internal async Task ShutdownAsync(int exitCode)

@@ -1,0 +1,104 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Dialogs.Alarms.AlarmEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,16,14" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,18,8,8">
+        <StackPanel>
+            <TextBlock Text="ALARME" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Nome *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" MaxLength="120" ToolTip="Ex.: Temperatura alta do forno" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Tipo" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" />
+                </StackPanel>
+            </UniformGrid>
+            <StackPanel Style="{StaticResource Field}">
+                <TextBlock Text="Descrição" Style="{StaticResource Text.Label}" />
+                <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" />
+            </StackPanel>
+            <TextBlock Text="{Binding KindHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,-4,16,14" />
+
+            <TextBlock Text="CONDIÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,4,0,10" />
+            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesVariable, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Variável *" Style="{StaticResource Text.Label}" />
+                <ComboBox ItemsSource="{Binding VariableOptions}" SelectedValue="{Binding VariableId}" SelectedValuePath="Value" DisplayMemberPath="Text" IsTextSearchEnabled="True" />
+            </StackPanel>
+            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesDevice, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Dispositivo *" Style="{StaticResource Text.Label}" />
+                <ComboBox ItemsSource="{Binding DeviceOptions}" SelectedValue="{Binding DeviceId}" SelectedValuePath="Value" DisplayMemberPath="Text" />
+            </StackPanel>
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesLimit, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="{Binding LimitLabel}" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Limit, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding LimitHint}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" Visibility="{Binding IsDigital, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Alarme quando a variável estiver" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding DigitalStates}" SelectedItem="{Binding SelectedDigitalState}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesHysteresis, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Histerese" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Hysteresis, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Banda para normalizar: um alto em 900 com histerese 10 só normaliza abaixo de 890. Evita liga/desliga com o valor oscilando no limite." />
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock Text="{Binding LimitHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,-6,16,14"
+                       Visibility="{Binding UsesLimit, Converter={StaticResource BoolToVisibility}}" />
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Atraso para ativar (s)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding ActivationDelay, UpdateSourceTrigger=PropertyChanged}" ToolTip="A condição precisa durar este tempo para o alarme ativar (ignora picos rápidos)." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Atraso para normalizar (s)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding NormalizationDelay, UpdateSourceTrigger=PropertyChanged}" ToolTip="A condição precisa ter sumido por este tempo para o alarme normalizar." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Prioridade" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding Priorities}" SelectedItem="{Binding SelectedPriority}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                    <CheckBox Content="Exige reconhecimento do operador" IsChecked="{Binding RequiresAcknowledgement}" Margin="0,22,0,0"
+                              ToolTip="Sem reconhecimento, o alarme continua na lista mesmo depois de normalizar." />
+                </StackPanel>
+            </UniformGrid>
+            <CheckBox Content="Alarme habilitado" IsChecked="{Binding Enabled}" Margin="0,0,16,14" />
+
+            <TextBlock Text="NOTIFICAÇÃO POR E-MAIL" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+            <StackPanel Style="{StaticResource Field}">
+                <TextBlock Text="Grupo de notificação" Style="{StaticResource Text.Label}" />
+                <ComboBox ItemsSource="{Binding GroupOptions}" SelectedValue="{Binding GroupId}" SelectedValuePath="Value" DisplayMemberPath="Text" />
+            </StackPanel>
+            <UniformGrid Columns="2">
+                <CheckBox Content="Notificar a ativação" IsChecked="{Binding NotifyOnActivation}" Margin="0,0,16,12" />
+                <CheckBox Content="Notificar a normalização" IsChecked="{Binding NotifyOnNormalization}" Margin="0,0,16,12" />
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Repetir enquanto sem reconhecimento (min)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding RepeatMinutes, UpdateSourceTrigger=PropertyChanged}" ToolTip="0 = não repete." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Intervalo mínimo entre e-mails (min)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding MinIntervalMinutes, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Anti-repetição: se o alarme ativar de novo antes disso, o evento é registrado mas o e-mail não é reenviado." />
+                </StackPanel>
+            </UniformGrid>
+            <StackPanel Style="{StaticResource Field}">
+                <TextBlock Text="Assunto do e-mail" Style="{StaticResource Text.Label}" />
+                <TextBox Text="{Binding Subject, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" ToolTip="Vazio = [Prioridade] Nome do alarme – Ativado/Normalizado. Ex.: Alarme de temperatura alta - {DeviceName}" />
+            </StackPanel>
+            <StackPanel Style="{StaticResource Field}">
+                <TextBlock Text="Mensagem" Style="{StaticResource Text.Label}" />
+                <TextBox Text="{Binding Message, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxLength="2000"
+                         ToolTip="Aparece na lista de alarmes, no histórico e no início do e-mail." />
+                <TextBlock Text="{Binding FieldsHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,6,0,0" FontFamily="{StaticResource Font.Mono}" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -34,6 +34,10 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
     private readonly ConfigDatabase _database;
     private readonly ILogger<ShellViewModel> _logger;
     private readonly DispatcherTimer _timer;
+    private readonly IMqttRuntime _mqtt;
+    private readonly Mqtt.Poller _mqttPoller = new(TimeSpan.FromSeconds(2));
+    private readonly Mqtt.Poller _alarmPoller = new(TimeSpan.FromSeconds(2));
+    private readonly IAlarmRuntime _alarms;
     private int _tick;
     private bool _measuring;
 
@@ -49,8 +53,12 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         AppPaths paths,
         ConfigDatabase database,
         LogPanelViewModel logs,
+        IMqttRuntime mqtt,
+        IAlarmRuntime alarms,
         ILogger<ShellViewModel> logger)
     {
+        _mqtt = mqtt;
+        _alarms = alarms;
         _services = services;
         _runtime = runtime;
         _session = session;
@@ -79,6 +87,49 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
 
     public event EventHandler? LogoutRequested;
 
+    /// <summary>Resumo do broker interno na barra de status ("off", "running" ou "error" define a cor).</summary>
+    [ObservableProperty]
+    private string _mqttStatusText = "MQTT: consultando…";
+
+    [ObservableProperty]
+    private string _mqttStatusKind = "off";
+
+    /// <summary>Resumo dos alarmes na barra de status: "none", "active" (todos reconhecidos), "unacked" ou "critical".</summary>
+    [ObservableProperty]
+    private string _alarmStatusText = "Alarmes: consultando…";
+
+    [ObservableProperty]
+    private string _alarmStatusKind = "none";
+
+    private async Task RefreshAlarmStatusAsync()
+    {
+        var s = await _alarms.GetSummaryAsync();
+        AlarmStatusKind = s.Unacknowledged > 0
+            ? s.HighestUnacknowledged >= Core.Alarms.AlarmPriority.High ? "critical" : "unacked"
+            : s.Active > 0 ? "active" : "none";
+        AlarmStatusText = s.Active == 0 && s.Unacknowledged == 0
+            ? "Alarmes: nenhum ativo"
+            : s.Unacknowledged > 0 ? $"Alarmes: {s.Active} ativo(s) · {s.Unacknowledged} sem reconhecimento" : $"Alarmes: {s.Active} ativo(s)";
+        if (s.FailedNotifications > 0)
+        {
+            AlarmStatusText += $" · {s.FailedNotifications} e-mail(s) com falha";
+        }
+    }
+
+    [RelayCommand]
+    private void OpenAlarms() => Open("alarms");
+
+    private async Task RefreshMqttStatusAsync()
+    {
+        var status = await _mqtt.GetBrokerStatusAsync();
+        (MqttStatusKind, MqttStatusText) = status switch
+        {
+            { Running: true } => ("running", $"MQTT: {status.ListenAddress}:{status.Port} · {status.ConnectedClients} cliente(s)"),
+            { Enabled: false } => ("off", "MQTT: broker desligado"),
+            _ => ("error", "MQTT: broker parado (veja Broker MQTT)"),
+        };
+    }
+
     public IReadOnlyList<NavigationItem> NavigationItems { get; }
 
     public ObservableCollection<DocumentViewModel> Documents { get; } = [];
@@ -93,7 +144,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
 
     public string UserDisplayName => _session.Current?.FullName ?? string.Empty;
 
-    public string UserRoleText => _session.Current?.Role.DisplayName() ?? string.Empty;
+    public string UserRoleText => _session.Current?.ProfileName ?? string.Empty;
 
     public string UserInitials => string.Concat((_session.Current?.FullName ?? "?")
         .Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
@@ -197,6 +248,17 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         "monitoring" => _services.GetRequiredService<MonitoringViewModel>(),
         "diagnostics" => _services.GetRequiredService<DiagnosticsViewModel>(),
         "settings" => _services.GetRequiredService<SettingsViewModel>(),
+        "communication" => _services.GetRequiredService<Mqtt.CommunicationViewModel>(),
+        "mqtt" => _services.GetRequiredService<Mqtt.MqttBrokerViewModel>(),
+        "mqtt-explorer" => _services.GetRequiredService<Mqtt.MqttExplorerViewModel>(),
+        "database" => _services.GetRequiredService<Storage.DatabaseViewModel>(),
+        "history" => _services.GetRequiredService<History.HistoryViewModel>(),
+        "dashboards" => _services.GetRequiredService<Dashboards.DashboardsViewModel>(),
+        "users" => _services.GetRequiredService<Users.UsersViewModel>(),
+        "reports" => _services.GetRequiredService<Reports.ReportsViewModel>(),
+        "licensing" => _services.GetRequiredService<Licensing.LicensingViewModel>(),
+        "alarms" => _services.GetRequiredService<Alarms.AlarmsViewModel>(),
+        "notifications" => _services.GetRequiredService<Alarms.NotificationsViewModel>(),
         _ => NavigationCatalog.Find(key) is { } item ? new PlaceholderViewModel(item) : null,
     };
 
@@ -343,6 +405,22 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
     }
 
     [RelayCommand]
+    private void LockSession() => _services.GetRequiredService<Services.SessionLockService>().Lock();
+
+    [RelayCommand]
+    private async Task ChangePasswordAsync()
+    {
+        if (await _dialogs.EditAsync<Users.PasswordEditorViewModel>(vm =>
+            {
+                vm.Initialize(null);
+                return Task.CompletedTask;
+            }, 520, 480) is not null)
+        {
+            _dialogs.ShowInfo("Senha alterada", "Sua senha foi alterada. Use a nova senha no próximo login.");
+        }
+    }
+
+    [RelayCommand]
     private async Task LogoutAsync()
     {
         if (AcquisitionState != AcquisitionState.Stopped &&
@@ -431,6 +509,17 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
             ReadsPerSecondText = stats.ReadsPerSecond.ToString("N0", CultureInfo.CurrentCulture);
             _trend.Sample(stats);
         }
+
+        _alarmPoller.Tick(RefreshAlarmStatusAsync, _ =>
+        {
+            AlarmStatusKind = "none";
+            AlarmStatusText = "Alarmes: sem resposta do motor";
+        });
+        _mqttPoller.Tick(RefreshMqttStatusAsync, ex =>
+        {
+            MqttStatusKind = "error";
+            MqttStatusText = "MQTT: sem resposta do motor";
+        });
 
         try
         {

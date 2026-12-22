@@ -3,6 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:CodeControl.Desktop.ViewModels"
         xmlns:pages="clr-namespace:CodeControl.Desktop.Views.Pages"
+        xmlns:mqtt="clr-namespace:CodeControl.Desktop.ViewModels.Mqtt"
+        xmlns:users="clr-namespace:CodeControl.Desktop.ViewModels.Users"
+        xmlns:reports="clr-namespace:CodeControl.Desktop.ViewModels.Reports"
+        xmlns:licensing="clr-namespace:CodeControl.Desktop.ViewModels.Licensing"
+        xmlns:alarms="clr-namespace:CodeControl.Desktop.ViewModels.Alarms"
+        xmlns:dashboards="clr-namespace:CodeControl.Desktop.ViewModels.Dashboards"
+        xmlns:history="clr-namespace:CodeControl.Desktop.ViewModels.History"
+        xmlns:storage="clr-namespace:CodeControl.Desktop.ViewModels.Storage"
         Title="CodeControl DataHub"
         Width="1440" Height="900" MinWidth="1024" MinHeight="640"
         WindowStartupLocation="CenterScreen"
@@ -23,6 +31,17 @@
         <DataTemplate DataType="{x:Type vm:MonitoringViewModel}"><pages:MonitoringView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:DiagnosticsViewModel}"><pages:DiagnosticsView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><pages:SettingsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:CommunicationViewModel}"><pages:CommunicationView /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:DatabaseViewModel}"><pages:DatabaseView /></DataTemplate>
+        <DataTemplate DataType="{x:Type history:HistoryViewModel}"><pages:HistoryView /></DataTemplate>
+        <DataTemplate DataType="{x:Type dashboards:DashboardsViewModel}"><pages:DashboardsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type alarms:AlarmsViewModel}"><pages:AlarmsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type users:UsersViewModel}"><pages:UsersView /></DataTemplate>
+        <DataTemplate DataType="{x:Type reports:ReportsViewModel}"><pages:ReportsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type licensing:LicensingViewModel}"><pages:LicensingView /></DataTemplate>
+        <DataTemplate DataType="{x:Type alarms:NotificationsViewModel}"><pages:NotificationsView /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:MqttBrokerViewModel}"><pages:MqttBrokerView /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:MqttExplorerViewModel}"><pages:MqttExplorerView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}"><pages:PlaceholderView /></DataTemplate>
 
         <CollectionViewSource x:Key="NavigationGroups" Source="{Binding NavigationItems}">
@@ -193,6 +212,8 @@
                     <MenuItem Header="_Arquivo">
                         <MenuItem Header="Salvar área de trabalho" InputGestureText="Ctrl+S" Command="{Binding SaveWorkspaceCommand}" Icon="&#xE74E;" />
                         <Separator />
+                        <MenuItem Header="Alterar minha senha" Command="{Binding ChangePasswordCommand}" Icon="&#xE8D7;" />
+                        <MenuItem Header="Bloquear sessão" InputGestureText="Ctrl+Shift+L" Command="{Binding LockSessionCommand}" Icon="&#xE72E;" />
                         <MenuItem Header="Encerrar sessão" Command="{Binding LogoutCommand}" Icon="&#xE748;" />
                         <MenuItem Header="Sair" Click="OnExitClick" Icon="&#xE7E8;" />
                     </MenuItem>
@@ -453,10 +474,53 @@
                         <Ellipse x:Name="DbDot" Width="7" Height="7" Style="{StaticResource DatabaseDot}" VerticalAlignment="Center" />
                         <TextBlock Text="{Binding DatabaseText}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
                     </StackPanel>
-                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Broker e clientes MQTT chegam na etapa 4">
-                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Brush.Neutral}" VerticalAlignment="Center" />
-                        <TextBlock Text="MQTT: não configurado" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource Brush.TextMuted}" />
+                    <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Broker MQTT interno (detalhes em Conectividade → Broker MQTT)">
+                        <Ellipse Width="7" Height="7" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource Brush.Neutral}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MqttStatusKind}" Value="running">
+                                            <Setter Property="Fill" Value="{DynamicResource Brush.Success}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding MqttStatusKind}" Value="error">
+                                            <Setter Property="Fill" Value="{DynamicResource Brush.Danger}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding MqttStatusText}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
                     </StackPanel>
+                    <Button DockPanel.Dock="Left" Command="{Binding OpenAlarmsCommand}" ToolTip="Alarmes ativos (clique para abrir)" Cursor="Hand" Padding="0">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="Chip" CornerRadius="9" Padding="8,1" Margin="4,0,12,0" Background="Transparent">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="Bell" Text="&#xEA8F;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
+                                        <TextBlock x:Name="Label" Text="{Binding AlarmStatusText}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding AlarmStatusKind}" Value="active">
+                                        <Setter TargetName="Bell" Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding AlarmStatusKind}" Value="unacked">
+                                        <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.WarningSoft}" />
+                                        <Setter TargetName="Bell" Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding AlarmStatusKind}" Value="critical">
+                                        <Setter TargetName="Chip" Property="Background" Value="{DynamicResource Brush.Danger}" />
+                                        <Setter TargetName="Bell" Property="Foreground" Value="White" />
+                                        <Setter TargetName="Label" Property="Foreground" Value="White" />
+                                    </DataTrigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Label" Property="TextDecorations" Value="Underline" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
                     <StackPanel DockPanel.Dock="Left" Style="{StaticResource StatusItem}" ToolTip="Espaço usado pelo diretório de dados">
                         <TextBlock Text="&#xEDA2;" Style="{StaticResource Text.Icon}" FontSize="11" Foreground="{DynamicResource Brush.TextMuted}" />
                         <TextBlock Text="{Binding StorageText, StringFormat='Dados {0}'}" Margin="6,0,0,0" FontSize="11" VerticalAlignment="Center" />

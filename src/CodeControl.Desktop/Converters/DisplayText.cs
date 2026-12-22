@@ -1,6 +1,7 @@
 using CodeControl.Contracts;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Simulation;
+using CodeControl.Core.Storage;
 using CodeControl.Core.Users;
 using CodeControl.Core.Values;
 using CodeControl.Core.Variables;
@@ -66,6 +67,31 @@ public static class DisplayText
             LogSeverity.Warning => "Aviso",
             LogSeverity.Error => "Erro",
             _ => "Crítico",
+        },
+        StoragePolicy sp => sp switch
+        {
+            StoragePolicy.Periodic => "Periódica (a cada intervalo)",
+            StoragePolicy.OnChange => "Por alteração",
+            StoragePolicy.Deadband => "Por deadband (variação absoluta)",
+            StoragePolicy.Percent => "Por variação percentual",
+            StoragePolicy.Event => "Por evento (condição)",
+            StoragePolicy.Trigger => "Por gatilho (variável de disparo)",
+            _ => "Híbrida (alteração + intervalo máximo)",
+        },
+        ConditionOperator op => op switch
+        {
+            ConditionOperator.GreaterThan => "maior que (>)",
+            ConditionOperator.GreaterOrEqual => "maior ou igual (≥)",
+            ConditionOperator.LessThan => "menor que (<)",
+            ConditionOperator.LessOrEqual => "menor ou igual (≤)",
+            ConditionOperator.Equal => "igual (=)",
+            _ => "diferente (≠)",
+        },
+        TriggerEdge e => e switch
+        {
+            TriggerEdge.Rising => "Borda de subida (0 → 1)",
+            TriggerEdge.Falling => "Borda de descida (1 → 0)",
+            _ => "Qualquer mudança",
         },
         DataType d => d.ToString(),
         _ => value.ToString() ?? string.Empty,

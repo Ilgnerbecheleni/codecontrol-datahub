@@ -1,0 +1,101 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Dialogs.Storage.StorageTableEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,16,14" />
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="24,18,8,8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" MinHeight="160" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="TABELA" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
+            <UniformGrid Columns="3">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Nome *" Style="{StaticResource Text.Label}" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: Linha 1 - Energia" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Nome da tabela no banco *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding TableName, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                             ToolTip="Letras sem acento, números e _ (começando por letra). Ex.: Linha1_Energia" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Banco de destino" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding Destinations}" SelectedItem="{Binding SelectedDestination}" />
+                </StackPanel>
+            </UniformGrid>
+            <UniformGrid Columns="3">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Quando gravar uma linha" Style="{StaticResource Text.Label}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <RadioButton Content="A cada intervalo" IsChecked="{Binding UsesInterval}" GroupName="Mode" Margin="0,0,14,0" />
+                        <RadioButton Content="Por gatilho" IsChecked="{Binding UseTrigger}" GroupName="Mode" IsEnabled="{Binding HasTriggerVariables}"
+                                     ToolTip="Requer uma variável booleana cadastrada." />
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesInterval, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Intervalo (ms)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding IntervalMs, UpdateSourceTrigger=PropertyChanged}" ToolTip="As linhas ficam alinhadas ao relógio (ex.: 1000 ms grava em cada segundo cheio)." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" Visibility="{Binding UseTrigger, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Variável de disparo" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding TriggerVariables}" SelectedItem="{Binding SelectedTriggerVariable}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" Visibility="{Binding UseTrigger, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Borda" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding TriggerEdges}" SelectedItem="{Binding SelectedTriggerEdge}" />
+                </StackPanel>
+            </UniformGrid>
+            <UniformGrid Columns="3">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Leitura ausente ou inválida" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding MissingPolicies}" SelectedItem="{Binding SelectedMissingPolicy}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Idade máxima da leitura (ms)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding MaxAgeMs, UpdateSourceTrigger=PropertyChanged}" ToolTip="Leituras mais antigas que isso viram nulo (qualidade MISSING)." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                    <CheckBox Content="Colunas de qualidade (_Quality)" IsChecked="{Binding IncludeQualityColumns}" Margin="0,0,0,4" />
+                    <CheckBox Content="Tabela habilitada" IsChecked="{Binding Enabled}" Margin="0,4,0,8" />
+                </StackPanel>
+            </UniformGrid>
+            <DockPanel Margin="0,0,16,6">
+                <Button DockPanel.Dock="Right" Content="Nenhuma" Style="{StaticResource Button.Ghost}" Command="{Binding SelectNoneCommand}" />
+                <Button DockPanel.Dock="Right" Content="Todas" Style="{StaticResource Button.Ghost}" Command="{Binding SelectAllCommand}" Margin="0,0,4,0" />
+                <TextBlock Text="VARIÁVEIS (UMA COLUNA CADA)" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding SelectionText}" Style="{StaticResource Text.Caption}" Margin="12,0,0,0" VerticalAlignment="Center" />
+            </DockPanel>
+        </StackPanel>
+        <Border Grid.Row="1" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6" Margin="0,0,16,8">
+            <DataGrid ItemsSource="{Binding Columns}" BorderThickness="0" CanUserAddRows="False" CanUserDeleteRows="False" IsReadOnly="False" SelectionMode="Single">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="" Width="40">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="Dispositivo" Binding="{Binding Device}" Width="*" IsReadOnly="True" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTextColumn Header="Variável" Binding="{Binding VariableName}" Width="1.2*" IsReadOnly="True" ElementStyle="{StaticResource Cell.Text}" />
+                    <DataGridTextColumn Header="Tipo" Binding="{Binding DataType}" Width="Auto" IsReadOnly="True" ElementStyle="{StaticResource Cell.Muted}" />
+                    <DataGridTemplateColumn Header="Nome da coluna" Width="1.2*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBox Text="{Binding ColumnName, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" Margin="2" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+        <TextBlock Grid.Row="2" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,4"
+                   Text="Salvar guarda só a definição. A tabela é criada (ou recebe colunas novas) em Banco de dados › Verificar estrutura, depois que você revisar os comandos. Colunas existentes nunca são alteradas nem removidas." />
+    </Grid>
+</UserControl>

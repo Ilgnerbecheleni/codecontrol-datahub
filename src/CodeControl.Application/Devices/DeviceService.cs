@@ -25,7 +25,8 @@ public sealed partial class DeviceService(
     IUserSession session,
     IConfigurationChangeNotifier notifier,
     TimeProvider clock,
-    ILogger<DeviceService> logger)
+    ILogger<DeviceService> logger,
+    Core.Licensing.ILicenseProvider? licenses = null)
 {
     public Task<IReadOnlyList<Device>> ListAsync(CancellationToken ct = default) => devices.ListAsync(ct);
 
@@ -38,6 +39,16 @@ public sealed partial class DeviceService(
         if (auth.IsFailure)
         {
             return Result<Device>.Failure(auth.Errors);
+        }
+
+        if (await Licensing.LicenseGuard.CapacityAsync(licenses, device.Enabled ? 1 : 0, 0, ct) is { } licenseError)
+        {
+            return Result<Device>.Failure(licenseError);
+        }
+
+        if (await (device.Protocol == ProtocolType.Calculated ? Licensing.LicenseGuard.FeatureAsync(licenses, Core.Licensing.LicenseFeature.CalculatedVariables, ct) : Task.FromResult<Error?>(null)) is { } featureError)
+        {
+            return Result<Device>.Failure(featureError);
         }
 
         Normalize(device);
@@ -122,6 +133,23 @@ public sealed partial class DeviceService(
         if (device is null)
         {
             return Error.NotFound("device.notFound", "Dispositivo não encontrado.");
+        }
+
+        // Variáveis deste dispositivo usadas em expressões de OUTROS dispositivos calculados.
+        var own = (await variables.ListByDeviceAsync(id, ct)).ToList();
+        var others = (await variables.ListAsync(ct)).Where(v => v.DeviceId != id).ToList();
+        var deviceNames = (await devices.ListAsync(ct)).ToDictionary(d => d.Id);
+        var catalog = new Core.Calculations.CalculatedReferences(others.Concat(own).Where(v => deviceNames.ContainsKey(v.DeviceId)).Select(v =>
+            new Core.Calculations.ReferenceCandidate(v.Id, deviceNames[v.DeviceId].Name, v.Name, deviceNames[v.DeviceId].Protocol == ProtocolType.Calculated ? v.Address ?? string.Empty : null)));
+        var ownIds = own.Select(v => v.Id).ToHashSet();
+        var dependents = catalog.Candidates
+            .Where(c => c.IsCalculated && !ownIds.Contains(c.VariableId) && Core.Calculations.CalculatedExpression.TryParse(c.Expression, out var e, out _)
+                && e!.References.Any(r => catalog.Resolve(r).Variable is { } target && ownIds.Contains(target.VariableId)))
+            .Select(c => c.FullName)
+            .ToList();
+        if (dependents.Count > 0)
+        {
+            return Error.Conflict("Device", $"Variáveis de \"{device.Name}\" são usadas nas calculadas {string.Join(", ", dependents)}. Ajuste essas expressões antes de excluir.");
         }
 
         await devices.DeleteAsync(id, ct);

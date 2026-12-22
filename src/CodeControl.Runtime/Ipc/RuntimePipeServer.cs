@@ -44,6 +44,7 @@ public sealed partial class RuntimePipeServer(
 {
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private readonly ILogFeed? _logFeed = services.GetService<ILogFeed>();
+    private readonly PipeAuthorizer _authorizer = new(services.GetService<IUserRepository>(), services.GetService<IUserGroupRepository>(), services.GetService<TimeProvider>() ?? TimeProvider.System);
     private int _activeClients;
 
     public int ActiveClients => Volatile.Read(ref _activeClients);
@@ -169,6 +170,12 @@ public sealed partial class RuntimePipeServer(
 
         try
         {
+            if (await _authorizer.CheckAsync(request, ct).ConfigureAwait(false) is { } denied)
+            {
+                LogDenied(logger, request.Command.ToString(), request.User ?? "?", osUser);
+                return new RuntimeResponse(request.Id, false, denied);
+            }
+
             switch (request.Command)
             {
                 case RuntimeCommand.Hello:
@@ -196,6 +203,71 @@ public sealed partial class RuntimePipeServer(
                 case RuntimeCommand.Write when request.VariableId is { } variableId && request.Value is { } value:
                     LogCommand(logger, "escrever", request.User ?? "?", osUser);
                     return new RuntimeResponse(request.Id, true, Write: await engine.WriteValueAsync(variableId, value, $"{request.User ?? "?"} (Windows: {osUser})", ct).ConfigureAwait(false));
+                case RuntimeCommand.Mqtt when request.Mqtt is { } mqttRequest:
+                    if (services.GetService<IMqttRuntime>() is not { } mqtt)
+                    {
+                        return new RuntimeResponse(request.Id, false, "O módulo MQTT não está instalado neste serviço.");
+                    }
+
+                    if (mqttRequest.Operation is MqttOperation.Publish or MqttOperation.DisconnectClient)
+                    {
+                        LogCommand(logger, mqttRequest.Operation == MqttOperation.Publish ? "publicar MQTT" : "desconectar cliente MQTT", request.User ?? "?", osUser);
+                    }
+
+                    return new RuntimeResponse(request.Id, true, Mqtt: await MqttRequestDispatcher.DispatchAsync(mqtt, mqttRequest, $"{request.User ?? "?"} (Windows: {osUser})", ct).ConfigureAwait(false));
+                case RuntimeCommand.Storage when request.Storage is { } storageRequest:
+                    if (services.GetService<IStorageRuntime>() is not { } storage)
+                    {
+                        return new RuntimeResponse(request.Id, false, "O módulo de armazenamento não está instalado neste serviço.");
+                    }
+
+                    if (storageRequest.Operation is StorageOperation.ApplyStructure or StorageOperation.Cleanup or StorageOperation.Compact)
+                    {
+                        LogCommand(logger, storageRequest.Operation switch { StorageOperation.ApplyStructure => "aplicar estrutura de banco", StorageOperation.Cleanup => "limpar histórico", _ => "compactar histórico" }, request.User ?? "?", osUser);
+                    }
+
+                    return new RuntimeResponse(request.Id, true, Storage: await StorageRequestDispatcher.DispatchAsync(storage, storageRequest, $"{request.User ?? "?"} (Windows: {osUser})", ct).ConfigureAwait(false));
+                case RuntimeCommand.Alarms when request.Alarms is { } alarmRequest:
+                    if (services.GetService<IAlarmRuntime>() is not { } alarms)
+                    {
+                        return new RuntimeResponse(request.Id, false, "O módulo de alarmes não está instalado neste serviço.");
+                    }
+
+                    if (alarmRequest.Operation is AlarmOperation.Acknowledge or AlarmOperation.TestEmail or AlarmOperation.RetryNotifications)
+                    {
+                        LogCommand(logger, alarmRequest.Operation switch { AlarmOperation.Acknowledge => "reconhecer alarme", AlarmOperation.TestEmail => "enviar e-mail de teste", _ => "reenviar notificações" }, request.User ?? "?", osUser);
+                    }
+
+                    // No reconhecimento fica o nome do usuário da interface (é o que aparece no histórico de alarmes).
+                    var alarmUser = alarmRequest.Operation == AlarmOperation.Acknowledge ? request.User ?? osUser : $"{request.User ?? "?"} (Windows: {osUser})";
+                    return new RuntimeResponse(request.Id, true, Alarms: await AlarmRequestDispatcher.DispatchAsync(alarms, alarmRequest, alarmUser, ct).ConfigureAwait(false));
+                case RuntimeCommand.License when request.License is { } licenseRequest:
+                    var licenses = services.GetRequiredService<Core.Licensing.ILicenseProvider>();
+                    if (licenseRequest.Operation == LicenseOperation.Activate)
+                    {
+                        LogCommand(logger, "ativar licença", request.User ?? "?", osUser);
+                        var activation = await licenses.ActivateAsync(licenseRequest.LicenseText ?? string.Empty, request.User ?? osUser, ct).ConfigureAwait(false);
+                        if (activation.Success)
+                        {
+                            await engine.ReloadConfigurationAsync(ct).ConfigureAwait(false);
+                        }
+
+                        return new RuntimeResponse(request.Id, true, License: new LicenseResponse(activation.Status, activation.Success, activation.Message));
+                    }
+
+                    return new RuntimeResponse(request.Id, true, License: new LicenseResponse(await licenses.GetStatusAsync(ct).ConfigureAwait(false)));
+                case RuntimeCommand.Reports when request.Reports is { } reportRequest:
+                    if (services.GetService<IReportRuntime>() is not { } reports)
+                    {
+                        return new RuntimeResponse(request.Id, false, "O módulo de relatórios não está instalado neste serviço.");
+                    }
+
+                    if (reportRequest.Operation == ReportOperation.RunNow)
+                    {
+                        LogCommand(logger, "gerar relatório", request.User ?? "?", osUser);
+                    }
+
+                    return new RuntimeResponse(request.Id, true, Reports: await ReportRequestDispatcher.DispatchAsync(reports, reportRequest, request.User ?? osUser, ct).ConfigureAwait(false));
                 case RuntimeCommand.TestConnection when request.DeviceId is { } id:
                     return new RuntimeResponse(request.Id, true, Test: await engine.TestConnectionAsync(id, ct).ConfigureAwait(false));
                 default:
@@ -287,4 +359,7 @@ public sealed partial class RuntimePipeServer(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Falha ao executar o comando {Command}.")]
     private static partial void LogCommandFailed(ILogger logger, Exception ex, string command);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Comando '{Command}' recusado: usuário '{User}' (Windows: {OsUser}) sem permissão.")]
+    private static partial void LogDenied(ILogger logger, string command, string user, string osUser);
 }

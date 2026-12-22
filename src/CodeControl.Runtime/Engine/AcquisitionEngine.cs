@@ -27,9 +27,12 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
     private readonly RuntimeOptions _options;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger _logger;
+    private readonly Core.Licensing.ILicenseProvider? _licenses;
+    private string? _lastLicenseNote;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly ConcurrentDictionary<Guid, CacheEntry> _cache = new();
     private readonly Dictionary<Guid, DeviceWorker> _workers = [];
+    private readonly IAcquisitionSampleSink[] _sinks;
 
     private volatile ConfigurationView _config = ConfigurationView.Empty;
     private Channel<AcquiredSample>? _channel;
@@ -50,8 +53,12 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
         IProtocolDriverRegistry drivers,
         TimeProvider clock,
         RuntimeOptions options,
-        ILoggerFactory loggerFactory)
+        ILoggerFactory loggerFactory,
+        IEnumerable<IAcquisitionSampleSink>? sinks = null,
+        Core.Licensing.ILicenseProvider? licenses = null)
     {
+        _licenses = licenses;
+        _sinks = sinks?.ToArray() ?? [];
         _devices = devices;
         _variables = variables;
         _drivers = drivers;
@@ -63,6 +70,9 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
     }
 
     public event EventHandler<AcquisitionStateChangedEventArgs>? StateChanged;
+
+    /// <summary>Disparado depois de cada recarga do cadastro (módulos como o MQTT releem a sua configuração).</summary>
+    public event EventHandler? ConfigurationReloaded;
 
     public AcquisitionState State => _state;
 
@@ -240,7 +250,12 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
         {
             _gate.Release();
         }
+
+        ConfigurationReloaded?.Invoke(this, EventArgs.Empty);
     }
+
+    /// <summary>Cadastro carregado no motor (variáveis com o dispositivo), usado pelas variáveis calculadas.</summary>
+    public IReadOnlyList<(Variable Variable, Device Device)> ConfiguredVariables => _config.Variables;
 
     public IReadOnlyList<VariableSnapshot> GetVariableSnapshots()
     {
@@ -423,8 +438,80 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
     {
         var devices = await _devices.ListAsync(ct).ConfigureAwait(false);
         var variables = await _variables.ListAsync(ct).ConfigureAwait(false);
+        await ApplyLicenseLimitsAsync(devices, variables, ct).ConfigureAwait(false);
         return ConfigurationView.Create(devices, variables);
     }
+
+    /// <summary>
+    /// Limites da licença (seção 30): o que passar do limite fica desabilitado só no motor (o cadastro não muda),
+    /// mantendo os mais antigos. Falha ao consultar a licença nunca para a aquisição.
+    /// </summary>
+    private async Task ApplyLicenseLimitsAsync(IReadOnlyList<Device> devices, IReadOnlyList<Variable> variables, CancellationToken ct)
+    {
+        if (_licenses is null)
+        {
+            return;
+        }
+
+        Core.Licensing.LicenseLimits limits;
+        try
+        {
+            limits = (await _licenses.GetStatusAsync(ct).ConfigureAwait(false)).Limits;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.Cryptography.CryptographicException)
+        {
+            LogLicenseUnavailable(_logger, ex.Message);
+            return;
+        }
+
+        var notes = new List<string>();
+        if (!limits.Has(Core.Licensing.LicenseFeature.CalculatedVariables))
+        {
+            foreach (var d in devices.Where(d => d.Enabled && d.Protocol == ProtocolType.Calculated))
+            {
+                d.Enabled = false;
+                notes.Add($"dispositivo de cálculo '{d.Name}' (variáveis calculadas não fazem parte da edição)");
+            }
+        }
+
+        if (limits.MaxDevices is { } maxDevices)
+        {
+            foreach (var d in devices.Where(d => d.Enabled).OrderBy(d => d.CreatedAt).Skip(maxDevices))
+            {
+                d.Enabled = false;
+                notes.Add($"dispositivo '{d.Name}'");
+            }
+        }
+
+        var enabledDevices = devices.Where(d => d.Enabled).Select(d => d.Id).ToHashSet();
+        if (limits.MaxVariables is { } maxVariables)
+        {
+            var over = variables.Where(v => v.Enabled && enabledDevices.Contains(v.DeviceId)).OrderBy(v => v.CreatedAt).Skip(maxVariables).ToList();
+            foreach (var v in over)
+            {
+                v.Enabled = false;
+            }
+
+            if (over.Count > 0)
+            {
+                notes.Add($"{over.Count} variável(is) além de {maxVariables}");
+            }
+        }
+
+        var note = notes.Count == 0 ? null : string.Join("; ", notes);
+        if (note is not null && note != _lastLicenseNote)
+        {
+            LogLicenseLimited(_logger, note);
+        }
+
+        _lastLicenseNote = note;
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Limite da licença: fora da aquisição (o cadastro e o histórico continuam): {Items}.")]
+    private static partial void LogLicenseLimited(ILogger logger, string items);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Não foi possível consultar a licença; a aquisição segue sem limites: {Error}")]
+    private static partial void LogLicenseUnavailable(ILogger logger, string error);
 
     private void PruneCache()
     {
@@ -483,6 +570,19 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
                 sample.VariableId,
                 _ => CacheEntry.From(sample),
                 (_, existing) => existing.Update(sample));
+
+            foreach (var sink in _sinks)
+            {
+                try
+                {
+                    sink.OnSample(in sample);
+                }
+                catch (Exception ex)
+                {
+                    // Contrato violado por um destino: registra e segue, a aquisição não para por causa dele.
+                    LogSinkFailed(_logger, ex, sink.GetType().Name);
+                }
+            }
         }
     }
 
@@ -492,8 +592,26 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
         StateChanged?.Invoke(this, new AcquisitionStateChangedEventArgs(state));
     }
 
+    /// <summary>
+    /// Identifica o que a aquisição usa. Campos só de armazenamento ficam de fora: mudar a política de histórico
+    /// não reinicia a comunicação com o equipamento.
+    /// </summary>
     private static string Fingerprint(Device device, IReadOnlyList<Variable> variables) =>
-        JsonSerializer.Serialize(new { device, variables }, FingerprintJson);
+        JsonSerializer.Serialize(
+            new
+            {
+                device,
+                variables = variables.Select(v => new
+                {
+                    v.Id, v.Name, v.DataType, v.Address, v.Decimals, v.AcquisitionIntervalMs, v.ScalingMode, v.Factor, v.Offset,
+                    v.RawMin, v.RawMax, v.EngineeringMin, v.EngineeringMax, v.StaleTimeoutMs, v.Enabled, v.AllowWrite,
+                    v.ProtocolSettingsJson, v.Simulation, v.MinValue, v.MaxValue,
+                }),
+            },
+            FingerprintJson);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Destino de amostras {Sink} falhou ao receber uma amostra.")]
+    private static partial void LogSinkFailed(ILogger logger, Exception exception, string sink);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Aquisição iniciada com {WorkerCount} dispositivo(s) habilitado(s).")]
     private static partial void LogStarted(ILogger logger, int workerCount);

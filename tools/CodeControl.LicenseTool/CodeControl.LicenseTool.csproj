@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Ferramenta do emissor de licenças (etapa 9). NÃO faz parte do produto instalado: é ela que usa a chave
+    privada, que fica só no computador de quem vende o produto (nunca no repositório nem no executável).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>CodeControl.LicenseTool</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CodeControl.Infrastructure\CodeControl.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

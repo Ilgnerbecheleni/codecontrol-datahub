@@ -1,9 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Reservado para a etapa 4. Mantido vazio de propósito: nenhuma dependência é adicionada antes de ser usada. -->
+  <!--
+    MQTT (etapa 4): broker integrado, conexões com brokers externos, driver de leitura (tópicos e JSON),
+    MQTT Explorer e republicação (gateway). Biblioteca: MQTTnet 5.2 (MIT, .NET Foundation) — cliente e servidor.
+  -->
   <ItemGroup>
     <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
     <ProjectReference Include="..\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" Version="5.2.0.1603" />
+    <PackageReference Include="MQTTnet.Server" Version="5.2.0.1603" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CodeControl.UnitTests" />
+    <InternalsVisibleTo Include="CodeControl.IntegrationTests" />
   </ItemGroup>
 
 </Project>

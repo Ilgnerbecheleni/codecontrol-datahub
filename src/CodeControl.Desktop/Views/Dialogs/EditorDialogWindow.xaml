@@ -1,0 +1,78 @@
+<Window x:Class="CodeControl.Desktop.Views.Dialogs.EditorDialogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:mqtt="clr-namespace:CodeControl.Desktop.ViewModels.Mqtt"
+        xmlns:editors="clr-namespace:CodeControl.Desktop.Views.Dialogs.Mqtt"
+        xmlns:storage="clr-namespace:CodeControl.Desktop.ViewModels.Storage"
+        xmlns:storageViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Storage"
+        xmlns:alarms="clr-namespace:CodeControl.Desktop.ViewModels.Alarms"
+        xmlns:alarmViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Alarms"
+        xmlns:users="clr-namespace:CodeControl.Desktop.ViewModels.Users"
+        xmlns:userViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Users"
+        xmlns:reports="clr-namespace:CodeControl.Desktop.ViewModels.Reports"
+        xmlns:reportViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Reports"
+        Title="{Binding WindowTitle}" Width="720" Height="680" MinWidth="520" MinHeight="420" ResizeMode="CanResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Panel}" Foreground="{DynamicResource Brush.Text}"
+        FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True">
+    <!-- Moldura única dos editores: o conteúdo é escolhido pelo tipo do view model (como as abas da janela principal). -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="5" GlassFrameThickness="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <DataTemplate DataType="{x:Type mqtt:MqttConnectionEditorViewModel}"><editors:MqttConnectionEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:MqttPublicationEditorViewModel}"><editors:MqttPublicationEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:MqttBrokerUserEditorViewModel}"><editors:MqttBrokerUserEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type mqtt:MqttImportViewModel}"><editors:MqttImportEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:ExternalDatabaseEditorViewModel}"><storageViews:ExternalDatabaseEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:StorageTableEditorViewModel}"><storageViews:StorageTableEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:StructurePlanViewModel}"><storageViews:StructurePlanView /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:TableBrowserViewModel}"><storageViews:TableBrowserView /></DataTemplate>
+        <DataTemplate DataType="{x:Type alarms:AlarmEditorViewModel}"><alarmViews:AlarmEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type alarms:NotificationGroupEditorViewModel}"><alarmViews:NotificationGroupEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type users:UserEditorViewModel}"><userViews:UserEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type users:UserGroupEditorViewModel}"><userViews:UserGroupEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type users:PasswordEditorViewModel}"><userViews:PasswordEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type reports:ReportEditorViewModel}"><reportViews:ReportEditor /></DataTemplate>
+    </Window.Resources>
+    <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="52" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <DockPanel Background="{DynamicResource Brush.Surface}" LastChildFill="False">
+                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Margin="18,0,12,0" Background="{DynamicResource Brush.AccentSoft}">
+                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Accent}" />
+                </Border>
+                <TextBlock DockPanel.Dock="Left" Text="{Binding WindowTitle}" Style="{StaticResource Text.Section}" FontSize="15" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.CaptionClose}" Height="52" Content="&#xE8BB;" Command="{Binding CancelCommand}"
+                        WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Fechar" />
+            </DockPanel>
+
+            <Border Grid.Row="1" Style="{StaticResource Border.ErrorBanner}" Margin="24,16,24,0" Visibility="{Binding Errors.Count, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel>
+                    <TextBlock Text="Corrija os itens abaixo:" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding Errors}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <ContentControl x:Name="Body" Grid.Row="2" Content="{Binding}" Focusable="False" />
+
+            <Border Grid.Row="3" Background="{DynamicResource Brush.Surface}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="0,1,0,0" Padding="24,12">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancelar" MinWidth="100" Margin="0,0,8,0" IsCancel="True" Command="{Binding CancelCommand}" />
+                    <Button Content="{Binding SaveText}" MinWidth="140" Style="{StaticResource Button.Primary}" IsDefault="True" Command="{Binding SaveCommand}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CodeControl.Application.Devices;
+using CodeControl.Application.Storage;
 using CodeControl.Application.Variables;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Modbus;
+using CodeControl.Core.Mqtt;
 using CodeControl.Core.Simulation;
 using CodeControl.Core.Variables;
 using CodeControl.Desktop.Converters;
@@ -17,7 +19,7 @@ public sealed record DeviceOption(Guid Id, string Name, ProtocolType Protocol)
     public override string ToString() => Name;
 }
 
-public sealed partial class VariableEditorViewModel(VariableService variables, DeviceService devices) : ObservableObject
+public sealed partial class VariableEditorViewModel(VariableService variables, DeviceService devices, StorageConfigurationService storage) : ObservableObject
 {
     private Variable? _original;
 
@@ -45,7 +47,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private bool _isNew = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint))]
+    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsRockwell), nameof(IsFieldDevice), nameof(WriteNote), nameof(IsMqtt), nameof(IsCalculated), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint), nameof(AddressLabel), nameof(MqttPreview))]
     private DeviceOption? _selectedDevice;
 
     [ObservableProperty]
@@ -58,12 +60,99 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private string? _group;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNumeric), nameof(Preview), nameof(AddressInfo), nameof(AddressIsValid))]
+    [NotifyPropertyChangedFor(nameof(IsNumeric), nameof(Preview), nameof(AddressInfo), nameof(AddressIsValid), nameof(MqttPreview))]
     private Option<DataType>? _selectedDataType;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AddressInfo), nameof(AddressIsValid))]
+    [NotifyPropertyChangedFor(nameof(AddressInfo), nameof(AddressIsValid), nameof(EffectiveAddress))]
     private string? _address;
+
+    /// <summary>
+    /// Tipo de registrador Modbus, com o código da função de leitura na frente (pedido do usuário). Com ele, o campo de
+    /// endereço aceita só o número da tabela do fabricante. Valor nulo = numeração Modicon (40001, 30001...).
+    /// </summary>
+    public IReadOnlyList<Option<ModbusArea?>> ModbusAreas { get; } =
+    [
+        new(ModbusArea.HoldingRegister, "03 - Holding Register"),
+        new(ModbusArea.InputRegister, "04 - Input Register"),
+        new(ModbusArea.Coil, "01 - Coil"),
+        new(ModbusArea.DiscreteInput, "02 - Discrete Input"),
+        new(null, "Numeração Modicon (40001, 30001...)"),
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddressInfo), nameof(AddressIsValid), nameof(EffectiveAddress), nameof(AddressHint))]
+    private Option<ModbusArea?>? _selectedModbusArea;
+
+    /// <summary>Endereço que será gravado: no Modbus, tipo de registrador + número; nos demais protocolos, o texto digitado.</summary>
+    public string? EffectiveAddress => IsModbus
+        ? ModbusAddress.Compose(SelectedModbusArea is null ? ModbusArea.HoldingRegister : SelectedModbusArea.Value, Address)
+        : Address;
+
+    // ---------- MQTT (seção 13) ----------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MqttPreview))]
+    private string? _jsonPath;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MqttPreview))]
+    private string? _timestampPath;
+
+    [ObservableProperty]
+    private bool _ignoreMissingField;
+
+    [ObservableProperty]
+    private string? _maxMessageAgeMs;
+
+    [ObservableProperty]
+    private string? _writeTopic;
+
+    [ObservableProperty]
+    private bool _writeRetain;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MqttPreview))]
+    private string _samplePayload = "{\"temperatura\": 23.5, \"energia\": {\"ativa\": 1520.4}, \"ts\": \"2026-01-01T12:00:00Z\"}";
+
+    public bool IsMqtt => SelectedDevice?.Protocol == ProtocolType.Mqtt;
+
+    public string AddressLabel => IsMqtt ? "Tópico *" : IsCalculated ? "Expressão *" : IsModbus ? "Número do registrador *" : "Endereço";
+
+    /// <summary>Resultado do decodificador do driver aplicado ao payload de exemplo: o mesmo código da aquisição.</summary>
+    public string MqttPreview
+    {
+        get
+        {
+            if (!IsMqtt)
+            {
+                return string.Empty;
+            }
+
+            if (!string.IsNullOrWhiteSpace(JsonPath) && !Core.Mqtt.JsonPath.TryParse(JsonPath, out _, out var pathError))
+            {
+                return $"Caminho inválido: {pathError}";
+            }
+
+            using var payload = MqttPayload.Parse(SamplePayload ?? string.Empty);
+            var settings = new MqttVariableSettings { JsonPath = JsonPath, TimestampPath = TimestampPath };
+            var result = MqttPayloadDecoder.Extract(payload, settings, SelectedDataType?.Value ?? DataType.Float64);
+            if (result.Missing)
+            {
+                return "Campo ausente neste payload" + (IgnoreMissingField ? " (a variável mantém o último valor)." : " (a variável fica BAD).");
+            }
+
+            if (!result.Success)
+            {
+                return $"Erro: {result.Error}";
+            }
+
+            var value = PublicationPayload.ValueText(result.Value);
+            return result.SourceTimestamp is { } ts
+                ? $"Valor lido: {value}  ·  horário de origem {ts.ToLocalTime():dd/MM/yyyy HH:mm:ss}"
+                : $"Valor lido: {value}";
+        }
+    }
 
     [ObservableProperty]
     private bool _allowWrite;
@@ -147,23 +236,112 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
 
     public bool IsSimulator => SelectedDevice?.Protocol == ProtocolType.Simulator;
 
+    public bool IsCalculated => SelectedDevice?.Protocol == ProtocolType.Calculated;
+
+    public static string FunctionsHelp => "Operadores: + − * / % ^ · comparações < <= > >= = <> · lógicos e, ou, não (ou &&, ||, !). " +
+        "Funções: se(cond; a; b), min, max, media, soma, abs, arred(x; casas), raiz, pot, piso, teto, limitar(x; mín; máx), " +
+        "contador(cond) e horimetro(cond). Decimal com ponto (0.5); argumentos separados por ; ou ,.";
+
+    public ObservableCollection<string> ReferenceOptions { get; } = [];
+
+    [ObservableProperty]
+    private string? _expressionStatus;
+
+    [ObservableProperty]
+    private bool _expressionValid;
+
+    partial void OnAddressChanged(string? value)
+    {
+        if (!IsCalculated)
+        {
+            return;
+        }
+
+        ExpressionValid = Core.Calculations.CalculatedExpression.TryParse(value, out var parsed, out var error);
+        ExpressionStatus = ExpressionValid
+            ? parsed!.References.Count == 0 ? "Sintaxe correta (sem variáveis: valor constante)." : $"Sintaxe correta · usa {string.Join(", ", parsed.References.Select(r => "[" + r + "]"))}. Clique em Verificar para conferir os nomes."
+            : error;
+    }
+
+    /// <summary>Confere nomes, ciclos e dependências com o cadastro atual (sem salvar).</summary>
+    [RelayCommand]
+    private async Task CheckExpressionAsync()
+    {
+        var problems = await variables.CheckExpressionAsync(_original?.Id ?? Guid.Empty, Address);
+        ExpressionValid = problems.Count == 0;
+        ExpressionStatus = ExpressionValid ? "Expressão válida: todas as variáveis existem e não há referência circular." : string.Join(" ", problems);
+    }
+
+    /// <summary>Acrescenta a referência escolhida ao fim da expressão.</summary>
+    [RelayCommand]
+    private void InsertReference(string? reference)
+    {
+        if (!string.IsNullOrEmpty(reference))
+        {
+            Address = string.IsNullOrWhiteSpace(Address) ? reference : Address.TrimEnd() + " " + reference;
+        }
+    }
+
+    private async Task LoadReferenceOptionsAsync()
+    {
+        ReferenceOptions.Clear();
+        var candidates = await variables.ReferenceCandidatesAsync();
+        var duplicated = candidates.GroupBy(c => c.VariableName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in candidates.Where(c => c.VariableId != _original?.Id).OrderBy(c => c.DeviceName, StringComparer.CurrentCulture).ThenBy(c => c.VariableName, StringComparer.CurrentCulture))
+        {
+            ReferenceOptions.Add(duplicated.Contains(c.VariableName) ? $"[{c.FullName}]" : $"[{c.VariableName}]");
+        }
+    }
+
     public bool IsModbus => SelectedDevice?.Protocol.IsModbus() == true;
 
+    public bool IsRockwell => SelectedDevice?.Protocol == ProtocolType.EtherNetIp;
+
+    /// <summary>Protocolos de campo com endereço interpretado e escrita opcional (Modbus e EtherNet/IP).</summary>
+    public bool IsFieldDevice => IsModbus || IsRockwell;
+
+    public string WriteNote => "Toda variável nasce somente leitura. Com a escrita liberada, usuários com permissão podem gravar valores (com confirmação e registro na auditoria). "
+        + (IsRockwell ? "No CLP, a tag precisa permitir escrita externa (External Access = Read/Write); bits de inteiro são só leitura." : "Só bobinas e registradores de retenção aceitam escrita.");
+
     public string AddressHint => IsModbus
-        ? "Ex.: HR:100, IR:0, CO:5, DI:2 ou 40101 (Modicon). Sufixos: .3 (bit), #10 (texto com 10 registradores), @CDAB (ordem de bytes)."
-        : "Opcional no simulador; obrigatório para MQTT.";
+        ? SelectedModbusArea is { Value: null }
+            ? "Número Modicon como no manual: 40001 = primeiro holding register, 30001 = primeiro input register. Sufixos opcionais: .3 (bit), #10 (texto), @CDAB (ordem de bytes)."
+            : "Digite só o número do registrador, como na tabela do fabricante (começa em 0). Se a leitura vier deslocada, o manual conta a partir de 1: use o número menos 1. Sufixos opcionais: .3 (bit), #10 (texto), @CDAB (ordem de bytes)."
+        : IsRockwell ? "Nome da tag: Velocidade, Contagem[3], Motor.Corrente, Program:Principal.Nivel ou bit de inteiro Status.5."
+        : IsMqtt ? "Tópico assinado, ex.: fabrica/linha1/sensor1. Curingas: + (um nível) e # (vários níveis, só no final)."
+        : IsCalculated ? "Ex.: [Tensão L1] * [Corrente L1] / 1000 · media([Temp 1]; [Temp 2]) · se([Nível] < 20; 1; 0). Variáveis entre colchetes: [Nome] ou [Dispositivo/Nome]."
+        : "Opcional no simulador.";
 
     /// <summary>Interpretação do endereço Modbus, atualizada enquanto o usuário digita.</summary>
     public string? AddressInfo
     {
         get
         {
-            if (!IsModbus || string.IsNullOrWhiteSpace(Address))
+            if (string.IsNullOrWhiteSpace(Address))
             {
                 return null;
             }
 
-            if (!ModbusAddress.TryParse(Address, out var parsed, out var error))
+            if (IsRockwell)
+            {
+                if (!Core.Rockwell.RockwellTagAddress.TryParse(Address, out var tag, out var tagError))
+                {
+                    return tagError;
+                }
+
+                var tagType = SelectedDataType?.Value ?? DataType.Float32;
+                var tagProblem = tag.ValidateFor(tagType).FirstOrDefault();
+                return tagProblem?.Message ?? (tag.Bit is null
+                    ? $"Tag {tag.TagName} · tipo Logix {Core.Rockwell.RockwellTagAddress.LogixType(tagType)}"
+                    : $"Bit {tag.Bit} da tag {tag.TagName} · somente leitura");
+            }
+
+            if (!IsModbus)
+            {
+                return null;
+            }
+
+            if (!ModbusAddress.TryParse(EffectiveAddress, out var parsed, out var error))
             {
                 return error;
             }
@@ -174,7 +352,10 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         }
     }
 
-    public bool AddressIsValid => AddressInfo is null || (ModbusAddress.TryParse(Address, out var a, out _) && !a.ValidateFor(SelectedDataType?.Value ?? DataType.UInt16).Any());
+    public bool AddressIsValid => AddressInfo is null
+        || (IsRockwell
+            ? Core.Rockwell.RockwellTagAddress.TryParse(Address, out var t, out _) && !t.ValidateFor(SelectedDataType?.Value ?? DataType.Float32).Any()
+            : ModbusAddress.TryParse(EffectiveAddress, out var a, out _) && !a.ValidateFor(SelectedDataType?.Value ?? DataType.UInt16).Any());
 
     public bool IsNumeric => SelectedDataType?.Value.IsNumeric() ?? false;
 
@@ -232,8 +413,11 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         SelectedDataType = DataTypes.First(t => t.Value == DataType.Float32);
         SelectedScaling = ScalingModes[0];
         SelectedSignal = Signals.First(s => s.Value == SimulatorSignalType.Sine);
+        SelectedModbusArea = ModbusAreas[0];
         SelectedDevice = Devices.FirstOrDefault(d => d.Id == (variable?.DeviceId ?? deviceId)) ?? Devices.FirstOrDefault();
         _original = variable;
+        await InitializeStorageAsync(variable);
+        await LoadReferenceOptionsAsync();
         if (variable is null)
         {
             return;
@@ -245,7 +429,17 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         Description = variable.Description;
         Group = variable.Group;
         SelectedDataType = DataTypes.First(t => t.Value == variable.DataType);
-        Address = variable.Address;
+        if (SelectedDevice?.Protocol.IsModbus() == true)
+        {
+            var (area, text) = ModbusAddress.Split(variable.Address);
+            SelectedModbusArea = ModbusAreas.First(a => a.Value == area);
+            Address = text;
+        }
+        else
+        {
+            Address = variable.Address;
+        }
+
         AllowWrite = variable.AllowWrite;
         Unit = variable.Unit;
         Decimals = variable.Decimals.ToString(CultureInfo.CurrentCulture);
@@ -261,6 +455,17 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         EngineeringMin = FormParser.Format(variable.EngineeringMin);
         EngineeringMax = FormParser.Format(variable.EngineeringMax);
         Enabled = variable.Enabled;
+        if (SelectedDevice?.Protocol == ProtocolType.Mqtt)
+        {
+            var mqtt = MqttVariableSettings.Read(variable.ProtocolSettingsJson);
+            JsonPath = mqtt.JsonPath;
+            TimestampPath = mqtt.TimestampPath;
+            IgnoreMissingField = mqtt.IgnoreMissingField;
+            MaxMessageAgeMs = mqtt.MaxMessageAgeMs?.ToString(CultureInfo.CurrentCulture);
+            WriteTopic = mqtt.WriteTopic;
+            WriteRetain = mqtt.WriteRetain;
+        }
+
         if (variable.Simulation is { } sim)
         {
             SelectedSignal = Signals.First(s => s.Value == sim.Signal);
@@ -285,7 +490,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         variable.Description = Description;
         variable.Group = Group;
         variable.DataType = SelectedDataType?.Value ?? DataType.Float32;
-        variable.Address = Address;
+        variable.Address = EffectiveAddress;
         variable.Unit = Unit;
         variable.Decimals = p.Int(Decimals, "Casas decimais", 2);
         variable.MinValue = p.OptionalDouble(MinValue, "Valor mínimo");
@@ -301,13 +506,11 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         variable.EngineeringMax = p.Double(EngineeringMax, "Engenharia máxima");
         variable.Enabled = Enabled;
 
-        // Campos das próximas etapas são preservados como estavam.
-        variable.StorageIntervalMs = _original?.StorageIntervalMs;
-        variable.Deadband = _original?.Deadband ?? 0;
-        variable.StoreHistory = _original?.StoreHistory ?? false;
+        ApplyStorage(variable, p);
         variable.AllowWrite = AllowWrite;
+
+        // Alarmes chegam na etapa 7: o campo é preservado como estava.
         variable.AlarmsEnabled = _original?.AlarmsEnabled ?? false;
-        variable.StorageTargets = _original?.StorageTargets;
 
         variable.Simulation = IsSimulator
             ? new SimulatorSignalSettings(
@@ -317,6 +520,18 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
                 p.Double(SimulationPeriod, "Período do sinal", 30),
                 p.Double(SimulationFailureRate, "Taxa de falhas de leitura"))
             : _original?.Simulation;
+
+        variable.ProtocolSettingsJson = IsMqtt
+            ? new MqttVariableSettings
+            {
+                JsonPath = string.IsNullOrWhiteSpace(JsonPath) ? null : JsonPath.Trim(),
+                TimestampPath = string.IsNullOrWhiteSpace(TimestampPath) ? null : TimestampPath.Trim(),
+                IgnoreMissingField = IgnoreMissingField,
+                MaxMessageAgeMs = p.OptionalInt(MaxMessageAgeMs, "Idade máxima da mensagem"),
+                WriteTopic = string.IsNullOrWhiteSpace(WriteTopic) ? null : WriteTopic.Trim(),
+                WriteRetain = WriteRetain,
+            }.Write()
+            : _original?.ProtocolSettingsJson;
 
         if (p.Errors.Count > 0)
         {

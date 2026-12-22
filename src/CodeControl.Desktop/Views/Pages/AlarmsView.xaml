@@ -1,0 +1,211 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.AlarmsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Segment" TargetType="RadioButton" BasedOn="{StaticResource Toggle.Chip}">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="14,5" />
+            <Setter Property="GroupName" Value="AlarmSection" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+        </Style>
+        <Style x:Key="MessageBanner" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Success}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding MessageSuccess}" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <DataTemplate x:Key="PriorityBadge">
+            <Border Style="{StaticResource Border.Badge}" Background="{Binding PriorityColor, Converter={StaticResource HexBrush}}" Padding="8,1">
+                <TextBlock Text="{Binding Priority}" Foreground="#0B1220" FontSize="11" FontWeight="SemiBold" />
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10" LastChildFill="False">
+            <TextBlock Text="Alarmes" Style="{StaticResource Text.PageTitle}" VerticalAlignment="Center" Margin="0,0,16,0" />
+            <RadioButton Style="{StaticResource Segment}" IsChecked="{Binding ShowActive}" VerticalAlignment="Center">
+                <TextBlock>
+                    <Run Text="Ativos" /><Run Text="{Binding Active.Count, StringFormat=' ({0})', Mode=OneWay}" />
+                </TextBlock>
+            </RadioButton>
+            <RadioButton Style="{StaticResource Segment}" Content="Histórico de eventos" IsChecked="{Binding ShowHistory}" VerticalAlignment="Center" />
+            <RadioButton Style="{StaticResource Segment}" Content="Cadastro" IsChecked="{Binding ShowConfig}" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <Border DockPanel.Dock="Top" Style="{StaticResource MessageBanner}" Margin="0,0,0,8" Visibility="{Binding Message, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="&#xE711;" FontFamily="{StaticResource Font.Icons}" Style="{StaticResource Button.Ghost}" Padding="6,2" Command="{Binding DismissMessageCommand}" ToolTip="Fechar" />
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <!-- Ativos -->
+            <DockPanel Visibility="{Binding ShowActive, Converter={StaticResource BoolToVisibility}}">
+                <Border DockPanel.Dock="Top" Style="{StaticResource Border.Card}" Padding="14,10" Margin="0,0,0,10">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Visibility="{Binding CanAcknowledge, Converter={StaticResource BoolToVisibility}}">
+                            <TextBox Text="{Binding AckComment, UpdateSourceTrigger=PropertyChanged}" Width="260" MaxLength="500" VerticalAlignment="Center" Margin="0,0,8,0"
+                                     ToolTip="Comentário do reconhecimento (opcional): fica no histórico de eventos." x:Name="CommentBox" />
+                            <Button Content="Reconhecer todos" Style="{StaticResource Button.Primary}" Command="{Binding AcknowledgeAllCommand}" Padding="14,5" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xEA8F;" Style="{StaticResource Text.Icon}" FontSize="18" Margin="0,0,12,0" Foreground="{DynamicResource Brush.Accent}" />
+                            <TextBlock Text="{Binding SummaryText}" Style="{StaticResource Text.Section}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Grid>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding HasActive, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl ItemsSource="{Binding Active}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Border.Card}" Padding="0" Margin="0,0,0,8">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="6" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Background="{Binding PriorityColor, Converter={StaticResource HexBrush}}" CornerRadius="8,0,0,8" />
+                                            <StackPanel Grid.Column="1" Margin="14,10">
+                                                <DockPanel>
+                                                    <ContentPresenter DockPanel.Dock="Left" Content="{Binding}" ContentTemplate="{StaticResource PriorityBadge}" Margin="0,0,10,0" />
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ActivatedAt, StringFormat='Desde {0}'}" Style="{StaticResource Text.Muted}" FontFamily="{StaticResource Font.Mono}" Margin="12,0,0,0" />
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
+                                                </DockPanel>
+                                                <TextBlock Margin="0,6,0,0" TextWrapping="Wrap">
+                                                    <Run Text="{Binding Source, Mode=OneWay}" /><Run Text="  ·  " Foreground="{DynamicResource Brush.TextMuted}" /><Run Text="{Binding Condition, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" />
+                                                    <Run Text="  ·  " Foreground="{DynamicResource Brush.TextMuted}" /><Run Text="Valor: " Foreground="{DynamicResource Brush.TextMuted}" /><Run Text="{Binding Values, Mode=OneWay}" FontFamily="{StaticResource Font.Mono}" />
+                                                    <Run Text="  ·  " Foreground="{DynamicResource Brush.TextMuted}" /><Run Text="{Binding Duration, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" />
+                                                </TextBlock>
+                                                <TextBlock Text="{Binding Message}" Margin="0,4,0,0" TextWrapping="Wrap" Visibility="{Binding HasMessage, Converter={StaticResource BoolToVisibility}}" />
+                                                <TextBlock Text="{Binding AckText}" Style="{StaticResource Text.Caption}" Margin="0,4,0,0" Visibility="{Binding AckText, Converter={StaticResource BoolToVisibility}}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2" Margin="0,10,14,10" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                <Border CornerRadius="10" Padding="10,3" HorizontalAlignment="Right">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                                    <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding State}" FontSize="12" />
+                                                </Border>
+                                                <Button Content="Reconhecer" Margin="0,8,0,0" HorizontalAlignment="Right" Padding="14,4"
+                                                        Command="{Binding DataContext.AcknowledgeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"
+                                                        Visibility="{Binding CanAcknowledge, Converter={StaticResource BoolToVisibility}}"
+                                                        IsEnabled="{Binding DataContext.CanAcknowledge, RelativeSource={RelativeSource AncestorType=ItemsControl}}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding HasActive, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                        <TextBlock Text="&#xE73E;" Style="{StaticResource Text.Icon}" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource Brush.Success}" />
+                        <TextBlock Text="Nenhum alarme ativo" Style="{StaticResource Text.Section}" HorizontalAlignment="Center" Margin="0,10,0,4" />
+                        <TextBlock Text="Os alarmes são avaliados pelo motor de aquisição, mesmo com esta janela fechada." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Grid>
+            </DockPanel>
+
+            <!-- Histórico -->
+            <DockPanel Visibility="{Binding ShowHistory, Converter={StaticResource BoolToVisibility}}">
+                <Border DockPanel.Dock="Top" Style="{StaticResource Border.Card}" Padding="12,8" Margin="0,0,0,10">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Consultar" Style="{StaticResource Button.Primary}" Command="{Binding QueryEventsCommand}" Padding="16,5" />
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox ItemsSource="{Binding Periods}" SelectedItem="{Binding SelectedPeriod}" Width="160" Margin="0,0,8,0" />
+                            <ComboBox ItemsSource="{Binding PriorityFilters}" SelectedItem="{Binding SelectedPriorityFilter}" Width="190" Margin="0,0,8,0" />
+                            <ComboBox ItemsSource="{Binding TypeFilters}" SelectedItem="{Binding SelectedTypeFilter}" Width="170" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="220" ToolTip="Busca no nome, origem, usuário e mensagem" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding EventsText}" Style="{StaticResource Text.Caption}" Margin="4,6,0,0" />
+                <Border Style="{StaticResource Border.Card}" Padding="0">
+                    <DataGrid ItemsSource="{Binding Events}" BorderThickness="0" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Data e hora" Binding="{Binding Time}" Width="Auto" FontFamily="{StaticResource Font.Mono}" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Evento" Binding="{Binding Type}" Width="Auto" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTemplateColumn Header="Prioridade" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PriorityBadge}" Margin="6,0" /></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Alarme" Binding="{Binding Name}" Width="1.2*" MinWidth="160" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Origem" Binding="{Binding Source}" Width="1.2*" MinWidth="150" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Valor" Binding="{Binding Value}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                            <DataGridTextColumn Header="Condição" Binding="{Binding Condition}" Width="Auto" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Usuário" Binding="{Binding User}" Width="Auto" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Duração" Binding="{Binding Duration}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                            <DataGridTextColumn Header="Mensagem" Binding="{Binding Message}" Width="1.5*" MinWidth="160" ElementStyle="{StaticResource Cell.Muted}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </DockPanel>
+
+            <!-- Cadastro -->
+            <DockPanel Visibility="{Binding ShowConfig, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding NewAlarmCommand}" Padding="14,5" IsEnabled="{Binding CanManage}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" Margin="0,0,8,0" />
+                            <TextBlock Text="Novo alarme" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Text="Alarmes por variável (alto, baixo, digital, sem atualização), por dispositivo (comunicação) e do sistema (banco, MQTT, disco, buffer). Mudanças valem em seguida, sem perder o estado dos alarmes ativos."
+                               Style="{StaticResource Text.Caption}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0" />
+                </DockPanel>
+                <Border Style="{StaticResource Border.Card}" Padding="0">
+                    <DataGrid ItemsSource="{Binding Definitions}" SelectedItem="{Binding SelectedDefinition}" BorderThickness="0" IsReadOnly="True" MouseDoubleClick="OnDefinitionDoubleClick">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.2*" MinWidth="170" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Tipo" Binding="{Binding Kind}" Width="Auto" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Origem" Binding="{Binding Source}" Width="1.2*" MinWidth="150" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Condição" Binding="{Binding Condition}" Width="1.2*" MinWidth="140" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTemplateColumn Header="Prioridade" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate><ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource PriorityBadge}" Margin="6,0" /></DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Notificação" Binding="{Binding Group}" Width="Auto" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Habilitado" Binding="{Binding Enabled}" Width="Auto" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTemplateColumn Header="" Width="Auto">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" IsEnabled="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=DataGrid}}">
+                                            <Button Style="{StaticResource Button.Icon}" Content="&#xE7E8;" FontSize="12" ToolTip="Habilitar / desabilitar"
+                                                    Command="{Binding DataContext.ToggleAlarmCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource Button.Icon}" Content="&#xE8C8;" FontSize="12" ToolTip="Duplicar"
+                                                    Command="{Binding DataContext.DuplicateAlarmCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource Button.Icon}" Content="&#xE70F;" FontSize="12" ToolTip="Editar"
+                                                    Command="{Binding DataContext.EditAlarmCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            <Button Style="{StaticResource Button.Icon}" Content="&#xE74D;" FontSize="12" ToolTip="Excluir"
+                                                    Command="{Binding DataContext.DeleteAlarmCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</UserControl>

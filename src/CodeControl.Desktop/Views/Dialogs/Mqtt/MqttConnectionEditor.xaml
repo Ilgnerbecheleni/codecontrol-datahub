@@ -1,0 +1,105 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Dialogs.Mqtt.MqttConnectionEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,16,14" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,18,8,8">
+        <StackPanel>
+            <TextBlock Text="BROKER" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Nome *" Style="{StaticResource Text.Label}" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: Broker da fábrica, Nuvem" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                    <CheckBox Content="Conexão habilitada" IsChecked="{Binding Enabled}" Margin="0,0,0,8" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Host (IP ou nome) *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: 192.168.0.20 ou broker.empresa.local" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Porta *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" ToolTip="Padrão: 1883 (sem TLS) ou 8883 (TLS)" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Versão do protocolo" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Client ID" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}" ToolTip="Em branco: gerado a partir do nome do computador (único por conexão)." />
+                </StackPanel>
+            </UniformGrid>
+
+            <TextBlock Text="AUTENTICAÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Usuário" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Senha" Style="{StaticResource Text.Label}" />
+                    <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" />
+                </StackPanel>
+            </UniformGrid>
+            <DockPanel Margin="0,-6,16,14">
+                <CheckBox DockPanel.Dock="Right" Content="Remover a senha guardada" IsChecked="{Binding ClearPassword}"
+                          Visibility="{Binding HasPassword, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding PasswordHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+
+            <TextBlock Text="SEGURANÇA (TLS)" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+            <CheckBox Content="Usar TLS (conexão criptografada)" IsChecked="{Binding UseTls}" Margin="0,0,16,12" />
+            <StackPanel Visibility="{Binding UseTls, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Certificado da autoridade (CA) — opcional" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding CaCertificatePath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                             ToolTip="Arquivo .crt/.pem/.cer da CA privada que assinou o certificado do broker. Em branco: usa as CAs do Windows." />
+                </StackPanel>
+                <UniformGrid Columns="2">
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Text="Certificado do cliente (.pfx) — opcional" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding ClientCertificatePath, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Text="Senha do certificado do cliente" Style="{StaticResource Text.Label}" />
+                        <PasswordBox x:Name="CertPasswordBox" PasswordChanged="OnCertPasswordChanged" />
+                    </StackPanel>
+                </UniformGrid>
+                <CheckBox IsChecked="{Binding AllowUntrustedCertificate}" Margin="0,0,16,6">
+                    <TextBlock Text="Aceitar certificado não confiável (somente para testes; o nome do host continua sendo conferido)" TextWrapping="Wrap" />
+                </CheckBox>
+                <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14"
+                           Text="Os certificados ficam em arquivos indicados por você; nenhuma chave privada é embutida no DataHub." />
+            </StackPanel>
+
+            <TextBlock Text="SESSÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Keep alive (s) *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding KeepAliveSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="QoS padrão" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding QosOptions}" SelectedItem="{Binding SelectedQos}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <CheckBox Content="Clean Session / Clean Start" IsChecked="{Binding CleanSession}"
+                              ToolTip="Desmarcado: o broker guarda as assinaturas e mensagens pendentes enquanto o DataHub estiver desconectado." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <CheckBox Content="Reconectar automaticamente" IsChecked="{Binding AutoReconnect}"
+                              ToolTip="Espera progressiva (1 s até 1 min, com variação aleatória) entre as tentativas." />
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,8"
+                       Text="Uma única conexão é aberta por broker e compartilhada por todos os dispositivos e republicações que a usam." />
+            <TextBlock Text="{Binding AuditInfo}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,16,8"
+                       Visibility="{Binding AuditInfo, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

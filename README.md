@@ -5,12 +5,25 @@ medidores, ESP32…), mostra os valores em tempo real e, nas próximas etapas, a
 publica via MQTT e gera alarmes. Aplicativo **nativo** (C# / .NET 10 / WPF), que funciona **sem
 internet, sem navegador e sem servidor externo**.
 
-> **Estado atual: Etapa 3 (Modbus TCP e RTU).** Protocolos disponíveis: **Modbus TCP**, **Modbus RTU**
-> e o **Simulador** interno. MQTT, histórico, alarmes e relatórios chegam nas próximas etapas — veja o
-> [ROADMAP](ROADMAP.md). As telas desses módulos aparecem no menu como "EM BREVE" e não simulam
-> funcionamento.
+> **Estado atual: Etapa 4 (MQTT).** Protocolos disponíveis: **MQTT** (broker interno e brokers
+> externos), **Modbus TCP**, **Modbus RTU** e o **Simulador** interno. Histórico, alarmes e relatórios
+> chegam nas próximas etapas — veja o [ROADMAP](ROADMAP.md). As telas desses módulos aparecem no menu
+> como "EM BREVE" e não simulam funcionamento.
 
-## O que já funciona (Etapas 1 a 3)
+## Instalar e usar (pacote pronto)
+
+O CI gera, a cada push aprovado, o pacote `CodeControl.DataHub-<versão>-win-x64.zip` (interface e serviço
+autocontidos: não exige .NET instalado). Ele fica nos **Releases** do repositório como pré-lançamento da
+branch (`pacote-<branch>`) e também como artefato da execução do CI.
+
+1. Extraia o ZIP inteiro e dê dois cliques em **Instalar.cmd** (pede permissão de administrador).
+2. Abra o atalho **CodeControl DataHub** e crie o administrador no primeiro acesso.
+3. Siga o `LEIA-ME.txt` do pacote: cadastro de um equipamento Modbus TCP, variáveis e histórico.
+
+Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os dados são mantidos.
+**Desinstalar.cmd** remove serviço, programa e atalhos, e também preserva os dados.
+
+## O que já funciona (Etapas 1 a 5)
 
 | Recurso | Situação |
 |---|---|
@@ -37,6 +50,35 @@ internet, sem navegador e sem servidor externo**.
 | Vários escravos RTU na mesma porta serial, com fila única | ✅ etapa 3 |
 | Escrita controlada (escrita liberada no cadastro, confirmação, permissão e auditoria) | ✅ etapa 3 |
 | Diagnóstico de tráfego (requisições, timeouts, exceções, bytes; quadros em hexadecimal no log) | ✅ etapa 3 |
+| Broker MQTT interno com autenticação obrigatória, permissões por tópico, TLS opcional e limites | ✅ etapa 4 |
+| Tela do broker: endereço com copiar, clientes conectados (com desconexão), taxas, tópicos, erros | ✅ etapa 4 |
+| Vários brokers externos, uma conexão compartilhada por broker, reconexão com backoff | ✅ etapa 4 |
+| Variáveis MQTT com payload simples ou JSON (`$.energia.ativa`), horário de origem, STALE | ✅ etapa 4 |
+| MQTT Explorer: árvore de tópicos, JSON formatado, histórico, publicação manual auditada | ✅ etapa 4 |
+| Criar variáveis automaticamente a partir de uma mensagem JSON recebida | ✅ etapa 4 |
+| Republicação (gateway) em JSON, valor, JSON agrupado ou template, com proteção contra loop | ✅ etapa 4 |
+| Histórico local em SQLite com políticas periódica, alteração, deadband, %, evento, gatilho e híbrida | ✅ etapa 5 |
+| Retenção por variável e limites globais (tamanho, registros, dias, disco) com arquivar/excluir/parar | ✅ etapa 5 |
+| Bancos externos SQL Server, MySQL, MariaDB e PostgreSQL, com teste de conexão e TLS opcional | ✅ etapa 5 |
+| Buffer offline em disco (store and forward) sem duplicar registros, também na republicação MQTT | ✅ etapa 5 |
+| Tabelas personalizadas (uma coluna por variável) e prévia dos comandos antes de criar/alterar tabelas | ✅ etapa 5 |
+| Tela Banco de dados e visualizador de tabelas (somente leitura) | ✅ etapa 5 |
+| Pacote de instalação (ZIP com Instalar.cmd) testado no CI com o serviço instalado | ✅ etapa 5 |
+| Históricos: gráfico com zoom, pan, cursor, eixo por unidade e legenda interativa; tabela e estatísticas | ✅ etapa 6 |
+| Exportação CSV, XLSX, PNG e relatório PDF, com alinhamento por horário exato ou por intervalo | ✅ etapa 6 |
+| Dashboards personalizados | ✅ etapa 6 |
+| Alarmes: 11 tipos, histerese, atrasos, prioridades, reconhecimento e histórico de eventos | ✅ etapa 7 |
+| Notificações por e-mail (SMTP/MailKit) com grupos, fila persistente, novas tentativas e e-mail de teste | ✅ etapa 7 |
+| Usuários, grupos com permissões granulares, bloqueio por inatividade, acessos e auditoria | ✅ etapa 8 |
+| Permissões conferidas também no serviço do Windows | ✅ etapa 8 |
+| Variáveis calculadas por expressão (interpretador restrito, contador, horímetro, ciclos detectados) | ✅ etapa 8 |
+| Relatórios programados em PDF, Excel ou CSV, com envio por e-mail (anexo) | ✅ etapa 8 |
+| Licenciamento offline por máquina (FREE a ENTERPRISE, avaliação de 30 dias) | ✅ etapa 9 |
+| Teste de carga e de longa duração (1.000 variáveis no CI) | ✅ etapa 9 |
+| Rockwell EtherNet/IP (ControlLogix, CompactLogix, Micro800) | ✅ etapa 10 |
+| API REST somente leitura com token | ✅ etapa 10 |
+| Gateway Linux (systemd) | ✅ etapa 10 |
+| Siemens S7 e OPC UA | avaliados, próxima etapa |
 
 ## Requisitos
 
@@ -111,6 +153,21 @@ Em outro terminal, abra o DataHub e cadastre um dispositivo **Modbus TCP** com I
 
 Detalhes de endereços, ordem de bytes, agrupamento, RTU e escrita: [docs/Protocols.md](docs/Protocols.md).
 
+## Testar MQTT sem equipamento (etapa 4)
+
+1. **Broker MQTT**: crie um usuário (ex.: `sensor`, senha com 8+ caracteres), marque **Broker
+   habilitado** e salve. O endereço aparece no topo (`mqtt://127.0.0.1:1883`) com botão de copiar.
+2. Publique de qualquer cliente MQTT (ou pelo próprio **MQTT Explorer → Publicar mensagem**) no
+   tópico `fabrica/linha1/sensor1` o payload
+   `{"temperatura": 23.5, "energia": {"ativa": 1520.4}, "ts": "2026-12-21T12:00:00Z"}`.
+3. No **MQTT Explorer**, selecione o tópico e clique em **Criar variáveis**: marque os campos, ajuste
+   nomes/tipos e confirme. As variáveis aparecem em Variáveis e Monitoramento (somente leitura).
+4. Em **Comunicação**, cadastre uma republicação: escolha variáveis do simulador ou do Modbus, o
+   broker de destino e o formato; os tópicos `datahub/...` aparecem no explorer.
+
+Para outro computador conectar, escolha o IP da rede em "Endereço de escuta" (há confirmação) e libere
+a porta no firewall. Detalhes: [docs/Protocols.md](docs/Protocols.md#mqtt-etapa-4).
+
 ## Roteiro de teste manual (primeira entrega)
 
 1. Abra o aplicativo. Na primeira execução aparece **"Bem-vindo ao CodeControl DataHub"**: informe
@@ -142,7 +199,9 @@ Por padrão em `C:\ProgramData\CodeControl\DataHub` (se não houver permissão, 
 ```
 config\config.db     cadastro, usuários, auditoria (SQLite, modo WAL)
 logs\                logs diários (rotação por tamanho, 30 arquivos)
-history\  buffer\    reservados para as etapas 5 (histórico) e 4/5 (store and forward)
+history\history.db   histórico local (tabela History, visão HistoryView, tabelas personalizadas)
+history\archive\     arquivos de registros antigos (ação "arquivar e excluir")
+buffer\buffer.db     buffer offline dos bancos externos e da republicação MQTT
 backups\             reservado para backups do banco
 ```
 
@@ -164,8 +223,8 @@ src/
   CodeControl.Desktop           Interface WPF (MVVM) — gera CodeControl.DataHub.exe
   CodeControl.Service           Serviço do Windows (motor + Named Pipes)
   CodeControl.Protocols.Modbus  Drivers Modbus TCP e RTU
-  CodeControl.Protocols.Mqtt    (etapa 4)
-  CodeControl.Alarms            (etapa 7)   CodeControl.Reporting      (etapa 6)
+  CodeControl.Protocols.Mqtt    Broker interno, brokers externos, driver, explorer, republicação
+  CodeControl.Alarms            (etapa 7)   CodeControl.Reporting      (etapa 8)
 tests/
   CodeControl.UnitTests         regras de domínio, escala, simulador, backoff, senhas
   CodeControl.IntegrationTests  SQLite real, serviços, aquisição e fluxo ponta a ponta
@@ -191,6 +250,8 @@ Todas gratuitas, mantidas e com licença compatível com uso comercial:
 | System.IO.Ports 10 | Porta serial (Modbus RTU) | MIT |
 | xunit.v3 + Shouldly (só testes) | Testes | Apache 2.0 / BSD-3 |
 | FluentModbus 5.3 (só testes e `tools/`) | Servidor Modbus independente para validar o driver | MIT |
+| MQTTnet 5.2 + MQTTnet.Server 5.2 | Cliente e broker MQTT | MIT |
+| System.Security.Cryptography.ProtectedData 10 | DPAPI para senhas de brokers externos | MIT |
 
 Sem Electron, WebView, Docker, Python ou componentes pagos.
 

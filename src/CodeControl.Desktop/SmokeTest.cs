@@ -36,7 +36,7 @@ namespace CodeControl.Desktop;
 /// se as variáveis simuladas não chegarem à qualidade GOOD.
 /// </para>
 /// </summary>
-internal sealed class SmokeTest : IDisposable
+internal sealed partial class SmokeTest : IDisposable
 {
     private const string Password = "Smoke2026Teste";
     private readonly List<string> _failures = [];
@@ -54,6 +54,8 @@ internal sealed class SmokeTest : IDisposable
             var parts = args[modbus + 1].Split(':');
             ModbusTestServer = (parts[0], parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 502);
         }
+
+        ParseRockwellArgument(args);
 
         // Com --data-dir (ex.: a mesma pasta do serviço instalado no CI) usa essa pasta, que deve estar vazia.
         if (args.Contains("--data-dir"))
@@ -116,7 +118,29 @@ internal sealed class SmokeTest : IDisposable
 
         try
         {
-            await RunStepsAsync(app, services);
+            // Vigia: um passo que trava (janela modal inesperada, espera sem fim) vira falha com o último passo no
+            // relatório, em vez de estourar o tempo do CI sem nenhum log.
+            // Se nem a thread da interface responder (laço de layout, espera síncrona), um timer de fundo encerra
+            // o processo deixando o relatório parcial gravado.
+            using var hardStop = new Timer(
+                _ =>
+                {
+                    Log(" FALHA: a thread da interface não respondeu; processo encerrado pelo vigia.");
+                    Environment.Exit(3);
+                },
+                null,
+                Watchdog + TimeSpan.FromMinutes(2),
+                Timeout.InfiniteTimeSpan);
+            var steps = RunStepsAsync(app, services);
+            if (await Task.WhenAny(steps, Task.Delay(Watchdog)) != steps)
+            {
+                var windows = string.Join(", ", app.Windows.OfType<Window>().Select(w => $"'{w.Title}' ({w.GetType().Name}, visível: {w.IsVisible})"));
+                RecordFailure($"O teste de fumaça travou por mais de {Watchdog.TotalMinutes:N0} min. Janelas abertas: {windows}");
+            }
+            else
+            {
+                await steps;
+            }
         }
         catch (Exception ex)
         {
@@ -153,9 +177,14 @@ internal sealed class SmokeTest : IDisposable
         var login = await auth.LoginAsync("admin", Password);
         Check(login.IsSuccess, "Login: " + login.ErrorMessage);
         Log("Administrador criado e autenticado.");
+        // Sem bloqueio por inatividade durante o teste (ninguém mexe no mouse); a tela de bloqueio é capturada à parte.
+        Check((await services.GetRequiredService<SecurityPolicyService>().SetInactivityMinutesAsync(0)).IsSuccess, "Desligar o bloqueio por inatividade no teste.");
 
         // 3) Cadastro pelo serviço de aplicação (mesmas validações dos formulários).
         await SeedAsync(services);
+
+        await SetupMqttAsync(services);
+        await SetupStorageAsync(services);
 
         // 4) Aquisição simulada (no serviço do Windows, quando conectado).
         var runtime = services.GetRequiredService<IRuntimeClient>();
@@ -168,10 +197,16 @@ internal sealed class SmokeTest : IDisposable
         var good = await WaitAsync(() => runtime.GetVariableSnapshots().Count(s => s.Quality == DataQuality.Good) >= 8, TimeSpan.FromSeconds(20));
         Check(good, "As variáveis simuladas deveriam chegar à qualidade GOOD.");
         Log($"Aquisição: {runtime.GetVariableSnapshots().Count(s => s.Quality == DataQuality.Good)} variáveis GOOD.");
+        await CheckCalculatedAsync(services, runtime);
         if (_modbusDevice is { } modbusDevice)
         {
             await CheckModbusAsync(services, runtime, modbusDevice);
         }
+
+        await CheckRockwellAsync(services, runtime);
+
+        await CheckMqttAsync(services, runtime);
+        await CheckStorageAsync(services);
 
         // 5) Janela principal e cada tela.
         var window = app.ShowMain();
@@ -183,7 +218,7 @@ internal sealed class SmokeTest : IDisposable
         var shell = (ShellViewModel)window.DataContext;
         await Task.Delay(2500); // alguns ciclos do gráfico de tendência
 
-        string[] pages = ["overview", "devices", "variables", "monitoring", "diagnostics", "settings", "communication"];
+        string[] pages = ["overview", "devices", "variables", "monitoring", "diagnostics", "settings", "communication", "mqtt", "mqtt-explorer", "database"];
         for (var i = 0; i < pages.Length; i++)
         {
             shell.Open(pages[i]);
@@ -256,15 +291,38 @@ internal sealed class SmokeTest : IDisposable
             await CaptureDialogAsync(new WriteValueWindow { DataContext = write, Owner = window }, "35-escrever-valor.png");
         }
 
+        var calculated = (await services.GetRequiredService<VariableService>().ListAsync()).FirstOrDefault(v => v.Name == "Desvio do setpoint");
+        if (calculated is not null)
+        {
+            var calcEditor = services.GetRequiredService<VariableEditorViewModel>();
+            await calcEditor.InitializeAsync(calculated, null);
+            await calcEditor.CheckExpressionCommand.ExecuteAsync(null);
+            Check(calcEditor.ExpressionValid, "A verificação da expressão deveria passar: " + calcEditor.ExpressionStatus);
+            await CaptureDialogAsync(new VariableEditorWindow { DataContext = calcEditor, Owner = window }, "36-variavel-calculada.png", "CalculatedSection");
+        }
+
+        await CaptureRockwellAsync(services, window);
+        await CaptureMqttAsync(services, window, shell);
+        await CaptureStorageAsync(services, window, shell);
+        await CaptureHistoryAsync(services, window, shell);
+        await CaptureDashboardsAsync(window, shell);
+        await CaptureAlarmsAsync(services, window, shell);
+        await CaptureUsersAsync(services, window, shell);
+        await CaptureReportsAsync(services, window, shell);
+        await CaptureLicensingAsync(window, shell);
+        await CheckRestApiAsync(services, window, shell);
+
         // 8) Persistência: o cadastro relido do banco deve bater com o criado.
-        var expected = _modbusDevice is null ? 11 : 11 + ModbusVariableCount;
+        var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + CalculatedVariableCount + RockwellExtraVariables + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);
         var reloaded = await services.GetRequiredService<VariableService>().ListAsync();
         Check(reloaded.Count == expected, $"Esperadas {expected} variáveis no banco, encontradas {reloaded.Count}.");
-        Check(reloaded.Count(v => v.AllowWrite) == (_modbusDevice is null ? 0 : 1), "Só a variável com escrita liberada explicitamente pode aceitar escrita.");
+        Check(reloaded.Count(v => v.AllowWrite) == (_modbusDevice is null ? 0 : 1) + RockwellExtraWritable, "Só a variável com escrita liberada explicitamente pode aceitar escrita.");
 
         await runtime.StopAsync();
         Log("Aquisição parada.");
     }
+
+    private const int CalculatedVariableCount = 4;
 
     private async Task SeedAsync(IServiceProvider services)
     {
@@ -325,10 +383,40 @@ internal sealed class SmokeTest : IDisposable
 
         Log("Cadastro: 3 dispositivos simulados e 11 variáveis.");
 
+        // Variáveis calculadas (seção 27): expressões sobre as simuladas, inclusive uma que usa outra calculada.
+        var calc = await deviceService.CreateAsync(new Device
+        {
+            Name = "Cálculos da linha",
+            Group = "Indicadores",
+            Description = "Variáveis calculadas por expressão",
+            Protocol = ProtocolType.Calculated,
+            PollingIntervalMs = 1000,
+            ReconnectIntervalMs = 5000,
+            TimeoutMs = 3000,
+        });
+        Check(calc.IsSuccess, "Dispositivo de cálculos: " + calc.ErrorMessage);
+        async Task AddCalc(string name, DataType type, string? unit, string expression, int decimals = 2)
+        {
+            var result = await variableService.CreateAsync(new Variable { DeviceId = calc.Value.Id, Name = name, Group = "Cálculos", DataType = type, Unit = unit, Decimals = decimals, Address = expression, StoreHistory = false });
+            Check(result.IsSuccess, $"Variável calculada '{name}': {result.ErrorMessage}");
+        }
+
+        if (calc.IsSuccess)
+        {
+            await AddCalc("Desvio do setpoint", DataType.Float64, "°C", "[Temperatura do forno] - [Setpoint do forno]", 1);
+            await AddCalc("Forno acima do setpoint", DataType.Boolean, null, "[Desvio do setpoint] > 0", 0);
+            await AddCalc("Partidas da bomba", DataType.Int32, "partidas", "contador([Bomba ligada])", 0);
+            await AddCalc("Horas da bomba ligada", DataType.Float64, "h", "horimetro([Bomba ligada])", 4);
+            var cycle = await variableService.CreateAsync(new Variable { DeviceId = calc.Value.Id, Name = "Ciclo", DataType = DataType.Float64, Address = "[Ciclo] + 1" });
+            Check(cycle.IsFailure, "Uma expressão que usa a própria variável deveria ser recusada.");
+        }
+
         if (ModbusTestServer is { } server)
         {
             _modbusDevice = await SeedModbusAsync(deviceService, variableService, server.Host, server.Port);
         }
+
+        await SeedRockwellAsync(deviceService, variableService);
     }
 
     private const int ModbusVariableCount = 9;
@@ -416,7 +504,7 @@ internal sealed class SmokeTest : IDisposable
         dialog.Top = 0;
         dialog.Show();
         await Task.Delay(700);
-        if (scrollTo is not null && dialog.FindName(scrollTo) is FrameworkElement target)
+        if (scrollTo is not null && (dialog.FindName(scrollTo) ?? FindByName(dialog, scrollTo)) is FrameworkElement target)
         {
             target.BringIntoView();
             await Task.Delay(300);
@@ -476,8 +564,22 @@ internal sealed class SmokeTest : IDisposable
         }
     }
 
-    private void Log(string line) =>
-        _report.Append(DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture)).Append(' ').AppendLine(line);
+    private static readonly TimeSpan Watchdog = TimeSpan.FromMinutes(12);
+
+    /// <summary>Registra no relatório e grava a linha na hora em report.txt, para que um travamento deixe rastro.</summary>
+    private void Log(string line)
+    {
+        var text = DateTime.Now.ToString("HH:mm:ss.fff", CultureInfo.InvariantCulture) + " " + line + Environment.NewLine;
+        _report.Append(text);
+        try
+        {
+            File.AppendAllText(Path.Combine(OutputDirectory, "report-parcial.txt"), text);
+        }
+        catch (IOException)
+        {
+            // O relatório final em memória continua valendo; a cópia parcial é só diagnóstico.
+        }
+    }
 
     /// <summary>Coleta os avisos de binding do WPF (que normalmente só aparecem na janela de saída do Visual Studio).</summary>
     private sealed class BindingErrorListener : TraceListener

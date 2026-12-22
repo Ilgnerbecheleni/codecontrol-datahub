@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 2; // 2: comando Write (etapa 3)
+    public const int Version = 9; // 9: teste de banco não salvo (etapa 10); 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6); 6: alarmes (etapa 7); 7: relatórios (etapa 8); 8: licença (etapa 9)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -129,6 +129,214 @@ public enum RuntimeCommand
 
     /// <summary>Escrita de valor numa variável (etapa 3).</summary>
     Write,
+
+    /// <summary>Operações de MQTT: broker, explorer, conexões e republicações (etapa 4).</summary>
+    Mqtt,
+
+    /// <summary>Armazenamento: estado, testes, estrutura, tabelas, limpeza e compactação (etapa 5).</summary>
+    Storage,
+
+    /// <summary>Alarmes: ativos, reconhecimento, histórico de eventos e notificações (etapa 7).</summary>
+    Alarms,
+
+    /// <summary>Relatórios programados: situação, gerações e "gerar agora" (etapa 8).</summary>
+    Reports,
+
+    /// <summary>Licença: situação e ativação, conferidas no serviço (etapa 9).</summary>
+    License,
+}
+
+public enum LicenseOperation
+{
+    Status,
+    Activate,
+}
+
+public sealed record LicenseRequest(LicenseOperation Operation, string? LicenseText = null);
+
+public sealed record LicenseResponse(Core.Licensing.LicenseStatus Status, bool? Activated = null, string? Message = null);
+
+public enum ReportOperation
+{
+    Status,
+    Runs,
+    RunNow,
+}
+
+public sealed record ReportRequest(ReportOperation Operation, Guid? ReportId = null, int Max = 0);
+
+public sealed record ReportResponse(ReportStatus? Status = null, IReadOnlyList<ReportRun>? Runs = null, ReportRun? Run = null);
+
+public static class ReportRequestDispatcher
+{
+    public static async Task<ReportResponse> DispatchAsync(IReportRuntime reports, ReportRequest request, string user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(reports);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Operation switch
+        {
+            ReportOperation.Status => new ReportResponse(Status: await reports.GetStatusAsync(ct).ConfigureAwait(false)),
+            ReportOperation.Runs => new ReportResponse(Runs: await reports.GetRunsAsync(Math.Clamp(request.Max <= 0 ? 200 : request.Max, 1, 1000), ct).ConfigureAwait(false)),
+            ReportOperation.RunNow => new ReportResponse(Run: await reports.RunNowAsync(request.ReportId ?? throw new InvalidDataException("Informe o relatório."), user, ct).ConfigureAwait(false)),
+            _ => throw new InvalidDataException($"Operação de relatórios inválida: {request.Operation}."),
+        };
+    }
+}
+
+public enum AlarmOperation
+{
+    Summary,
+    Active,
+    Acknowledge,
+    Events,
+    Notifications,
+    TestEmail,
+    RetryNotifications,
+}
+
+public sealed record AlarmRequest(AlarmOperation Operation, Guid? AlarmId = null, string? Comment = null, AlarmEventQuery? Query = null, int Max = 0, string? Recipient = null);
+
+public sealed record AlarmResponse(
+    AlarmSummary? Summary = null,
+    IReadOnlyList<ActiveAlarm>? Active = null,
+    AlarmOperationResult? Result = null,
+    AlarmEventPage? Events = null,
+    IReadOnlyList<NotificationRecord>? Notifications = null);
+
+/// <summary>Traduz um <see cref="AlarmRequest"/> em chamada ao <see cref="IAlarmRuntime"/> (lado do serviço).</summary>
+public static class AlarmRequestDispatcher
+{
+    public const int MaxNotifications = 1000;
+
+    public static async Task<AlarmResponse> DispatchAsync(IAlarmRuntime alarms, AlarmRequest request, string user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(alarms);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Operation switch
+        {
+            AlarmOperation.Summary => new AlarmResponse(Summary: await alarms.GetSummaryAsync(ct).ConfigureAwait(false)),
+            AlarmOperation.Active => new AlarmResponse(Active: await alarms.GetActiveAsync(ct).ConfigureAwait(false)),
+            AlarmOperation.Acknowledge => new AlarmResponse(Result: await alarms.AcknowledgeAsync(request.AlarmId, user, request.Comment, ct).ConfigureAwait(false)),
+            AlarmOperation.Events => new AlarmResponse(Events: await alarms.QueryEventsAsync(request.Query ?? throw new InvalidDataException("Informe a consulta."), ct).ConfigureAwait(false)),
+            AlarmOperation.Notifications => new AlarmResponse(Notifications: await alarms.GetNotificationsAsync(Math.Clamp(request.Max <= 0 ? 200 : request.Max, 1, MaxNotifications), ct).ConfigureAwait(false)),
+            AlarmOperation.TestEmail => new AlarmResponse(Result: await alarms.SendTestEmailAsync(request.Recipient ?? throw new InvalidDataException("Informe o destinatário."), user, ct).ConfigureAwait(false)),
+            AlarmOperation.RetryNotifications => new AlarmResponse(Result: await alarms.RetryFailedNotificationsAsync(user, ct).ConfigureAwait(false)),
+            _ => throw new InvalidDataException($"Operação de alarmes inválida: {request.Operation}."),
+        };
+    }
+}
+
+public enum StorageOperation
+{
+    Status,
+    TestDatabase,
+    InspectStructure,
+    ApplyStructure,
+    ListTables,
+    PreviewTable,
+    Cleanup,
+    Compact,
+    QueryHistory,
+    ReadHistory,
+    TestDatabaseSettings,
+}
+
+public sealed record StorageRequest(
+    StorageOperation Operation, Guid? DatabaseId = null, string? Fingerprint = null, string? Table = null, int MaxRows = 0,
+    HistoryQuery? Query = null, HistoryRawRequest? Raw = null, Core.Storage.ExternalDatabase? Draft = null);
+
+public sealed record StorageResponse(
+    StorageStatus? Status = null,
+    StorageOperationResult? Result = null,
+    StructurePlan? Plan = null,
+    IReadOnlyList<string>? Tables = null,
+    TablePreview? Preview = null,
+    HistoryResult? History = null,
+    HistoryRawPage? RawPage = null);
+
+/// <summary>Traduz um <see cref="StorageRequest"/> em chamada ao <see cref="IStorageRuntime"/> (lado do serviço).</summary>
+public static class StorageRequestDispatcher
+{
+    public static async Task<StorageResponse> DispatchAsync(IStorageRuntime storage, StorageRequest request, string user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(storage);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Operation switch
+        {
+            StorageOperation.Status => new StorageResponse(Status: await storage.GetStatusAsync(ct).ConfigureAwait(false)),
+            StorageOperation.TestDatabase => new StorageResponse(Result: await storage.TestDatabaseAsync(request.DatabaseId ?? throw new InvalidDataException("Informe o banco."), ct).ConfigureAwait(false)),
+            StorageOperation.TestDatabaseSettings => new StorageResponse(Result: await storage.TestDatabaseSettingsAsync(request.Draft ?? throw new InvalidDataException("Informe os dados do banco."), ct).ConfigureAwait(false)),
+            StorageOperation.InspectStructure => new StorageResponse(Plan: await storage.InspectStructureAsync(request.DatabaseId, ct).ConfigureAwait(false)),
+            StorageOperation.ApplyStructure => new StorageResponse(Result: await storage.ApplyStructureAsync(request.DatabaseId, request.Fingerprint ?? string.Empty, user, ct).ConfigureAwait(false)),
+            StorageOperation.ListTables => new StorageResponse(Tables: await storage.ListTablesAsync(request.DatabaseId, ct).ConfigureAwait(false)),
+            StorageOperation.PreviewTable => new StorageResponse(Preview: await storage.PreviewTableAsync(request.DatabaseId, request.Table ?? throw new InvalidDataException("Informe a tabela."), request.MaxRows, ct).ConfigureAwait(false)),
+            StorageOperation.Cleanup => new StorageResponse(Result: await storage.RunCleanupAsync(user, ct).ConfigureAwait(false)),
+            StorageOperation.Compact => new StorageResponse(Result: await storage.CompactAsync(user, ct).ConfigureAwait(false)),
+            StorageOperation.QueryHistory => new StorageResponse(History: await storage.QueryHistoryAsync(request.Query ?? throw new InvalidDataException("Informe a consulta."), ct).ConfigureAwait(false)),
+            StorageOperation.ReadHistory => new StorageResponse(RawPage: await storage.ReadHistoryAsync(request.Raw ?? throw new InvalidDataException("Informe a leitura."), ct).ConfigureAwait(false)),
+            _ => throw new InvalidDataException($"Operação de armazenamento inválida: {request.Operation}."),
+        };
+    }
+}
+
+public enum MqttOperation
+{
+    BrokerStatus,
+    BrokerClients,
+    DisconnectClient,
+    ConnectionStatuses,
+    PublicationStatuses,
+    ExplorerTopics,
+    ExplorerHistory,
+    Publish,
+    TestConnection,
+}
+
+public sealed record MqttRequest(
+    MqttOperation Operation,
+    Guid? ConnectionId = null,
+    string? ClientId = null,
+    string? Topic = null,
+    string? Search = null,
+    int Max = 0,
+    MqttPublishRequest? Publish = null);
+
+public sealed record MqttResponse(
+    MqttBrokerStatus? Broker = null,
+    IReadOnlyList<MqttBrokerClient>? Clients = null,
+    MqttOperationResult? Result = null,
+    IReadOnlyList<MqttConnectionStatus>? Connections = null,
+    IReadOnlyList<MqttPublicationStatus>? Publications = null,
+    MqttExplorerSnapshot? Explorer = null,
+    IReadOnlyList<MqttExplorerMessage>? History = null);
+
+/// <summary>Traduz um <see cref="MqttRequest"/> em chamada ao <see cref="IMqttRuntime"/> (lado do serviço).</summary>
+public static class MqttRequestDispatcher
+{
+    public const int MaxExplorerTopics = 2000;
+
+    public static async Task<MqttResponse> DispatchAsync(IMqttRuntime mqtt, MqttRequest request, string user, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(mqtt);
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Operation switch
+        {
+            MqttOperation.BrokerStatus => new MqttResponse(Broker: await mqtt.GetBrokerStatusAsync(ct).ConfigureAwait(false)),
+            MqttOperation.BrokerClients => new MqttResponse(Clients: await mqtt.GetBrokerClientsAsync(ct).ConfigureAwait(false)),
+            MqttOperation.DisconnectClient => new MqttResponse(Result: await mqtt.DisconnectClientAsync(Required(request.ClientId, "ClientId"), user, ct).ConfigureAwait(false)),
+            MqttOperation.ConnectionStatuses => new MqttResponse(Connections: await mqtt.GetConnectionStatusesAsync(ct).ConfigureAwait(false)),
+            MqttOperation.PublicationStatuses => new MqttResponse(Publications: await mqtt.GetPublicationStatusesAsync(ct).ConfigureAwait(false)),
+            MqttOperation.ExplorerTopics => new MqttResponse(Explorer: await mqtt.GetExplorerTopicsAsync(
+                request.ConnectionId, request.Search, Math.Clamp(request.Max <= 0 ? 500 : request.Max, 1, MaxExplorerTopics), ct).ConfigureAwait(false)),
+            MqttOperation.ExplorerHistory => new MqttResponse(History: await mqtt.GetExplorerHistoryAsync(request.ConnectionId, Required(request.Topic, "Topic"), ct).ConfigureAwait(false)),
+            MqttOperation.Publish => new MqttResponse(Result: await mqtt.PublishAsync(request.Publish ?? throw new InvalidDataException("Publicação sem dados."), user, ct).ConfigureAwait(false)),
+            MqttOperation.TestConnection => new MqttResponse(Result: await mqtt.TestConnectionAsync(request.ConnectionId ?? throw new InvalidDataException("Informe a conexão."), ct).ConfigureAwait(false)),
+            _ => throw new InvalidDataException($"Operação MQTT inválida: {request.Operation}."),
+        };
+    }
+
+    private static string Required(string? value, string name) =>
+        string.IsNullOrEmpty(value) ? throw new InvalidDataException($"Campo obrigatório ausente: {name}.") : value;
 }
 
 /// <param name="User">Usuário autenticado na interface, para auditoria no log do serviço.</param>
@@ -141,7 +349,12 @@ public sealed record RuntimeRequest(
     long LogsAfter = 0,
     Guid? DeviceId = null,
     Guid? VariableId = null,
-    VariableValue? Value = null);
+    VariableValue? Value = null,
+    MqttRequest? Mqtt = null,
+    StorageRequest? Storage = null,
+    AlarmRequest? Alarms = null,
+    ReportRequest? Reports = null,
+    LicenseRequest? License = null);
 
 public sealed record RuntimeResponse(
     long Id,
@@ -150,7 +363,12 @@ public sealed record RuntimeResponse(
     RuntimeServerInfo? Server = null,
     RuntimePollResult? Poll = null,
     ConnectionTestResult? Test = null,
-    WriteValueResult? Write = null);
+    WriteValueResult? Write = null,
+    MqttResponse? Mqtt = null,
+    StorageResponse? Storage = null,
+    AlarmResponse? Alarms = null,
+    ReportResponse? Reports = null,
+    LicenseResponse? License = null);
 
 public sealed record RuntimeServerInfo(
     int ProtocolVersion,

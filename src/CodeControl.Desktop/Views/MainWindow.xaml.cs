@@ -42,6 +42,7 @@ public partial class MainWindow
         InputBindings.Add(new KeyBinding(shell.SaveWorkspaceCommand, Key.S, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(shell.ToggleSidebarCommand, Key.B, ModifierKeys.Control));
         InputBindings.Add(new KeyBinding(shell.ToggleLogPanelCommand, Key.L, ModifierKeys.Control));
+        InputBindings.Add(new KeyBinding(shell.LockSessionCommand, Key.L, ModifierKeys.Control | ModifierKeys.Shift));
         InputBindings.Add(new KeyBinding(shell.StartAcquisitionCommand, Key.F5, ModifierKeys.None));
         InputBindings.Add(new KeyBinding(shell.StopAcquisitionCommand, Key.F5, ModifierKeys.Shift));
         InputBindings.Add(new KeyBinding(shell.NewDeviceCommand, Key.N, ModifierKeys.Control));

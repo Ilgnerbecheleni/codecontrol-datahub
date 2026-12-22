@@ -39,8 +39,9 @@ banco, WPF nem protocolos. Ele define *portas* (interfaces como `IDeviceReposito
 | `Infrastructure` | Core, Contracts | PBKDF2, caminhos de dados (`AppPaths`), Serilog + sink em memória para o painel de logs. |
 | `Runtime` | Core, Contracts | Motor de aquisição, drivers, simulador, teste de conexão. |
 | `Protocols.Modbus` | Core, Runtime | Drivers Modbus TCP e RTU (protocolo, codec de tipos, agrupamento, portas seriais compartilhadas). |
+| `Protocols.Mqtt` | Core, Contracts, Runtime | Broker interno, conexões externas, driver MQTT, explorer e republicação (MQTTnet). Implementa `IMqttRuntime`. |
 | `Desktop` | todos acima | WPF: janelas, telas, ViewModels, temas. |
-| `Service` | Application, Infrastructure, Storage, Runtime, Protocols.Modbus | Serviço do Windows: hospeda o motor e o servidor Named Pipes. |
+| `Service` | Application, Infrastructure, Storage, Runtime, Protocols.* | Serviço do Windows: hospeda o motor, o MQTT e o servidor Named Pipes. |
 
 O `Core` também guarda o que é **regra** do Modbus e não depende de rede ou serial: o formato de
 endereço (`ModbusAddress`) e a configuração do dispositivo (`ModbusDeviceSettings`). Assim o editor da
@@ -143,8 +144,8 @@ compartilhados.
 
 O painel usa um controle leve (`Controls/TrendChart.cs`, desenhado em `OnRender`). Avaliamos o
 ScottPlot.WPF, mas ele traz OpenTK e SkiaSharp — dependência desnecessária para dois gráficos de
-tendência. Os gráficos históricos completos (zoom, cursores, exportação) chegam na etapa 6, quando
-uma biblioteca de gráficos será avaliada de novo (licença, manutenção e tamanho).
+tendência. Os gráficos históricos completos (zoom, cursores, exportação) chegaram na etapa 6 com o ScottPlot 5.1 (MIT),
+avaliado de novo nessa hora: o tamanho extra se justifica pelo zoom, pan e cursores (ver decisão 12).
 
 ### 9. Comunicação interface ↔ serviço (etapa 2)
 
@@ -174,6 +175,108 @@ PipeRuntimeClient ──Named Pipe "CodeControl.DataHub.Runtime"──► Runtim
 > guarda o último resultado num store (tipo React Query com `refetchInterval`). A diferença é o
 > transporte: Named Pipe é um canal do próprio Windows, sem porta TCP aberta e com permissão por
 > usuário, e o C# garante os tipos dos dois lados por compartilhar o mesmo projeto `Contracts`.
+
+### 10. MQTT dentro do motor (etapa 4)
+
+```
+Sensores ──TCP──► MqttBrokerHost ──(em processo, sem TCP)──► MqttDriver ──► AcquisitionEngine
+Broker externo ◄──► ExternalBrokerEndpoint ◄── MqttConnectionHub (1 conexão por broker, contagem de uso)
+AcquisitionEngine ──snapshots──► MqttRepublisher ──► broker interno ou externo
+Interface ──pipe (RuntimeCommand.Mqtt)──► MqttRuntimeService (IMqttRuntime)
+```
+
+- **Uma abstração, dois destinos**: broker interno e conexões externas implementam `IMqttEndpoint`
+  (assinar, publicar, estado). Driver, explorer e republicador não sabem qual dos dois estão usando.
+- **Orientado a eventos**: o driver MQTT guarda a última mensagem de cada tópico e o `DeviceWorker`
+  só publica o que mudou (`ReportsOnlyChanges`); o "sem mensagem há muito tempo" vira STALE pela regra
+  que já existia para todas as variáveis.
+- **Regra no Core, rede no protocolo**: tópicos/curingas, `JsonPath`, decodificação de payload,
+  formatos de republicação e a regra de loop (`MqttLoopGuard`) estão no `Core`, testados sem rede e
+  usados também pelos editores da interface (a prévia do editor roda o mesmo decodificador do driver).
+- **Recarga**: o cadastro MQTT muda pelo `MqttConfigurationService` (permissão + auditoria) →
+  notificação → `ReloadConfiguration` do motor → evento `ConfigurationReloaded` → o MQTT reaplica
+  broker, conexões e republicações (o broker só reinicia se algo da escuta mudou).
+
+> **Comparação com TS:** `IMqttEndpoint` é como uma interface `MessageBus` com duas implementações
+> (in-memory e WebSocket) — o código que consome só conhece a interface, e os testes trocam a
+> implementação sem mock de rede.
+
+### 11. Armazenamento fora do caminho da aquisição (etapa 5)
+
+O motor entrega cada leitura a `IAcquisitionSampleSink`s (o gravador do histórico é um deles) com uma chamada
+que nunca bloqueia: o gravador põe a leitura numa fila limitada (`Channel`) e outra tarefa decide, pela política
+da variável, se ela vira registro. A gravação externa nunca é feita direto: tudo vai para o `buffer.db` e um
+encaminhador por banco drena esse buffer. Assim, um banco lento ou fora do ar nunca atrasa a leitura do CLP,
+e a perda é sempre visível (contadores de leituras perdidas por fila cheia e de descartes do buffer).
+
+> Em TS seria como um `EventEmitter` cujos ouvintes só fazem `queue.push()`; o trabalho pesado roda num
+> *worker* separado lendo essa fila.
+
+O gravador não depende do motor (evita dependência circular na injeção de dependência): o serviço de
+armazenamento entrega a ele uma função que lê os valores atuais (`Snapshots`), usada pelas tabelas
+personalizadas para montar cada linha.
+
+### 12. Históricos: o motor agrega, a interface desenha e exporta (etapa 6)
+
+A consulta vai pelo mesmo `IStorageRuntime` (no modo serviço, pelo pipe v5). O motor faz o trabalho pesado no
+SQLite: agrega por intervalo com `GROUP BY TimestampUtc / bucket` (média, mínimo, máximo) para devolver no máximo
+~2 000 pontos por variável, e calcula as estatísticas sobre todos os registros brutos. A tela recebe pouco dado e
+só desenha (ScottPlot), então 30 dias de leitura a cada segundo não travam a interface.
+
+A exportação segue o padrão "portas e adaptadores": a regra (`HistoryRowAligner`, `HistoryExportService`) fica
+na Application e conversa com uma interface `IHistoryTableWriter`; CSV e XLSX são adaptadores na Infrastructure.
+Em TypeScript seria como um serviço que recebe `writer: TableWriter` por injeção, e o teste passa um falso.
+O alinhamento funciona em fluxo (lê páginas de 20 000 registros e grava linha a linha), sem carregar tudo na
+memória. Células sem leitura ficam vazias: nada é interpolado nem repetido (seção 17).
+
+O ScottPlot é um controle com estado (eixos, zoom), por isso o desenho fica no code-behind da view
+(`HistoryChartRenderer`), alimentado por eventos do view model. Isso não fere o MVVM: o view model não sabe
+de pixels, e a view não tem regra de negócio.
+
+### 13. Alarmes: regra pura no Core, estado e envio no motor (etapa 7)
+
+A decisão "ativa ou não" é uma função pura (`AlarmCondition.ForValue`) e o estado de cada alarme fica num
+`AlarmTracker` sem relógio próprio: recebe `now` de fora. Assim os testes avançam o tempo à mão e conferem
+atrasos e histerese sem `Thread.Sleep`. Em TypeScript seria uma máquina de estados pura que recebe
+`(estado, leitura, agora)` e devolve a transição, como um reducer.
+
+O `AlarmEngine` roda no motor (como o histórico) e só lê a fila de leituras; a interface consulta e reconhece
+pelo `IAlarmRuntime` (pipe v6 no modo serviço). Cada transição grava o evento e, na mesma transação, a
+notificação na tabela `Outbox` (padrão *transactional outbox*): se o SMTP estiver fora do ar ou o serviço
+reiniciar, o e-mail continua na fila e sai depois. O envio fica atrás de `INotificationChannel`; e-mail é o
+primeiro adaptador, e Telegram ou webhook entram sem mexer no motor.
+
+### 14. Permissões e variáveis calculadas (etapa 8)
+
+As permissões efetivas são calculadas uma vez, no login (`RolePermissions.Effective`: grupo, se houver; senão
+o perfil), e ficam no `AuthenticatedUser`. Os serviços da Application só perguntam `session.Require(...)`.
+O serviço do Windows repete a conferência no `PipeAuthorizer`, lendo o mesmo `config.db`: a interface não é
+a única barreira. Em TypeScript seria como validar o JWT no back-end mesmo com o botão escondido no front.
+
+A variável calculada é um protocolo como outro qualquer (`CalculatedDriver`): em vez de abrir um socket, lê
+os últimos valores do motor e avalia a expressão. Com isso histórico, alarmes, MQTT e dashboards funcionam
+sem nenhuma mudança. A expressão vira uma árvore (parser de descida recursiva em `CalculatedExpression`) e
+é avaliada nó a nó com uma lista fechada de funções: não há `eval`, reflexão nem compilação de código.
+
+### 15. Relatórios programados (etapa 8)
+
+O `ReportEngine` (CodeControl.Reporting) é um `IHostedService` do motor, como os alarmes. A cada 30 s relê a
+tabela Reports do `config.db` (não precisa de "recarregar": mudar um relatório não reinicia a aquisição),
+calcula com `ReportPlanner.NextRun` os horários vencidos desde o último atendido (guardado em `reports.db`) e
+gera em fila única. O histórico é lido pelo mesmo `IStorageRuntime` das telas: o PDF usa a consulta agregada
+(estatísticas sobre os registros brutos e média por intervalo) e o Excel/CSV reaproveita o
+`HistoryExportService`. O e-mail não tem SMTP próprio: o módulo de alarmes expõe a fila dele como
+`INotificationQueue`, e o anexo é só o caminho do arquivo gravado no outbox. Em TypeScript seria um job
+agendado (tipo node-cron) que publica numa fila já existente em vez de chamar o servidor de e-mail direto.
+
+### 16. Licenciamento (etapa 9)
+
+`ILicenseProvider` (Core) tem duas implementações: `LicenseService` no host do motor, que lê
+`license.cclic`, confere a assinatura ECDSA com a chave pública embutida e calcula avaliação/FREE; e
+`PipeLicenseProvider` na interface em modo serviço, que só pergunta pelo pipe. O motor aplica os limites ao
+montar a visão do cadastro (`ApplyLicenseLimitsAsync`): marca como desabilitado só na memória, então nada é
+gravado nem apagado. Em TypeScript seria um middleware que lê um JWT assinado offline e corta o excesso na
+hora de agendar os jobs, sem mexer no banco.
 
 ## Fluxo de inicialização
 

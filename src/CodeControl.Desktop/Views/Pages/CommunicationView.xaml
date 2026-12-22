@@ -1,0 +1,181 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.CommunicationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="StateText" TargetType="TextBlock" BasedOn="{StaticResource Cell.Text}">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+        </Style>
+        <Style x:Key="ConnectionState" TargetType="TextBlock" BasedOn="{StaticResource StateText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Connected}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StateText}" Value="Desconectada">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="PublicationState" TargetType="TextBlock" BasedOn="{StaticResource StateText}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Active}" Value="True">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="16">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <TextBlock Text="Comunicação" Style="{StaticResource Text.PageTitle}" />
+            <TextBlock Style="{StaticResource Text.Muted}" Margin="0,2,0,0" TextWrapping="Wrap">
+                <Run Text="Brokers MQTT externos e republicação de variáveis (gateway). Modbus TCP/RTU e simulador são configurados em Dispositivos." />
+                <LineBreak /><Run Text="{Binding SummaryText, Mode=OneWay}" Foreground="{DynamicResource Brush.Text}" />
+            </TextBlock>
+        </StackPanel>
+
+        <Border DockPanel.Dock="Top" CornerRadius="8" Padding="12,8" Margin="0,0,0,12" BorderThickness="1"
+                Visibility="{Binding TestResult, Converter={StaticResource BoolToVisibility}}">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Background" Value="{DynamicResource Brush.AccentSoft}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding TestSuccess}" Value="True">
+                            <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Success}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding TestSuccess}" Value="False">
+                            <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="&#xE703;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                <TextBlock Text="{Binding TestResult}" Margin="10,0,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Style="{StaticResource Border.ErrorBanner}" Margin="0,0,0,12" Visibility="{Binding StatusError, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding StatusError}" TextWrapping="Wrap" />
+        </Border>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="180" />
+                <RowDefinition Height="12" />
+                <RowDefinition Height="*" MinHeight="180" />
+            </Grid.RowDefinitions>
+
+            <!-- Conexões externas -->
+            <Border Style="{StaticResource Border.Card}" Padding="0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,12,10,8">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding NewConnectionCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" Foreground="{DynamicResource Brush.TextOnAccent}" />
+                                <TextBlock Text="Nova conexão" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Border DockPanel.Dock="Left" Style="{StaticResource Border.IconTile}" Width="30" Height="30" Margin="0,0,10,0">
+                            <TextBlock Text="&#xE839;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Brokers MQTT externos" Style="{StaticResource Text.Section}" />
+                            <TextBlock Text="Uma conexão por broker, compartilhada pelos dispositivos e republicações que a usam." Style="{StaticResource Text.Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid>
+                        <DataGrid ItemsSource="{Binding Connections}" BorderThickness="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.2*" MinWidth="130" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Endereço" Binding="{Binding Endpoint}" Width="1.3*" MinWidth="160" FontFamily="{StaticResource Font.Mono}" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Opções" Binding="{Binding Options}" Width="Auto" MinWidth="120" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTextColumn Header="Estado" Binding="{Binding StateText}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource ConnectionState}" />
+                                <DataGridTextColumn Header="Em uso por" Binding="{Binding Users}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Msgs rec. / env." Binding="{Binding Messages}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Conectada" Binding="{Binding Since}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Último erro" Binding="{Binding LastError}" Width="1.5*" MinWidth="140" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTemplateColumn Header="" Width="Auto">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE703;" FontSize="12" ToolTip="Testar conexão (não afeta a conexão em uso)"
+                                                        Command="{Binding DataContext.TestConnectionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE70F;" FontSize="12" ToolTip="Editar"
+                                                        Command="{Binding DataContext.EditConnectionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE74D;" FontSize="12" ToolTip="Excluir"
+                                                        Command="{Binding DataContext.DeleteConnectionCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,30,0,0" Visibility="{Binding HasNoConnections, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Nenhum broker externo cadastrado." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                            <TextBlock Text="Dispositivos MQTT podem usar o broker interno sem nenhuma conexão aqui." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+
+            <!-- Republicações -->
+            <Border Grid.Row="2" Style="{StaticResource Border.Card}" Padding="0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="14,12,10,8">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Primary}" Command="{Binding NewPublicationCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" Style="{StaticResource Text.Icon}" FontSize="12" Foreground="{DynamicResource Brush.TextOnAccent}" />
+                                <TextBlock Text="Nova republicação" Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                        <Border DockPanel.Dock="Left" Style="{StaticResource Border.IconTile}" Width="30" Height="30" Margin="0,0,10,0">
+                            <TextBlock Text="&#xE8AB;" Style="{StaticResource Text.Icon}" FontSize="14" Foreground="{DynamicResource Brush.Accent}" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Republicação MQTT (gateway)" Style="{StaticResource Text.Section}" />
+                            <TextBlock Text="Envia variáveis de qualquer protocolo para o broker interno ou um broker externo." Style="{StaticResource Text.Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid>
+                        <DataGrid ItemsSource="{Binding Publications}" BorderThickness="0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.1*" MinWidth="130" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Destino" Binding="{Binding Target}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Tópico" Binding="{Binding Topic}" Width="1.3*" MinWidth="150" FontFamily="{StaticResource Font.Mono}" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Modo" Binding="{Binding Mode}" Width="1.3*" MinWidth="150" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTextColumn Header="Variáveis" Binding="{Binding Variables}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Estado" Binding="{Binding StateText}" Width="Auto" MinWidth="100" ElementStyle="{StaticResource PublicationState}" />
+                                <DataGridTextColumn Header="Publicadas" Binding="{Binding Published}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Falhas" Binding="{Binding Failed}" Width="Auto" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTextColumn Header="Última" Binding="{Binding LastPublished}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Último erro" Binding="{Binding LastError}" Width="1.2*" MinWidth="120" ElementStyle="{StaticResource Cell.Muted}" />
+                                <DataGridTemplateColumn Header="" Width="Auto">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE7E8;" FontSize="12" ToolTip="Habilitar / desabilitar"
+                                                        Command="{Binding DataContext.TogglePublicationCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE70F;" FontSize="12" ToolTip="Editar"
+                                                        Command="{Binding DataContext.EditPublicationCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE74D;" FontSize="12" ToolTip="Excluir"
+                                                        Command="{Binding DataContext.DeletePublicationCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,30,0,0" Visibility="{Binding HasNoPublications, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Nenhuma republicação cadastrada." Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" />
+                            <TextBlock Text="Exemplo: enviar as medições do Modbus para um broker da nuvem em JSON." Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </DockPanel>
+</UserControl>

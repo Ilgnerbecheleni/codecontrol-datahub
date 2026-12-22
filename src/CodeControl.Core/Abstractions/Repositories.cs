@@ -1,4 +1,5 @@
 using CodeControl.Core.Devices;
+using CodeControl.Core.Mqtt;
 using CodeControl.Core.Users;
 using CodeControl.Core.Variables;
 
@@ -50,6 +51,12 @@ public interface IUserRepository
 
     Task<User?> GetByUserNameAsync(string userName, CancellationToken ct = default);
 
+    Task<User?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> UserNameExistsAsync(string userName, Guid? exceptId, CancellationToken ct = default);
+
+    Task<int> CountInGroupAsync(Guid groupId, CancellationToken ct = default);
+
     Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default);
 
     Task AddAsync(User user, CancellationToken ct = default);
@@ -93,4 +100,158 @@ public interface IPasswordHasher
     string Hash(string password);
 
     bool Verify(string password, string hash);
+}
+
+public interface IMqttConnectionRepository
+{
+    Task<IReadOnlyList<MqttConnection>> ListAsync(CancellationToken ct = default);
+
+    Task<MqttConnection?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(MqttConnection connection, CancellationToken ct = default);
+
+    Task UpdateAsync(MqttConnection connection, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IMqttPublicationRepository
+{
+    Task<IReadOnlyList<MqttPublication>> ListAsync(CancellationToken ct = default);
+
+    Task<MqttPublication?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(MqttPublication publication, CancellationToken ct = default);
+
+    Task UpdateAsync(MqttPublication publication, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+/// <summary>
+/// Protege segredos que o sistema precisa recuperar (senhas de brokers externos, senha de certificados).
+/// Diferente de <see cref="IPasswordHasher"/>, que só confere. Implementação: DPAPI no Windows.
+/// </summary>
+public interface ISecretProtector
+{
+    string Protect(string secret);
+
+    /// <summary>Lança <see cref="System.Security.Cryptography.CryptographicException"/> se o valor não puder ser aberto nesta máquina.</summary>
+    string Unprotect(string protectedSecret);
+}
+
+public interface IExternalDatabaseRepository
+{
+    Task<IReadOnlyList<Storage.ExternalDatabase>> ListAsync(CancellationToken ct = default);
+
+    Task<Storage.ExternalDatabase?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Storage.ExternalDatabase database, CancellationToken ct = default);
+
+    Task UpdateAsync(Storage.ExternalDatabase database, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IStorageTableRepository
+{
+    Task<IReadOnlyList<Storage.StorageTable>> ListAsync(CancellationToken ct = default);
+
+    Task<Storage.StorageTable?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Storage.StorageTable table, CancellationToken ct = default);
+
+    Task UpdateAsync(Storage.StorageTable table, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface ISchemaChangeRepository
+{
+    Task AddAsync(Storage.SchemaChange change, CancellationToken ct = default);
+
+    Task<IReadOnlyList<Storage.SchemaChange>> ListRecentAsync(int limit, CancellationToken ct = default);
+}
+
+public interface IDashboardRepository
+{
+    Task<IReadOnlyList<Dashboards.Dashboard>> ListAsync(CancellationToken ct = default);
+
+    Task<Dashboards.Dashboard?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Dashboards.Dashboard dashboard, CancellationToken ct = default);
+
+    Task UpdateAsync(Dashboards.Dashboard dashboard, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IAlarmRepository
+{
+    Task<IReadOnlyList<Alarms.AlarmDefinition>> ListAsync(CancellationToken ct = default);
+
+    Task<Alarms.AlarmDefinition?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Alarms.AlarmDefinition alarm, CancellationToken ct = default);
+
+    Task UpdateAsync(Alarms.AlarmDefinition alarm, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface INotificationGroupRepository
+{
+    Task<IReadOnlyList<Alarms.NotificationGroup>> ListAsync(CancellationToken ct = default);
+
+    Task<Alarms.NotificationGroup?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Alarms.NotificationGroup group, CancellationToken ct = default);
+
+    Task UpdateAsync(Alarms.NotificationGroup group, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IUserGroupRepository
+{
+    Task<IReadOnlyList<UserGroup>> ListAsync(CancellationToken ct = default);
+
+    Task<UserGroup?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(UserGroup group, CancellationToken ct = default);
+
+    Task UpdateAsync(UserGroup group, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IReportRepository
+{
+    Task<IReadOnlyList<Reports.ReportDefinition>> ListAsync(CancellationToken ct = default);
+
+    Task<Reports.ReportDefinition?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(Reports.ReportDefinition report, CancellationToken ct = default);
+
+    Task UpdateAsync(Reports.ReportDefinition report, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
 }

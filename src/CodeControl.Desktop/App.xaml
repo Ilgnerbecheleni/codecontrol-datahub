@@ -10,6 +10,7 @@
                 <ResourceDictionary Source="Themes/Dark.xaml" />
                 <ResourceDictionary Source="Themes/Styles.xaml" />
                 <ResourceDictionary Source="Themes/Components.xaml" />
+                <ResourceDictionary Source="Views/Dashboards/DashboardWidgets.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <conv:BoolToVisibilityConverter x:Key="BoolToVisibility" />
             <conv:QualityToBrushConverter x:Key="QualityToBrush" />

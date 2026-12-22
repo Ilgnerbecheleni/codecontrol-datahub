@@ -19,6 +19,16 @@ public static class DependencyInjection
         services.AddSingleton<IAuditRepository, AuditRepository>();
         services.AddSingleton<IAccessLogRepository, AccessLogRepository>();
         services.AddSingleton<ISettingsRepository, SettingsRepository>();
+        services.AddSingleton<IMqttConnectionRepository, MqttConnectionRepository>();
+        services.AddSingleton<IMqttPublicationRepository, MqttPublicationRepository>();
+        services.AddSingleton<IExternalDatabaseRepository, ExternalDatabaseRepository>();
+        services.AddSingleton<IStorageTableRepository, StorageTableRepository>();
+        services.AddSingleton<ISchemaChangeRepository, SchemaChangeRepository>();
+        services.AddSingleton<IDashboardRepository, DashboardRepository>();
+        services.AddSingleton<IAlarmRepository, AlarmRepository>();
+        services.AddSingleton<INotificationGroupRepository, NotificationGroupRepository>();
+        services.AddSingleton<IUserGroupRepository, UserGroupRepository>();
+        services.AddSingleton<IReportRepository, ReportRepository>();
         return services;
     }
 }

@@ -1,0 +1,114 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Dialogs.Mqtt.MqttPublicationEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="24,16,24,12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="20" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Configuração -->
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+            <StackPanel>
+                <TextBlock Text="DESTINO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Nome *" Style="{StaticResource Text.Label}" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Broker de destino *" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Tópico *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding TopicTemplate, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}"
+                             ToolTip="Marcadores: {device}, {variable} e {group}. Sem curingas (+ ou #)." />
+                    <TextBlock Style="{StaticResource Text.Caption}" Margin="0,4,0,0" Text="Marcadores: {device}, {variable}, {group}" />
+                </StackPanel>
+                <UniformGrid Columns="2">
+                    <StackPanel Style="{StaticResource Field}" Margin="0,0,8,12">
+                        <TextBlock Text="QoS" Style="{StaticResource Text.Label}" />
+                        <ComboBox ItemsSource="{Binding QosOptions}" SelectedItem="{Binding SelectedQos}" />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom" Margin="8,0,0,12">
+                        <CheckBox Content="Mensagem retida (retain)" IsChecked="{Binding Retain}" Margin="0,0,0,8"
+                                  ToolTip="O broker guarda a última mensagem e entrega a quem assinar depois." />
+                        <CheckBox Content="Guardar mensagens sem conexão (buffer offline)" IsChecked="{Binding BufferOffline}"
+                                  ToolTip="Sem conexão com o broker, as mensagens ficam no buffer em disco e são reenviadas em ordem quando a conexão volta." />
+                    </StackPanel>
+                </UniformGrid>
+
+                <TextBlock Text="QUANDO PUBLICAR" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,6,0,10" />
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Modo" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding Triggers}" SelectedItem="{Binding SelectedTrigger}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="{Binding IntervalLabel}" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding IntervalMs, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <CheckBox Content="Publicar também valores com qualidade ruim (BAD, STALE…)" IsChecked="{Binding PublishBadQuality}" Margin="0,0,0,12" />
+
+                <TextBlock Text="FORMATO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,6,0,10" />
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Payload" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding SelectedFormat}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" Visibility="{Binding IsTemplate, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Template" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Template, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70"
+                             VerticalContentAlignment="Top" FontFamily="{StaticResource Font.Mono}" />
+                    <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="{}{{value}} vira número, true/false, null ou texto com aspas. {{device}}, {{variable}}, {{group}}, {{unit}}, {{quality}}, {{timestamp}} e {{raw}} entram como texto. Nenhum código é executado." />
+                </StackPanel>
+                <CheckBox Content="Republicação habilitada" IsChecked="{Binding Enabled}" Margin="0,0,0,12" />
+
+                <TextBlock Text="PRÉVIA" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,6,0,8" />
+                <Border Background="{DynamicResource Brush.Input}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                    <StackPanel>
+                        <TextBlock Text="Tópico" Style="{StaticResource Text.Caption}" />
+                        <TextBlock Text="{Binding TopicPreview}" FontFamily="{StaticResource Font.Mono}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                        <TextBlock Text="Payload (exemplo com valor 23,5 e qualidade GOOD)" Style="{StaticResource Text.Caption}" />
+                        <TextBlock Text="{Binding PayloadPreview}" FontFamily="{StaticResource Font.Mono}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,8,0,4"
+                           Text="Proteção contra loop: uma variável MQTT não pode ser republicada no mesmo broker num tópico que ela própria assina, e mensagens que já passaram por 3 DataHubs não são reenviadas." />
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Variáveis -->
+        <DockPanel Grid.Column="2">
+            <TextBlock DockPanel.Dock="Top" Text="VARIÁVEIS PUBLICADAS" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Limpar" Command="{Binding ClearSelectionCommand}" Margin="6,0,0,0" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Ghost}" Content="Marcar visíveis" Command="{Binding SelectVisibleCommand}" Margin="6,0,0,0" />
+                <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtrar por nome da variável ou do dispositivo" />
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="{Binding SelectionText}" Style="{StaticResource Text.Caption}" Margin="0,8,0,0" />
+            <Border Style="{StaticResource Border.Card}" Padding="0">
+                <ListBox ItemsSource="{Binding VisibleVariables}" Style="{StaticResource ListBox.Plain}" VirtualizingPanel.IsVirtualizing="True"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <CheckBox IsChecked="{Binding IsSelected}" Margin="8,4">
+                                <StackPanel Margin="4,0,0,0">
+                                    <TextBlock>
+                                        <Run Text="{Binding DeviceName, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" /><Run Text=" › " Foreground="{DynamicResource Brush.TextMuted}" /><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Details}" Style="{StaticResource Text.Caption}" />
+                                </StackPanel>
+                            </CheckBox>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Border>
+        </DockPanel>
+    </Grid>
+</UserControl>
