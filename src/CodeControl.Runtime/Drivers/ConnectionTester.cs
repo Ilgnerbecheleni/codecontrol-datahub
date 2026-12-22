@@ -65,7 +65,7 @@ public sealed class ConnectionTester(IProtocolDriverRegistry drivers)
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return new ConnectionTestResult(false, $"Sem resposta em {device.TimeoutMs} ms.", stopwatch.Elapsed.TotalMilliseconds, 0, 0);
+            return new ConnectionTestResult(false, $"Sem resposta de {DeviceEndpoint.Describe(device)} em {device.TimeoutMs} ms.", stopwatch.Elapsed.TotalMilliseconds, 0, 0);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

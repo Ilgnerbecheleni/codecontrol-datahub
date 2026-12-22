@@ -139,7 +139,6 @@ public sealed partial class RestApiHost(
         var app = _app;
         _app = null;
         var wasListening = _listening is not null;
-        _listening = null;
         try
         {
             await app.StopAsync(CancellationToken.None).ConfigureAwait(false);
@@ -147,6 +146,9 @@ public sealed partial class RestApiHost(
         finally
         {
             await app.DisposeAsync().ConfigureAwait(false);
+
+            // Só depois que o Kestrel fechou a porta: quem consulta ListeningOn não vê "desligada" antes da hora.
+            _listening = null;
         }
 
         if (wasListening)

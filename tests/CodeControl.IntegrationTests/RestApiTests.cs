@@ -120,7 +120,8 @@ public sealed class RestApiTests : IAsyncLifetime
 
         (await api.SaveAsync(false, _port, false)).IsSuccess.ShouldBeTrue();
         await Eventually.GetAsync(() => _host.ListeningOn, l => l is null);
-        await Should.ThrowAsync<HttpRequestException>(() => _http.GetAsync($"{baseUrl}/health"));
+        using var fresh = new HttpClient { Timeout = TimeSpan.FromSeconds(5) }; // sem conexão keep-alive reaproveitada
+        await Should.ThrowAsync<HttpRequestException>(() => fresh.GetAsync($"{baseUrl}/health"));
     }
 
     private async Task<HttpResponseMessage> Send(HttpMethod method, string url, string token)
