@@ -159,12 +159,38 @@ public static class VariableValidator
             }
         }
 
+        if (protocol == ProtocolType.Calculated)
+        {
+            foreach (var error in ValidateCalculated(variable))
+            {
+                yield return error;
+            }
+        }
+
         if (protocol == ProtocolType.Simulator)
         {
             foreach (var error in SimulatorSignalSettings.Validate(variable.Simulation))
             {
                 yield return error;
             }
+        }
+    }
+
+    private static IEnumerable<Error> ValidateCalculated(Variable variable)
+    {
+        if (variable.DataType is DataType.String or DataType.DateTime)
+        {
+            yield return Error.Validation(nameof(Variable.DataType), "Variável calculada deve ser numérica ou booleana.");
+        }
+
+        if (variable.AllowWrite)
+        {
+            yield return Error.Validation(nameof(Variable.AllowWrite), "Variável calculada é somente leitura.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(variable.Address) && !Calculations.CalculatedExpression.TryParse(variable.Address, out _, out var error))
+        {
+            yield return Error.Validation(nameof(Variable.Address), "Expressão: " + error);
         }
     }
 

@@ -98,10 +98,10 @@
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Usuário" Binding="{Binding UserName}" Width="Auto" MinWidth="120" FontFamily="{StaticResource Font.Mono}" ElementStyle="{StaticResource Cell.Text}" />
                             <DataGridTextColumn Header="Nome" Binding="{Binding FullName}" Width="1.3*" MinWidth="160" ElementStyle="{StaticResource Cell.Text}" />
-                            <DataGridTextColumn Header="Perfil / grupo" Binding="{Binding Profile}" Width="*" MinWidth="140" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Perfil / grupo" Binding="{Binding Profile}" Width="Auto" MinWidth="160" ElementStyle="{StaticResource Cell.Text}" />
                             <DataGridTextColumn Header="Permissões" Binding="{Binding Permissions}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
                             <DataGridTextColumn Header="Situação" Binding="{Binding Status}" Width="Auto" MinWidth="130" ElementStyle="{StaticResource StatusCell}" />
-                            <DataGridTextColumn Header="Último acesso" Binding="{Binding LastLogin}" Width="Auto" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Último acesso" Binding="{Binding LastLogin}" Width="Auto" MinWidth="140" ElementStyle="{StaticResource Cell.Muted}" />
                             <DataGridTemplateColumn Header="" Width="Auto">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>

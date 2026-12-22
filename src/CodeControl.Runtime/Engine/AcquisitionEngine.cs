@@ -250,6 +250,9 @@ public sealed partial class AcquisitionEngine : IRuntimeClient, IAsyncDisposable
         ConfigurationReloaded?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Cadastro carregado no motor (variáveis com o dispositivo), usado pelas variáveis calculadas.</summary>
+    public IReadOnlyList<(Variable Variable, Device Device)> ConfiguredVariables => _config.Variables;
+
     public IReadOnlyList<VariableSnapshot> GetVariableSnapshots()
     {
         var config = _config;

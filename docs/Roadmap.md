@@ -126,10 +126,17 @@ Pendente:
 - Outros canais (Telegram, webhooks, Teams): a interface `INotificationChannel` já os comporta.
 - Componente "lista de alarmes" nos dashboards.
 
-## Etapa 8 — Usuários, permissões e relatórios
+## Etapa 8 — Recursos avançados
 
-- Cadastro de usuários e grupos, permissões granulares, bloqueio por inatividade.
-- Relatórios e exportações programadas.
+Entregue (0.8.0-etapa8):
+- Usuários e grupos com 14 permissões granulares, conferidas na interface e no serviço.
+- Troca obrigatória de senha, redefinição, desbloqueio, bloqueio por inatividade, acessos e auditoria.
+- Variáveis calculadas com interpretador restrito, ordem de dependência, ciclos e qualidade. 396 testes.
+
+Pendente:
+- Relatórios programados.
+- O serviço confere permissões pelo nome do usuário informado pela interface (o pipe só aceita usuários
+  autenticados do Windows da máquina); não há sessão assinada entre interface e serviço.
 
 ## Etapa 9 — Licenciamento
 

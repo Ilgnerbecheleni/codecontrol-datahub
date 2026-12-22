@@ -36,6 +36,7 @@ try
         o.RestoreLastState = true;
         o.HostKind = RuntimeHostKind.Service;
         o.HostDescription = "Serviço do Windows";
+        o.CalculationStateFile = Path.Combine(paths.Root, "calculated-state.json");
     });
     builder.Services.AddModbus();
     builder.Services.AddMqtt();

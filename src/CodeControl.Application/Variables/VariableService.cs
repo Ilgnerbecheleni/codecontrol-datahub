@@ -1,6 +1,8 @@
 using CodeControl.Application.Configuration;
 using CodeControl.Application.Security;
 using CodeControl.Core.Abstractions;
+using CodeControl.Core.Calculations;
+using CodeControl.Core.Devices;
 using CodeControl.Core.Common;
 using CodeControl.Core.Users;
 using CodeControl.Core.Variables;
@@ -145,6 +147,11 @@ public sealed partial class VariableService(
             return Error.NotFound("variable.notFound", "Variável não encontrada.");
         }
 
+        if (await DependentsAsync(id, ct) is { Count: > 0 } dependents)
+        {
+            return Error.Conflict("Variable", $"\"{variable.Name}\" é usada nas variáveis calculadas {string.Join(", ", dependents)}. Ajuste ou exclua essas expressões antes.");
+        }
+
         await variables.DeleteAsync(id, ct);
         await AuditAsync("Excluir variável", variable, ct);
         LogChanged(logger, "excluída", variable.Name);
@@ -185,8 +192,75 @@ public sealed partial class VariableService(
             errors.Add(Error.Conflict(nameof(Variable.Name), $"Já existe uma variável chamada \"{variable.Name}\" em \"{device.Name}\"."));
         }
 
+        if (errors.Count > 0)
+        {
+            return errors;
+        }
+
+        var catalog = await ReferenceCatalogAsync(variable, device, ct);
+        if (device.Protocol == ProtocolType.Calculated && CalculatedExpression.TryParse(variable.Address, out var expression, out _))
+        {
+            errors.AddRange(catalog.Validate(variable.Id, expression!).Select(m => Error.Validation(nameof(Variable.Address), m)));
+        }
+
+        // Renomear ou mudar de dispositivo quebraria as expressões que usam esta variável.
+        if (!isNew && await variables.GetAsync(variable.Id, ct) is { } existing
+            && (!existing.Name.Equals(variable.Name, StringComparison.OrdinalIgnoreCase) || existing.DeviceId != variable.DeviceId)
+            && await DependentsAsync(existing.Id, ct) is { Count: > 0 } dependents)
+        {
+            errors.Add(Error.Validation(nameof(Variable.Name), $"Não dá para renomear ou mover: usada nas variáveis calculadas {string.Join(", ", dependents)}. Ajuste as expressões antes."));
+        }
+
         return errors;
     }
+
+    /// <summary>Todas as variáveis, com a que está sendo salva no lugar da versão gravada.</summary>
+    private async Task<CalculatedReferences> ReferenceCatalogAsync(Variable? changed, Core.Devices.Device? changedDevice, CancellationToken ct)
+    {
+        var deviceById = (await devices.ListAsync(ct)).ToDictionary(d => d.Id);
+        if (changedDevice is not null)
+        {
+            deviceById[changedDevice.Id] = changedDevice;
+        }
+
+        var all = (await variables.ListAsync(ct)).Where(v => v.Id != changed?.Id).ToList();
+        if (changed is not null)
+        {
+            all.Add(changed);
+        }
+
+        return new CalculatedReferences(all.Where(v => deviceById.ContainsKey(v.DeviceId)).Select(v =>
+        {
+            var d = deviceById[v.DeviceId];
+            return new ReferenceCandidate(v.Id, d.Name, v.Name, d.Protocol == ProtocolType.Calculated ? v.Address ?? string.Empty : null);
+        }));
+    }
+
+    /// <summary>Nomes das variáveis calculadas cujas expressões usam <paramref name="variableId"/>.</summary>
+    public async Task<IReadOnlyList<string>> DependentsAsync(Guid variableId, CancellationToken ct = default)
+    {
+        var catalog = await ReferenceCatalogAsync(null, null, ct);
+        return catalog.Candidates
+            .Where(c => c.IsCalculated && c.VariableId != variableId && CalculatedExpression.TryParse(c.Expression, out var e, out _)
+                && e!.References.Any(r => catalog.Resolve(r).Variable?.VariableId == variableId))
+            .Select(c => c.VariableName)
+            .ToList();
+    }
+
+    /// <summary>Valida uma expressão sem salvar (botão "Verificar" do editor).</summary>
+    public async Task<IReadOnlyList<string>> CheckExpressionAsync(Guid variableId, string? expression, CancellationToken ct = default)
+    {
+        if (!CalculatedExpression.TryParse(expression, out var parsed, out var error))
+        {
+            return [error!];
+        }
+
+        return (await ReferenceCatalogAsync(null, null, ct)).Validate(variableId, parsed!);
+    }
+
+    /// <summary>Nomes que podem ir entre colchetes, para a ajuda do editor.</summary>
+    public async Task<IReadOnlyList<ReferenceCandidate>> ReferenceCandidatesAsync(CancellationToken ct = default) =>
+        (await ReferenceCatalogAsync(null, null, ct)).Candidates;
 
     private static void Normalize(Variable variable)
     {

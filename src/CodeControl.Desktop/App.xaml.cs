@@ -154,7 +154,11 @@ public partial class App
         else
         {
             builder.Services.AddSingleton<ILogFeed>(memorySink);
-            builder.Services.AddRuntime(o => o.HostDescription = embeddedDescription ?? "Integrado à interface");
+            builder.Services.AddRuntime(o =>
+            {
+                o.HostDescription = embeddedDescription ?? "Integrado à interface";
+                o.CalculationStateFile = System.IO.Path.Combine(paths.Root, "calculated-state.json");
+            });
             builder.Services.AddModbus();
             builder.Services.AddMqtt();
             builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });

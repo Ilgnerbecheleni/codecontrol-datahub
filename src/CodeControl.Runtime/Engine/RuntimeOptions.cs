@@ -4,6 +4,9 @@ namespace CodeControl.Runtime.Engine;
 
 public sealed class RuntimeOptions
 {
+    /// <summary>Arquivo onde contadores e horímetros das variáveis calculadas guardam o estado. Nulo = só memória.</summary>
+    public string? CalculationStateFile { get; set; }
+
     /// <summary>Capacidade da fila de amostras entre os drivers e o processador. Fila sempre limitada.</summary>
     public int SampleQueueCapacity { get; set; } = 50_000;
 

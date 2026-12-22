@@ -246,6 +246,18 @@ notificação na tabela `Outbox` (padrão *transactional outbox*): se o SMTP est
 reiniciar, o e-mail continua na fila e sai depois. O envio fica atrás de `INotificationChannel`; e-mail é o
 primeiro adaptador, e Telegram ou webhook entram sem mexer no motor.
 
+### 14. Permissões e variáveis calculadas (etapa 8)
+
+As permissões efetivas são calculadas uma vez, no login (`RolePermissions.Effective`: grupo, se houver; senão
+o perfil), e ficam no `AuthenticatedUser`. Os serviços da Application só perguntam `session.Require(...)`.
+O serviço do Windows repete a conferência no `PipeAuthorizer`, lendo o mesmo `config.db`: a interface não é
+a única barreira. Em TypeScript seria como validar o JWT no back-end mesmo com o botão escondido no front.
+
+A variável calculada é um protocolo como outro qualquer (`CalculatedDriver`): em vez de abrir um socket, lê
+os últimos valores do motor e avalia a expressão. Com isso histórico, alarmes, MQTT e dashboards funcionam
+sem nenhuma mudança. A expressão vira uma árvore (parser de descida recursiva em `CalculatedExpression`) e
+é avaliada nó a nó com uma lista fechada de funções: não há `eval`, reflexão nem compilação de código.
+
 ## Fluxo de inicialização
 
 1. `App.OnStartup` procura o serviço pelo pipe (modo `auto`), resolve a pasta de dados (a do

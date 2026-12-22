@@ -47,7 +47,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private bool _isNew = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsMqtt), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint), nameof(AddressLabel), nameof(MqttPreview))]
+    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsMqtt), nameof(IsCalculated), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint), nameof(AddressLabel), nameof(MqttPreview))]
     private DeviceOption? _selectedDevice;
 
     [ObservableProperty]
@@ -95,7 +95,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
 
     public bool IsMqtt => SelectedDevice?.Protocol == ProtocolType.Mqtt;
 
-    public string AddressLabel => IsMqtt ? "Tópico *" : "Endereço";
+    public string AddressLabel => IsMqtt ? "Tópico *" : IsCalculated ? "Expressão *" : "Endereço";
 
     /// <summary>Resultado do decodificador do driver aplicado ao payload de exemplo: o mesmo código da aquisição.</summary>
     public string MqttPreview
@@ -214,11 +214,69 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
 
     public bool IsSimulator => SelectedDevice?.Protocol == ProtocolType.Simulator;
 
+    public bool IsCalculated => SelectedDevice?.Protocol == ProtocolType.Calculated;
+
+    public static string FunctionsHelp => "Operadores: + − * / % ^ · comparações < <= > >= = <> · lógicos e, ou, não (ou &&, ||, !). " +
+        "Funções: se(cond; a; b), min, max, media, soma, abs, arred(x; casas), raiz, pot, piso, teto, limitar(x; mín; máx), " +
+        "contador(cond) e horimetro(cond). Decimal com ponto (0.5); argumentos separados por ; ou ,.";
+
+    public ObservableCollection<string> ReferenceOptions { get; } = [];
+
+    [ObservableProperty]
+    private string? _expressionStatus;
+
+    [ObservableProperty]
+    private bool _expressionValid;
+
+    partial void OnAddressChanged(string? value)
+    {
+        if (!IsCalculated)
+        {
+            return;
+        }
+
+        ExpressionValid = Core.Calculations.CalculatedExpression.TryParse(value, out var parsed, out var error);
+        ExpressionStatus = ExpressionValid
+            ? parsed!.References.Count == 0 ? "Sintaxe correta (sem variáveis: valor constante)." : $"Sintaxe correta · usa {string.Join(", ", parsed.References.Select(r => "[" + r + "]"))}. Clique em Verificar para conferir os nomes."
+            : error;
+    }
+
+    /// <summary>Confere nomes, ciclos e dependências com o cadastro atual (sem salvar).</summary>
+    [RelayCommand]
+    private async Task CheckExpressionAsync()
+    {
+        var problems = await variables.CheckExpressionAsync(_original?.Id ?? Guid.Empty, Address);
+        ExpressionValid = problems.Count == 0;
+        ExpressionStatus = ExpressionValid ? "Expressão válida: todas as variáveis existem e não há referência circular." : string.Join(" ", problems);
+    }
+
+    /// <summary>Acrescenta a referência escolhida ao fim da expressão.</summary>
+    [RelayCommand]
+    private void InsertReference(string? reference)
+    {
+        if (!string.IsNullOrEmpty(reference))
+        {
+            Address = string.IsNullOrWhiteSpace(Address) ? reference : Address.TrimEnd() + " " + reference;
+        }
+    }
+
+    private async Task LoadReferenceOptionsAsync()
+    {
+        ReferenceOptions.Clear();
+        var candidates = await variables.ReferenceCandidatesAsync();
+        var duplicated = candidates.GroupBy(c => c.VariableName, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var c in candidates.Where(c => c.VariableId != _original?.Id).OrderBy(c => c.DeviceName, StringComparer.CurrentCulture).ThenBy(c => c.VariableName, StringComparer.CurrentCulture))
+        {
+            ReferenceOptions.Add(duplicated.Contains(c.VariableName) ? $"[{c.FullName}]" : $"[{c.VariableName}]");
+        }
+    }
+
     public bool IsModbus => SelectedDevice?.Protocol.IsModbus() == true;
 
     public string AddressHint => IsModbus
         ? "Ex.: HR:100, IR:0, CO:5, DI:2 ou 40101 (Modicon). Sufixos: .3 (bit), #10 (texto com 10 registradores), @CDAB (ordem de bytes)."
         : IsMqtt ? "Tópico assinado, ex.: fabrica/linha1/sensor1. Curingas: + (um nível) e # (vários níveis, só no final)."
+        : IsCalculated ? "Ex.: [Tensão L1] * [Corrente L1] / 1000 · media([Temp 1]; [Temp 2]) · se([Nível] < 20; 1; 0). Variáveis entre colchetes: [Nome] ou [Dispositivo/Nome]."
         : "Opcional no simulador.";
 
     /// <summary>Interpretação do endereço Modbus, atualizada enquanto o usuário digita.</summary>
@@ -303,6 +361,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         SelectedDevice = Devices.FirstOrDefault(d => d.Id == (variable?.DeviceId ?? deviceId)) ?? Devices.FirstOrDefault();
         _original = variable;
         await InitializeStorageAsync(variable);
+        await LoadReferenceOptionsAsync();
         if (variable is null)
         {
             return;

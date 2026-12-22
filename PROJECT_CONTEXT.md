@@ -113,13 +113,13 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 
 ### Limitações conhecidas
 
-- Qualquer usuário autenticado da máquina pode comandar o serviço pelo pipe (o nome do usuário vai
-  só para auditoria). Autorização por perfil: etapa 8.
+- O pipe aceita só usuários autenticados do Windows da máquina; o serviço confere a permissão do usuário
+  do DataHub informado pela interface (etapa 8).
 - A interface grava o cadastro direto no `config.db` compartilhado; o serviço apenas recarrega.
 - Atualização por polling (500 ms); sem push de eventos.
 - Modbus RTU sem teste automatizado em hardware RS-485 real; sem RTU-over-TCP nem ASCII.
 - Escrita em bit de registrador não suportada; sem tela de tráfego em tempo real (só contadores e log Debug).
-- Só existe o usuário administrador criado na primeira execução (cadastro de usuários: etapa 8).
+- O serviço confere permissões pelo nome do usuário que a interface informa (sem sessão assinada no pipe).
 - MQTT: sessões persistentes e retidas só em memória;
   TLS sem teste automatizado com certificado real; contador de saltos só em MQTT 5; DPAPI no escopo da máquina.
 - Armazenamento: sem backup automático do cadastro; alerta de armazenamento ao administrador só na tela/log;
@@ -135,7 +135,7 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 
 ## Próximos passos
 
-1. Etapa 8: usuários, permissões e relatórios (lista de alarmes nos dashboards entra junto).
+1. Etapa 8 (resto): relatórios programados; lista de alarmes nos dashboards.
 2. Backups automáticos do `config.db` (seção 6 da especificação).
 
 ## Como retomar

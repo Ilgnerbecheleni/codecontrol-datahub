@@ -195,6 +195,7 @@ internal sealed partial class SmokeTest : IDisposable
         var good = await WaitAsync(() => runtime.GetVariableSnapshots().Count(s => s.Quality == DataQuality.Good) >= 8, TimeSpan.FromSeconds(20));
         Check(good, "As variáveis simuladas deveriam chegar à qualidade GOOD.");
         Log($"Aquisição: {runtime.GetVariableSnapshots().Count(s => s.Quality == DataQuality.Good)} variáveis GOOD.");
+        await CheckCalculatedAsync(services, runtime);
         if (_modbusDevice is { } modbusDevice)
         {
             await CheckModbusAsync(services, runtime, modbusDevice);
@@ -286,6 +287,16 @@ internal sealed partial class SmokeTest : IDisposable
             await CaptureDialogAsync(new WriteValueWindow { DataContext = write, Owner = window }, "35-escrever-valor.png");
         }
 
+        var calculated = (await services.GetRequiredService<VariableService>().ListAsync()).FirstOrDefault(v => v.Name == "Desvio do setpoint");
+        if (calculated is not null)
+        {
+            var calcEditor = services.GetRequiredService<VariableEditorViewModel>();
+            await calcEditor.InitializeAsync(calculated, null);
+            await calcEditor.CheckExpressionCommand.ExecuteAsync(null);
+            Check(calcEditor.ExpressionValid, "A verificação da expressão deveria passar: " + calcEditor.ExpressionStatus);
+            await CaptureDialogAsync(new VariableEditorWindow { DataContext = calcEditor, Owner = window }, "36-variavel-calculada.png", "CalculatedSection");
+        }
+
         await CaptureMqttAsync(services, window, shell);
         await CaptureStorageAsync(services, window, shell);
         await CaptureHistoryAsync(services, window, shell);
@@ -294,7 +305,7 @@ internal sealed partial class SmokeTest : IDisposable
         await CaptureUsersAsync(services, window, shell);
 
         // 8) Persistência: o cadastro relido do banco deve bater com o criado.
-        var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);
+        var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + CalculatedVariableCount + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);
         var reloaded = await services.GetRequiredService<VariableService>().ListAsync();
         Check(reloaded.Count == expected, $"Esperadas {expected} variáveis no banco, encontradas {reloaded.Count}.");
         Check(reloaded.Count(v => v.AllowWrite) == (_modbusDevice is null ? 0 : 1), "Só a variável com escrita liberada explicitamente pode aceitar escrita.");
@@ -302,6 +313,8 @@ internal sealed partial class SmokeTest : IDisposable
         await runtime.StopAsync();
         Log("Aquisição parada.");
     }
+
+    private const int CalculatedVariableCount = 4;
 
     private async Task SeedAsync(IServiceProvider services)
     {
@@ -361,6 +374,34 @@ internal sealed partial class SmokeTest : IDisposable
         await AddVariable(energia, "Fator de potência", "Energia", DataType.Float32, null, new(SimulatorSignalType.Random, 0.9, 0.98, 10), 3);
 
         Log("Cadastro: 3 dispositivos simulados e 11 variáveis.");
+
+        // Variáveis calculadas (seção 27): expressões sobre as simuladas, inclusive uma que usa outra calculada.
+        var calc = await deviceService.CreateAsync(new Device
+        {
+            Name = "Cálculos da linha",
+            Group = "Indicadores",
+            Description = "Variáveis calculadas por expressão",
+            Protocol = ProtocolType.Calculated,
+            PollingIntervalMs = 1000,
+            ReconnectIntervalMs = 5000,
+            TimeoutMs = 3000,
+        });
+        Check(calc.IsSuccess, "Dispositivo de cálculos: " + calc.ErrorMessage);
+        async Task AddCalc(string name, DataType type, string? unit, string expression, int decimals = 2)
+        {
+            var result = await variableService.CreateAsync(new Variable { DeviceId = calc.Value.Id, Name = name, Group = "Cálculos", DataType = type, Unit = unit, Decimals = decimals, Address = expression, StoreHistory = false });
+            Check(result.IsSuccess, $"Variável calculada '{name}': {result.ErrorMessage}");
+        }
+
+        if (calc.IsSuccess)
+        {
+            await AddCalc("Desvio do setpoint", DataType.Float64, "°C", "[Temperatura do forno] - [Setpoint do forno]", 1);
+            await AddCalc("Forno acima do setpoint", DataType.Boolean, null, "[Desvio do setpoint] > 0", 0);
+            await AddCalc("Partidas da bomba", DataType.Int32, "partidas", "contador([Bomba ligada])", 0);
+            await AddCalc("Horas da bomba ligada", DataType.Float64, "h", "horimetro([Bomba ligada])", 4);
+            var cycle = await variableService.CreateAsync(new Variable { DeviceId = calc.Value.Id, Name = "Ciclo", DataType = DataType.Float64, Address = "[Ciclo] + 1" });
+            Check(cycle.IsFailure, "Uma expressão que usa a própria variável deveria ser recusada.");
+        }
 
         if (ModbusTestServer is { } server)
         {

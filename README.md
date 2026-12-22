@@ -69,6 +69,9 @@ Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os 
 | Dashboards personalizados | ✅ etapa 6 |
 | Alarmes: 11 tipos, histerese, atrasos, prioridades, reconhecimento e histórico de eventos | ✅ etapa 7 |
 | Notificações por e-mail (SMTP/MailKit) com grupos, fila persistente, novas tentativas e e-mail de teste | ✅ etapa 7 |
+| Usuários, grupos com permissões granulares, bloqueio por inatividade, acessos e auditoria | ✅ etapa 8 |
+| Permissões conferidas também no serviço do Windows | ✅ etapa 8 |
+| Variáveis calculadas por expressão (interpretador restrito, contador, horímetro, ciclos detectados) | ✅ etapa 8 |
 
 ## Requisitos
 

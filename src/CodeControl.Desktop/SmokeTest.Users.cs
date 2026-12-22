@@ -134,3 +134,22 @@ internal sealed partial class SmokeTest
         Check(session.Current?.UserName == "admin", "A sessão do administrador deveria continuar após a tentativa errada.");
     }
 }
+
+internal sealed partial class SmokeTest
+{
+    /// <summary>As calculadas chegam a GOOD e batem com a conta feita aqui com os mesmos valores do motor.</summary>
+    private async Task CheckCalculatedAsync(IServiceProvider services, CodeControl.Contracts.IRuntimeClient runtime)
+    {
+        var all = await services.GetRequiredService<CodeControl.Application.Variables.VariableService>().ListAsync();
+        Guid Id(string name) => all.First(v => v.Name == name).Id;
+        var deviation = Id("Desvio do setpoint");
+        var above = Id("Forno acima do setpoint");
+        var ok = await WaitAsync(() => runtime.GetVariableSnapshots().Count(s => (s.VariableId == deviation || s.VariableId == above) && s.Quality == CodeControl.Core.Values.DataQuality.Good) == 2, TimeSpan.FromSeconds(15));
+        Check(ok, "As variáveis calculadas deveriam chegar a GOOD.");
+        var snap = runtime.GetVariableSnapshots().ToDictionary(s => s.VariableId);
+        var d = snap[deviation].Value.Number;
+        Check(snap[above].Value.Boolean == d > 0, $"'Forno acima do setpoint' ({snap[above].Value.Boolean}) deveria seguir o desvio ({d:0.0}).");
+        Check(Math.Abs(d) <= 25, $"Desvio fora do esperado para a senoide 780–820 °C com setpoint 800: {d:0.0}.");
+        Log($"Calculadas: desvio {d:0.0} °C, acima do setpoint: {snap[above].Value.Boolean}.");
+    }
+}

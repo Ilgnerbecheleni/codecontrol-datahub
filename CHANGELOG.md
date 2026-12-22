@@ -3,6 +3,36 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.8.0-etapa8] — 2026-12-22
+
+### Adicionado
+- Tela **Usuários** (seção 24): criar, editar, desativar e reativar usuários, redefinir senha (o usuário troca
+  no próximo login), desbloquear após tentativas inválidas, alterar a própria senha (menu Arquivo ou na tela).
+- **Grupos com permissões granulares**: 14 permissões (ver dados, exportar, dashboards, operar aquisição,
+  reconhecer alarmes, escrever valores, dispositivos, variáveis, MQTT, armazenamento, alarmes, configurações,
+  usuários, auditoria). O usuário de um grupo usa as permissões dele no lugar das do perfil padrão.
+  Engenheiro agora configura MQTT, alarmes e dashboards; armazenamento e usuários ficam com o administrador.
+- O sistema nunca fica sem administrador: não dá para desativar, rebaixar ou tirar "Gerenciar usuários" do
+  último usuário ativo que gerencia usuários, nem desativar a si mesmo.
+- **Permissões conferidas também no serviço**: cada comando que altera algo (aquisição, escrita, MQTT,
+  limpeza/estrutura de banco, reconhecimento e e-mail de teste) é recusado se o usuário informado não existir,
+  estiver desativado ou não tiver a permissão.
+- **Bloqueio por inatividade** (padrão 15 min, 0 desliga, Ctrl+Shift+L bloqueia na hora): a interface pede a
+  senha de novo; a aquisição, o histórico e os alarmes continuam. Trocar de usuário a partir do bloqueio.
+- Histórico de acessos e **auditoria** com busca, na tela Usuários. Senhas nunca entram na auditoria.
+- **Variáveis calculadas** (seção 27): novo protocolo "Variáveis calculadas"; a expressão vai no lugar do
+  endereço. Interpretador próprio e restrito (sem executar código): + − * / % ^, comparações, e/ou/não,
+  se(), min, max, media, soma, abs, arred, raiz, pot, piso, teto, limitar, contador() e horimetro().
+  Referências [Nome] ou [Dispositivo/Nome]; nomes inexistentes, ambíguos, auto-referência e ciclos são
+  recusados ao salvar; excluir, renomear ou mover uma variável usada numa expressão é bloqueado.
+  Qualidade propagada: entrada ruim ou ausente deixa o resultado sem valor; STALE vira UNCERTAIN.
+  Contador e horímetro guardam o estado em `calculated-state.json`. Calculadas entram no histórico,
+  alarmes, dashboards e republicação MQTT como qualquer variável.
+- Editor de variável com ajuda da sintaxe, verificação na hora, botão "Verificar expressão" e lista de
+  variáveis para inserir.
+- Migração 6 do `config.db`: colunas `GroupId` e `MustChangePassword` em Users e tabela UserGroups.
+- 44 testes novos (396 no total: 295 unitários e 101 de integração).
+
 ## [0.7.0-etapa7] — 2026-12-22
 
 ### Adicionado

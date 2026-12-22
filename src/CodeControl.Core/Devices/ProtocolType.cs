@@ -7,6 +7,9 @@ public enum ProtocolType
     ModbusTcp,
     ModbusRtu,
     Mqtt,
+
+    /// <summary>Variáveis calculadas por expressão a partir de outras variáveis (seção 27).</summary>
+    Calculated,
 }
 
 public static class ProtocolTypeExtensions
@@ -17,6 +20,7 @@ public static class ProtocolTypeExtensions
         ProtocolType.ModbusTcp => "Modbus TCP",
         ProtocolType.ModbusRtu => "Modbus RTU",
         ProtocolType.Mqtt => "MQTT",
+        ProtocolType.Calculated => "Variáveis calculadas",
         _ => protocol.ToString(),
     };
 }
