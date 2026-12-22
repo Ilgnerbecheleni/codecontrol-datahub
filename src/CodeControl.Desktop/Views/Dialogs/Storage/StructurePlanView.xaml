@@ -37,8 +37,17 @@
                                 <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
                                 <TextBox Text="{Binding Statements, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource Font.Mono}" FontSize="12" TextWrapping="Wrap"
                                          Margin="0,8,0,0" Padding="8,6" Visibility="{Binding HasStatements, Converter={StaticResource BoolToVisibility}}" />
-                                <TextBlock Text="{Binding Notes}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                           Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Text.Caption}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsConflict}" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
                             </StackPanel>
                         </Border>
                     </DataTemplate>

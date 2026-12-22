@@ -75,20 +75,43 @@ jobs:
           Stop-Process -Id $modbus.Id -ErrorAction SilentlyContinue
           exit $p.ExitCode
 
-      # Etapa 2: o motor roda no serviço do Windows real e a interface conversa com ele por Named Pipe.
-      - name: Publicar e instalar o serviço do Windows
+      # Pacote de instalação (o mesmo ZIP entregue ao usuário): interface e serviço autocontidos (sem exigir .NET
+      # instalado), scripts e LEIA-ME. O teste de fumaça seguinte roda sobre o pacote instalado por Instalar.cmd/install.ps1.
+      - name: Gerar pacote de instalação
         shell: pwsh
         run: |
-          dotnet publish src/CodeControl.Service -c Release -r win-x64 --self-contained false -o "$env:RUNNER_TEMP/datahub-service"
-          $data = Join-Path $env:RUNNER_TEMP "datahub-dados"
-          ./scripts/install-service.ps1 -ExePath "$env:RUNNER_TEMP/datahub-service/CodeControl.DataHub.Service.exe" -DataDir $data
+          [xml]$props = Get-Content Directory.Build.props
+          $version = ($props.Project.PropertyGroup | Where-Object { $_.Version } | Select-Object -First 1).Version
+          $name = "CodeControl.DataHub-$version-win-x64"
+          $pkg = Join-Path $env:RUNNER_TEMP $name
+          dotnet publish src/CodeControl.Desktop -c Release -r win-x64 --self-contained true -o "$pkg/app"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish src/CodeControl.Service -c Release -r win-x64 --self-contained true -o "$pkg/service"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force "$pkg/scripts" | Out-Null
+          Copy-Item scripts/*.ps1 "$pkg/scripts"
+          Copy-Item packaging/* $pkg
+          Compress-Archive -Path "$pkg/*" -DestinationPath "$env:RUNNER_TEMP/$name.zip" -CompressionLevel Optimal
+          "DATAHUB_PKG=$pkg" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DATAHUB_ZIP=$env:RUNNER_TEMP/$name.zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DATAHUB_PKG_NAME=$name" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "Pacote: $name.zip ($([math]::Round((Get-Item "$env:RUNNER_TEMP/$name.zip").Length / 1MB, 1)) MB)"
+
+      # Etapa 2: o motor roda no serviço do Windows real e a interface conversa com ele por Named Pipe.
+      - name: Instalar pelo pacote (serviço do Windows)
+        shell: pwsh
+        run: |
+          & "$env:DATAHUB_PKG/scripts/install.ps1"
+          $data = Join-Path $env:ProgramData "CodeControl\DataHub"
           "DATAHUB_DATA=$data" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DATAHUB_APP=$env:ProgramFiles\CodeControl\DataHub\app\CodeControl.DataHub.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           Get-Service CodeControlDataHub | Format-List Name, Status, StartType
+          if (-not (Test-Path "$env:PUBLIC\Desktop\CodeControl DataHub.lnk")) { throw "Atalho da Área de Trabalho não foi criado." }
 
       - name: Teste de fumaça com o serviço do Windows
         shell: pwsh
         run: |
-          $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
+          $exe = $env:DATAHUB_APP
           $out = Join-Path $PWD "smoke-output/servico"
           if ($env:DATAHUB_PG) { $env:CODECONTROL_SMOKE_POSTGRES = "$env:DATAHUB_PG;database=datahub_smoke_svc" }
           $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
@@ -110,11 +133,36 @@ jobs:
         shell: pwsh
         run: |
           $failed = $false
-          try { ./scripts/uninstall-service.ps1 } catch { Write-Host "Falha ao desinstalar: $_"; $failed = $true }
           if ($env:DATAHUB_DATA -and (Test-Path "$env:DATAHUB_DATA/logs")) {
             Get-ChildItem "$env:DATAHUB_DATA/logs" -Filter "service*" | ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_.FullName -Tail 80 }
           }
+          if ($env:DATAHUB_PKG) {
+            try { & "$env:DATAHUB_PKG/scripts/uninstall.ps1" } catch { Write-Host "Falha ao desinstalar: $_"; $failed = $true }
+            if (Test-Path "$env:ProgramFiles\CodeControl\DataHub\service") { Write-Host "A desinstalação deixou arquivos do programa."; $failed = $true }
+            if ($env:DATAHUB_DATA -and -not (Test-Path "$env:DATAHUB_DATA")) { Write-Host "A desinstalação não pode apagar os dados."; $failed = $true }
+          }
           if ($failed) { exit 1 }
+
+      - name: Publicar pacote de instalação como artefato
+        if: success()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ${{ env.DATAHUB_PKG_NAME }}
+          path: ${{ env.DATAHUB_ZIP }}
+          compression-level: 0
+
+      # Pré-lançamento por branch (repositório privado): o link fica fixo e sempre aponta para o último pacote aprovado.
+      - name: Publicar pacote como pré-lançamento da branch
+        if: success() && github.event_name == 'push'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "pacote-$($env:GITHUB_REF_NAME -replace '[^A-Za-z0-9._-]', '-')"
+          gh release delete $tag --yes --cleanup-tag 2>$null
+          $notes = "Pacote gerado pelo CI no commit $env:GITHUB_SHA (branch $env:GITHUB_REF_NAME), depois dos testes e do teste de fumaça com o serviço instalado. Extraia o ZIP e rode Instalar.cmd; veja LEIA-ME.txt."
+          gh release create $tag "$env:DATAHUB_ZIP" --prerelease --target $env:GITHUB_SHA --title "$env:DATAHUB_PKG_NAME ($env:GITHUB_REF_NAME)" --notes $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publicar capturas como artefato
         if: always()

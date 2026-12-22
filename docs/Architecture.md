@@ -201,6 +201,21 @@ Interface ──pipe (RuntimeCommand.Mqtt)──► MqttRuntimeService (IMqttRun
 > (in-memory e WebSocket) — o código que consome só conhece a interface, e os testes trocam a
 > implementação sem mock de rede.
 
+### 11. Armazenamento fora do caminho da aquisição (etapa 5)
+
+O motor entrega cada leitura a `IAcquisitionSampleSink`s (o gravador do histórico é um deles) com uma chamada
+que nunca bloqueia: o gravador põe a leitura numa fila limitada (`Channel`) e outra tarefa decide, pela política
+da variável, se ela vira registro. A gravação externa nunca é feita direto: tudo vai para o `buffer.db` e um
+encaminhador por banco drena esse buffer. Assim, um banco lento ou fora do ar nunca atrasa a leitura do CLP,
+e a perda é sempre visível (contadores de leituras perdidas por fila cheia e de descartes do buffer).
+
+> Em TS seria como um `EventEmitter` cujos ouvintes só fazem `queue.push()`; o trabalho pesado roda num
+> *worker* separado lendo essa fila.
+
+O gravador não depende do motor (evita dependência circular na injeção de dependência): o serviço de
+armazenamento entrega a ele uma função que lê os valores atuais (`Snapshots`), usada pelas tabelas
+personalizadas para montar cada linha.
+
 ## Fluxo de inicialização
 
 1. `App.OnStartup` procura o serviço pelo pipe (modo `auto`), resolve a pasta de dados (a do

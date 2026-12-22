@@ -85,16 +85,44 @@ public sealed partial class TableBrowserViewModel(IStorageRuntime storage) : Obs
 
     private async Task LoadSafeAsync()
     {
-        if (SelectedTable is not { } table || IsLoading)
+        if (IsLoading)
         {
+            _reloadPending = true; // a troca feita durante a leitura é atendida assim que ela terminar
             return;
         }
 
         IsLoading = true;
+        try
+        {
+            do
+            {
+                _reloadPending = false;
+                if (SelectedTable is { } table)
+                {
+                    await LoadTableAsync(table);
+                }
+            }
+            while (_reloadPending);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private bool _reloadPending;
+
+    private async Task LoadTableAsync(string table)
+    {
         Errors.Clear();
         try
         {
             var preview = await storage.PreviewTableAsync(_databaseId, table, SelectedLimit);
+            if (table != SelectedTable)
+            {
+                return; // outra tabela foi escolhida enquanto esta era lida
+            }
+
             if (preview.Error is { } error)
             {
                 Errors.Add(error);
@@ -122,10 +150,6 @@ public sealed partial class TableBrowserViewModel(IStorageRuntime storage) : Obs
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Errors.Add($"Falha ao ler a tabela: {ex.Message}");
-        }
-        finally
-        {
-            IsLoading = false;
         }
     }
 

@@ -61,7 +61,7 @@ Limitações conhecidas:
 - Escrita em bit de registrador não é suportada (exigiria ler-modificar-gravar sem atomicidade).
 - Sem tela dedicada de tráfego em tempo real: contadores em Diagnósticos e quadros no log Debug.
 
-## Etapa 4 — MQTT ✅ (atual)
+## Etapa 4 — MQTT ✅
 
 Entregue:
 - Broker interno (MQTTnet.Server): desligado e restrito a 127.0.0.1 por padrão, autenticação
@@ -77,17 +77,30 @@ Entregue:
 
 Limitações conhecidas:
 - Sessões persistentes e mensagens retidas do broker ficam só em memória (perdidas ao reiniciar o serviço).
-- Republicação sem buffer offline: mensagens durante a queda do broker de destino não são reenviadas (etapa 5).
+- ~~Republicação sem buffer offline~~ resolvido na etapa 5 (opção "buffer offline" por republicação).
 - TLS do broker e das conexões não foi testado com certificado real no CI (só a configuração).
 - Contador de saltos só em MQTT 5 (3.1.1 não tem propriedades de usuário).
 - DPAPI no escopo da máquina: qualquer processo local com acesso ao `config.db` consegue decifrar.
 - Sem MQTT sobre WebSocket e sem bridge broker-a-broker; integração SaaS só preparada (formatos e tópicos).
 
-## Etapa 5 — Histórico e bancos externos
+## Etapa 5 — Histórico e bancos externos ✅ (atual)
 
-- Histórico local em SQLite com retenção configurável.
-- Gravação em SQL Server, MySQL/MariaDB e PostgreSQL.
-- Buffer offline (*store and forward*) e backups automáticos do cadastro.
+Entregue:
+- Histórico local (`history.db`) com 7 políticas de gravação, retenção por variável e limites globais
+  (excluir, arquivar e excluir, parar e alertar), limpeza em lotes e compactação programada.
+- Bancos externos SQL Server, MySQL, MariaDB e PostgreSQL (testados no CI com servidores reais).
+- Buffer offline em disco para bancos externos e republicação MQTT, sem perda silenciosa e sem duplicar.
+- Tabelas personalizadas (uma coluna por variável) e prévia obrigatória dos comandos de estrutura.
+- Tela Banco de dados, editores, prévia de estrutura, visualizador de tabelas e seção Armazenamento na variável.
+- Pacote de instalação ZIP (`Instalar.cmd`) testado no CI com o serviço instalado a partir dele.
+- Pipe na versão 4. 277 testes (49 novos).
+
+Limitações conhecidas / pendências:
+- Backups automáticos do cadastro (seção 6) ficaram para a próxima entrega.
+- Alerta ao administrador só registrado na tela e no log; envio por e-mail chega com as notificações (etapa 7).
+- O histórico de horas de dados por variável depende do disco local; não há réplica do `history.db`.
+- Trocar a pasta do histórico vale ao reiniciar o motor, e os arquivos antigos não são movidos.
+- Consulta do histórico com gráfico e exportação é da etapa 6 (hoje: visualizador das últimas 200 linhas).
 
 ## Etapa 6 — Consultas, gráficos e dashboards
 
@@ -111,6 +124,8 @@ Limitações conhecidas:
 - Edições FREE, STARTER, PROFESSIONAL e ENTERPRISE.
 
 ## Etapa 10 — Instalador e empacotamento
+
+(Um pacote ZIP com scripts de instalação já existe desde a etapa 5; aqui entram MSI/assinatura digital.)
 
 - Instalador (MSIX ou WiX), assinatura de código, atualização, exportação/importação de projeto
   (sem senhas por padrão).

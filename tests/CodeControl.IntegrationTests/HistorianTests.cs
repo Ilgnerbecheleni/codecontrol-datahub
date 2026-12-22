@@ -42,6 +42,37 @@ public sealed class HistorianTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task EnablingHistoryWhileRunning_NeverRejectsRecords()
+    {
+        var device = (await _env.Get<DeviceService>().CreateAsync(TestEnvironment.SimulatedDevice())).Value;
+        var ids = new List<Guid>();
+        for (var i = 0; i < 6; i++)
+        {
+            var v = TestEnvironment.SimulatedVariable(device.Id, $"V{i}", new SimulatorSignalSettings(SimulatorSignalType.Random, 0, 100));
+            ids.Add((await _env.Get<VariableService>().CreateAsync(v)).Value.Id);
+        }
+
+        await Storage.StartAsync(CancellationToken.None);
+        await Runtime.StartAsync();
+        await Task.Delay(500);
+        foreach (var id in ids)
+        {
+            var v = (await _env.Get<VariableService>().GetAsync(id))!;
+            v.StoreHistory = true;
+            v.StorageIntervalMs = 200;
+            v.StorageSettingsJson = new VariableStorageSettings { Policy = StoragePolicy.Periodic }.Write();
+            (await _env.Get<VariableService>().UpdateAsync(v)).IsSuccess.ShouldBeTrue();
+            _ = Runtime.ReloadConfigurationAsync(); // como a interface faz a cada alteração (sem esperar)
+            await Task.Delay(150);
+        }
+
+        await Task.Delay(3000);
+        var status = await Storage.GetStatusAsync();
+        status.Local.RecordsWritten.ShouldBeGreaterThan(0);
+        status.Local.RejectedRecords.ShouldBe(0);
+    }
+
+    [Fact]
     public async Task PeriodicVariable_IsRecordedInHistoryDb_WithOriginalTypeAndQuality()
     {
         var device = (await _env.Get<DeviceService>().CreateAsync(TestEnvironment.SimulatedDevice())).Value;

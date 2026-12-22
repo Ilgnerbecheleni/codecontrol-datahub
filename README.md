@@ -10,7 +10,20 @@ internet, sem navegador e sem servidor externo**.
 > chegam nas próximas etapas — veja o [ROADMAP](ROADMAP.md). As telas desses módulos aparecem no menu
 > como "EM BREVE" e não simulam funcionamento.
 
-## O que já funciona (Etapas 1 a 4)
+## Instalar e usar (pacote pronto)
+
+O CI gera, a cada push aprovado, o pacote `CodeControl.DataHub-<versão>-win-x64.zip` (interface e serviço
+autocontidos: não exige .NET instalado). Ele fica nos **Releases** do repositório como pré-lançamento da
+branch (`pacote-<branch>`) e também como artefato da execução do CI.
+
+1. Extraia o ZIP inteiro e dê dois cliques em **Instalar.cmd** (pede permissão de administrador).
+2. Abra o atalho **CodeControl DataHub** e crie o administrador no primeiro acesso.
+3. Siga o `LEIA-ME.txt` do pacote: cadastro de um equipamento Modbus TCP, variáveis e histórico.
+
+Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os dados são mantidos.
+**Desinstalar.cmd** remove serviço, programa e atalhos, e também preserva os dados.
+
+## O que já funciona (Etapas 1 a 5)
 
 | Recurso | Situação |
 |---|---|
@@ -44,6 +57,13 @@ internet, sem navegador e sem servidor externo**.
 | MQTT Explorer: árvore de tópicos, JSON formatado, histórico, publicação manual auditada | ✅ etapa 4 |
 | Criar variáveis automaticamente a partir de uma mensagem JSON recebida | ✅ etapa 4 |
 | Republicação (gateway) em JSON, valor, JSON agrupado ou template, com proteção contra loop | ✅ etapa 4 |
+| Histórico local em SQLite com políticas periódica, alteração, deadband, %, evento, gatilho e híbrida | ✅ etapa 5 |
+| Retenção por variável e limites globais (tamanho, registros, dias, disco) com arquivar/excluir/parar | ✅ etapa 5 |
+| Bancos externos SQL Server, MySQL, MariaDB e PostgreSQL, com teste de conexão e TLS opcional | ✅ etapa 5 |
+| Buffer offline em disco (store and forward) sem duplicar registros, também na republicação MQTT | ✅ etapa 5 |
+| Tabelas personalizadas (uma coluna por variável) e prévia dos comandos antes de criar/alterar tabelas | ✅ etapa 5 |
+| Tela Banco de dados e visualizador de tabelas (somente leitura) | ✅ etapa 5 |
+| Pacote de instalação (ZIP com Instalar.cmd) testado no CI com o serviço instalado | ✅ etapa 5 |
 
 ## Requisitos
 
@@ -164,7 +184,9 @@ Por padrão em `C:\ProgramData\CodeControl\DataHub` (se não houver permissão, 
 ```
 config\config.db     cadastro, usuários, auditoria (SQLite, modo WAL)
 logs\                logs diários (rotação por tamanho, 30 arquivos)
-history\  buffer\    reservados para as etapas 5 (histórico) e 4/5 (store and forward)
+history\history.db   histórico local (tabela History, visão HistoryView, tabelas personalizadas)
+history\archive\     arquivos de registros antigos (ação "arquivar e excluir")
+buffer\buffer.db     buffer offline dos bancos externos e da republicação MQTT
 backups\             reservado para backups do banco
 ```
 

@@ -59,7 +59,9 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - [x] **Etapa 3** — Modbus TCP e RTU, agrupamento, ordem de bytes, escrita controlada, tráfego.
 - [x] **Etapa 4** — MQTT: broker interno, brokers externos, driver JSON, explorer, criação automática
   de variáveis, republicação com proteção contra loop.
-- [ ] Etapas 5 a 10 — ver [ROADMAP.md](ROADMAP.md).
+- [x] **Etapa 5** — armazenamento: histórico local com políticas e retenção, bancos externos (SQL Server,
+  MySQL, MariaDB, PostgreSQL), buffer offline, tabelas personalizadas, prévia de estrutura, pacote ZIP.
+- [ ] Etapas 6 a 10 — ver [docs/Roadmap.md](docs/Roadmap.md).
 
 ### Evidências da etapa 1
 
@@ -97,6 +99,17 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
   uma conexão "externa" ao próprio broker, publica JSON e texto, confere os valores GOOD
   (23,5 / 1520,4 / OPERANDO / 61,2), a republicação, o explorer e captura as telas MQTT.
 
+### Evidências da etapa 5
+
+- Build: 0 avisos, 0 erros. `dotnet test`: 277 testes (215 unitários, 62 de integração). Novos: políticas de
+  gravação, validação de destinos/tabelas, SQL por dialeto; integração com gravação periódica, tabela
+  personalizada com prévia e impressão digital, retenção e arquivamento, parar e alertar, capacidade do buffer
+  e, com bancos reais, store and forward (offline → online sem duplicar) e tabela externa com `ADD COLUMN`.
+- CI: job Linux com SQL Server 2022, MySQL 8.4, MariaDB 11 e PostgreSQL 17 reais; job Windows com o PostgreSQL
+  da imagem nos testes e nos dois testes de fumaça (histórico local, tabela personalizada criada só após a
+  prévia, envio ao PostgreSQL, telas e editores). O modo serviço roda sobre o pacote ZIP instalado por
+  `scripts/install.ps1`.
+
 ### Limitações conhecidas
 
 - Qualquer usuário autenticado da máquina pode comandar o serviço pelo pipe (o nome do usuário vai
@@ -106,18 +119,18 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - Modbus RTU sem teste automatizado em hardware RS-485 real; sem RTU-over-TCP nem ASCII.
 - Escrita em bit de registrador não suportada; sem tela de tráfego em tempo real (só contadores e log Debug).
 - Só existe o usuário administrador criado na primeira execução (cadastro de usuários: etapa 8).
-- MQTT: sessões persistentes e retidas só em memória; republicação sem buffer offline (etapa 5);
+- MQTT: sessões persistentes e retidas só em memória;
   TLS sem teste automatizado com certificado real; contador de saltos só em MQTT 5; DPAPI no escopo da máquina.
-- Sem histórico, alarmes, exportações ou licenciamento — telas aparecem como
+- Armazenamento: sem backup automático do cadastro; alerta ao administrador só na tela/log (e-mail na etapa 7);
+  consulta do histórico com gráfico é da etapa 6; pacote sem assinatura digital (SmartScreen pede confirmação).
+- Sem consultas/gráficos de histórico, alarmes, exportações ou licenciamento — telas aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
-## Próximos passos (etapa 5: armazenamento)
+## Próximos passos
 
-1. Histórico local em SQLite separado do `config.db` (por período), com retenção configurável.
-2. Bancos externos (SQL Server, MySQL/MariaDB, PostgreSQL) com drivers de licença compatível.
-3. Buffer offline (store and forward) — também para a republicação MQTT.
-4. Backups do banco de configurações.
+1. Backups automáticos do `config.db` (pendência da etapa 5, seção 6 da especificação).
+2. Etapa 6: consulta do histórico com gráficos, zoom, estatísticas e exportação; dashboards.
 
 ## Como retomar
 

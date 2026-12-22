@@ -3,6 +3,43 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.5.0-etapa5] — 2026-12-22
+
+### Adicionado
+- Projeto `CodeControl.Historian`: histórico local em `history.db` (SQLite, WAL, `auto_vacuum` incremental,
+  visão `HistoryView` legível), gravado por um `IAcquisitionSampleSink` com fila limitada que nunca trava a aquisição.
+- Políticas de gravação por variável: periódica, por alteração, deadband, percentual, evento (operador + limite,
+  sem código do usuário), gatilho por variável booleana e híbrida. A primeira leitura e toda mudança de qualidade
+  sempre são gravadas.
+- Retenção por variável (dias e máximo de registros) e limites globais (tamanho, registros, dias, espaço livre)
+  com ação "excluir mais antigos", "arquivar e excluir" (copia, confere e só então exclui) ou "parar e alertar";
+  limpeza em lotes, vacuum incremental e compactação programada.
+- Bancos externos SQL Server (Microsoft.Data.SqlClient 8, MIT), MySQL/MariaDB (MySqlConnector 2.6, MIT) e
+  PostgreSQL (Npgsql 10, licença PostgreSQL), com senha protegida por DPAPI e TLS opcional.
+- Buffer offline em disco (`buffer.db`, store and forward): todo envio externo passa por ele; o registro só sai
+  do buffer depois do commit no destino; inserção idempotente (sem duplicar na reconexão); recuperação com
+  limite de registros/s; política de buffer cheio e alerta de capacidade.
+- Tabelas personalizadas (uma coluna por variável, linhas alinhadas ao intervalo ou na borda de um gatilho,
+  valor ausente como nulo ou último válido dentro da idade máxima, colunas `_Quality` opcionais).
+- Prévia de estrutura com impressão digital: tabelas e colunas só são criadas depois de o operador ver os
+  comandos; colunas existentes nunca são alteradas nem removidas; alterações ficam em `SchemaChanges`.
+- Buffer offline também na republicação MQTT (opção por republicação).
+- Tela **Banco de dados** (histórico local, limites, alertas, bancos externos com estado do buffer e tabelas
+  personalizadas), editores de banco externo e de tabela, prévia de estrutura, visualizador de tabelas e seção
+  **Armazenamento** no editor de variável.
+- Pacote de instalação `CodeControl.DataHub-<versão>-win-x64.zip` gerado pelo CI (interface e serviço
+  autocontidos, `Instalar.cmd`, `Desinstalar.cmd`, `LEIA-ME.txt`) e publicado como pré-lançamento da branch.
+- Migração 3 do banco: `Variables.StorageSettings`, `MqttPublications.BufferOffline`, tabelas `ExternalDatabases`,
+  `StorageTables` e `SchemaChanges`.
+- 49 testes novos (277 no total), incluindo gravação real em PostgreSQL, MySQL, MariaDB e SQL Server no CI.
+
+### Alterado
+- Protocolo do pipe na versão 4 (comando `Storage`).
+- A impressão digital do motor ignora campos só de armazenamento: mudar o histórico de uma variável não
+  reinicia a leitura do equipamento.
+- CI: o teste de fumaça do modo serviço roda sobre o pacote instalado por `scripts/install.ps1`; job Linux
+  com SQL Server, MySQL, MariaDB e PostgreSQL em containers de serviço (só para teste).
+
 ## [0.4.0-etapa4] — 2026-12-21
 
 ### Adicionado

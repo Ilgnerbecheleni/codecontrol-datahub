@@ -229,8 +229,9 @@ internal sealed partial class SmokeTest
         var browser = services.GetRequiredService<TableBrowserViewModel>();
         await browser.InitializeAsync(null, "Histórico local");
         browser.SelectedTable = CustomTableName;
-        await Task.Delay(1200);
-        Check(browser.Rows?.Count > 0, "O visualizador deveria mostrar linhas da tabela personalizada.");
+        await Task.Delay(1500);
+        Check(browser.Rows?.Count > 0 && browser.Rows.Table?.Columns.Contains(StorageTable.TimestampColumn) == true,
+            "O visualizador deveria mostrar as linhas da tabela personalizada escolhida.");
         await CaptureDialogAsync(new EditorDialogWindow { DataContext = browser, Owner = window, Width = 1100, Height = 720 }, "57-visualizar-tabela.png");
     }
 }

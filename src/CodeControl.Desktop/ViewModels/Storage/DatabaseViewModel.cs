@@ -239,7 +239,7 @@ public sealed partial class DatabaseViewModel : DocumentViewModel, IDisposable
             DatabasePath = local.DatabasePath;
             FileDetail = $"Arquivo {MqttFormat.Bytes(local.FileBytes)} · WAL {MqttFormat.Bytes(local.WalBytes)} · em uso {MqttFormat.Bytes(local.UsedBytes)} · {local.FreePagesPercent.ToString("0.#", Culture)}% de páginas livres";
             Maintenance = $"Última limpeza: {MqttFormat.Time(local.LastCleanup)} ({MqttFormat.Count(local.DeletedByCleanup)} excluído(s), {MqttFormat.Count(local.ArchivedRecords)} arquivado(s)) · Última compactação: {MqttFormat.Time(local.LastCompaction)}";
-            Counters = $"{MqttFormat.Count(local.RecordsWritten)} gravado(s) desde o início do motor · {MqttFormat.Count(local.DroppedSamples)} leitura(s) perdida(s) por fila cheia · {MqttFormat.Count(local.RejectedRecords)} recusado(s) por limite";
+            Counters = $"{MqttFormat.Count(local.RecordsWritten)} gravado(s) desde o início do motor · {MqttFormat.Count(local.DroppedSamples)} leitura(s) perdida(s) por fila cheia · {MqttFormat.Count(local.RejectedRecords)} não gravado(s) (limite parado ou tabela personalizada ainda sem estrutura)";
             BlockedReason = local.BlockedReason;
             LastError = local.LastError;
         }

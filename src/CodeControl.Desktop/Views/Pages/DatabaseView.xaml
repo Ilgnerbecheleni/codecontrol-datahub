@@ -299,7 +299,7 @@
                     <Grid>
                         <DataGrid ItemsSource="{Binding Databases}" BorderThickness="0">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.1*" MinWidth="120" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Nome" Binding="{Binding Name}" Width="1.1*" MinWidth="170" ElementStyle="{StaticResource Cell.Text}" />
                                 <DataGridTextColumn Header="Tipo" Binding="{Binding Kind}" Width="Auto" ElementStyle="{StaticResource Cell.Muted}" />
                                 <DataGridTextColumn Header="Servidor" Binding="{Binding Endpoint}" Width="1.3*" MinWidth="150" FontFamily="{StaticResource Font.Mono}" ElementStyle="{StaticResource Cell.Text}" />
                                 <DataGridTextColumn Header="Estado" Binding="{Binding StateText}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource DatabaseState}" />

@@ -1,0 +1,59 @@
+﻿CodeControl DataHub — pacote para Windows (64 bits)
+===================================================
+
+O pacote traz a interface (pasta app), o serviço de aquisição (pasta service) e os scripts.
+Não precisa instalar .NET, banco de dados nem navegador: tudo já vem incluído.
+
+1. INSTALAR
+-----------
+1) Extraia o ZIP inteiro numa pasta (por exemplo, C:\Instaladores\DataHub).
+2) Dê dois cliques em Instalar.cmd e aceite o pedido de administrador.
+   Se o Windows mostrar "O Windows protegeu o computador", clique em "Mais informações" e
+   depois em "Executar assim mesmo" (o programa ainda não tem assinatura digital).
+3) No fim aparece "CodeControl DataHub instalado". O serviço "CodeControl DataHub" fica rodando
+   e inicia sozinho com o Windows. Programa em C:\Program Files\CodeControl\DataHub;
+   dados (cadastro, histórico, logs) em C:\ProgramData\CodeControl\DataHub.
+
+Para atualizar para uma versão nova: feche a interface e rode o Instalar.cmd do pacote novo.
+Os dados são mantidos. Para remover: Desinstalar.cmd (também mantém os dados).
+
+2. PRIMEIRO ACESSO
+------------------
+Abra o atalho "CodeControl DataHub" (Área de Trabalho ou Menu Iniciar). No primeiro acesso a tela
+pede para criar o administrador (não existe senha padrão). Guarde essa senha.
+
+3. LIGAR UM EQUIPAMENTO MODBUS TCP
+----------------------------------
+1) Dispositivos > Novo dispositivo > Protocolo "Modbus TCP".
+   Informe o IP do CLP/medidor, a porta (normalmente 502) e o Unit ID (normalmente 1).
+   Ajuste o intervalo de leitura (ex.: 1000 ms) e a ordem de bytes padrão do equipamento.
+   Depois de salvar, selecione o dispositivo e use "Testar conexão".
+2) Variáveis > Nova variável, escolhendo o dispositivo. Endereços aceitos:
+     HR:100  (holding register, começa em 0)      40101   (mesmo registrador, notação Modicon)
+     IR:0    (input register)                      CO:5 / DI:2  (bobina / entrada digital, Booleano)
+     HR:10.3 (bit 3 do registrador)                HR:3@CDAB    (ordem de bytes só desta variável)
+   O editor mostra enquanto você digita qual função e quais registradores serão lidos.
+   Escolha o tipo (Int16, UInt16, Int32, Float32...) e, se precisar, fator/offset ou escala linear.
+3) Monitoramento mostra valor, qualidade (GOOD, BAD, STALE...) e horário de cada leitura.
+   Diagnósticos mostra o tráfego Modbus (requisições, timeouts, exceções) do dispositivo.
+   Toda variável começa como somente leitura; escrita só com a opção liberada na variável.
+
+4. GRAVAR HISTÓRICO
+-------------------
+1) No editor da variável, seção ARMAZENAMENTO: marque "Gravar histórico desta variável",
+   escolha a política (periódica, por alteração, deadband, percentual, evento, gatilho ou
+   híbrida) e os destinos (banco interno e, se cadastrados, bancos externos).
+2) Banco de dados > Histórico local mostra registros, tamanho, espaço em disco e alertas.
+   Ajuste a retenção e os limites em "Limites globais". "Visualizar tabelas" mostra as últimas
+   linhas gravadas (tabela History ou visão HistoryView).
+3) Tabelas personalizadas (uma coluna por variável) e bancos externos (SQL Server, MySQL,
+   MariaDB, PostgreSQL) são criados em Banco de dados. As tabelas só são criadas depois de você
+   revisar os comandos em "Verificar estrutura".
+
+5. SE ALGO NÃO FUNCIONAR
+------------------------
+- Logs: C:\ProgramData\CodeControl\DataHub\logs (service-*.log é o serviço; os demais, a interface).
+- Rodapé da janela: mostra se a interface está ligada ao serviço. Se o serviço parou, abra
+  "Serviços" do Windows e inicie "CodeControl DataHub".
+- Equipamento sem resposta: confira IP, porta, Unit ID e se o firewall/switch permite a porta 502
+  a partir deste computador. O DataHub só abre conexão de saída para o equipamento.

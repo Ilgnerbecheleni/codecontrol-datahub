@@ -14,6 +14,8 @@ public sealed record StructureItemRow(string Table, string Description, string A
     public bool HasStatements => Statements.Length > 0;
 
     public bool HasNotes => Notes.Length > 0;
+
+    public bool IsConflict => Action == StructureAction.Conflict;
 }
 
 /// <summary>
