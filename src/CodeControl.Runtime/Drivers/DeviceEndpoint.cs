@@ -23,6 +23,18 @@ public static class DeviceEndpoint
             }
         }
 
+        if (device.Protocol == ProtocolType.EtherNetIp)
+        {
+            try
+            {
+                return Core.Rockwell.RockwellDeviceSettings.Read(device.ConnectionSettingsJson).Describe();
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                return "configuração inválida";
+            }
+        }
+
         if (!device.Protocol.IsModbus())
         {
             return device.Protocol == ProtocolType.Simulator ? "Simulador interno" : device.Protocol.DisplayName();

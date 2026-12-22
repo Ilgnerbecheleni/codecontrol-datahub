@@ -79,7 +79,7 @@
                         </StackPanel>
                     </UniformGrid>
                     <Border Margin="0,0,16,14" Padding="12,8" CornerRadius="6" Background="{DynamicResource Brush.Surface}"
-                            Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                            Visibility="{Binding IsFieldDevice, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
                             <TextBlock Text="{Binding AddressHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding AddressInfo}" TextWrapping="Wrap" Margin="0,4,0,0" FontFamily="{StaticResource Font.Mono}"
@@ -125,10 +125,9 @@
                                        Text="Somente leitura. A qualidade acompanha as entradas: leitura ruim ou ausente deixa o resultado sem valor (BAD); entrada STALE deixa UNCERTAIN. Contador e horímetro guardam o estado ao reiniciar o serviço." />
                         </StackPanel>
                     </Border>
-                    <StackPanel Margin="0,0,16,14" Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Margin="0,0,16,14" Visibility="{Binding IsFieldDevice, Converter={StaticResource BoolToVisibility}}">
                         <CheckBox Content="Permitir escrita no equipamento" IsChecked="{Binding AllowWrite}" />
-                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="24,2,0,0"
-                                   Text="Toda variável nasce somente leitura. Com a escrita liberada, usuários com permissão podem gravar valores (com confirmação e registro na auditoria). Só bobinas e registradores de retenção aceitam escrita." />
+                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="24,2,0,0" Text="{Binding WriteNote}" />
                     </StackPanel>
                     <StackPanel x:Name="MqttSection" Visibility="{Binding IsMqtt, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="MQTT — LEITURA DO PAYLOAD" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,4,0,10" />

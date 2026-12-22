@@ -7,6 +7,7 @@ using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Protocols.Modbus;
+using CodeControl.Protocols.Rockwell;
 using CodeControl.Protocols.Mqtt;
 using CodeControl.Runtime;
 using CodeControl.Storage;
@@ -44,6 +45,7 @@ try
         o.CalculationStateFile = Path.Combine(paths.Root, "calculated-state.json");
     });
     builder.Services.AddModbus();
+    builder.Services.AddRockwell();
     builder.Services.AddMqtt();
     builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
     builder.Services.AddAlarms(new AlarmOptions { Directory = paths.Alarms });

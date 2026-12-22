@@ -47,7 +47,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     private bool _isNew = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsMqtt), nameof(IsCalculated), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint), nameof(AddressLabel), nameof(MqttPreview))]
+    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsRockwell), nameof(IsFieldDevice), nameof(WriteNote), nameof(IsMqtt), nameof(IsCalculated), nameof(AddressInfo), nameof(AddressIsValid), nameof(AddressHint), nameof(AddressLabel), nameof(MqttPreview))]
     private DeviceOption? _selectedDevice;
 
     [ObservableProperty]
@@ -273,8 +273,17 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
 
     public bool IsModbus => SelectedDevice?.Protocol.IsModbus() == true;
 
+    public bool IsRockwell => SelectedDevice?.Protocol == ProtocolType.EtherNetIp;
+
+    /// <summary>Protocolos de campo com endereço interpretado e escrita opcional (Modbus e EtherNet/IP).</summary>
+    public bool IsFieldDevice => IsModbus || IsRockwell;
+
+    public string WriteNote => "Toda variável nasce somente leitura. Com a escrita liberada, usuários com permissão podem gravar valores (com confirmação e registro na auditoria). "
+        + (IsRockwell ? "No CLP, a tag precisa permitir escrita externa (External Access = Read/Write); bits de inteiro são só leitura." : "Só bobinas e registradores de retenção aceitam escrita.");
+
     public string AddressHint => IsModbus
         ? "Ex.: HR:100, IR:0, CO:5, DI:2 ou 40101 (Modicon). Sufixos: .3 (bit), #10 (texto com 10 registradores), @CDAB (ordem de bytes)."
+        : IsRockwell ? "Nome da tag: Velocidade, Contagem[3], Motor.Corrente, Program:Principal.Nivel ou bit de inteiro Status.5."
         : IsMqtt ? "Tópico assinado, ex.: fabrica/linha1/sensor1. Curingas: + (um nível) e # (vários níveis, só no final)."
         : IsCalculated ? "Ex.: [Tensão L1] * [Corrente L1] / 1000 · media([Temp 1]; [Temp 2]) · se([Nível] < 20; 1; 0). Variáveis entre colchetes: [Nome] ou [Dispositivo/Nome]."
         : "Opcional no simulador.";
@@ -284,7 +293,26 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
     {
         get
         {
-            if (!IsModbus || string.IsNullOrWhiteSpace(Address))
+            if (string.IsNullOrWhiteSpace(Address))
+            {
+                return null;
+            }
+
+            if (IsRockwell)
+            {
+                if (!Core.Rockwell.RockwellTagAddress.TryParse(Address, out var tag, out var tagError))
+                {
+                    return tagError;
+                }
+
+                var tagType = SelectedDataType?.Value ?? DataType.Float32;
+                var tagProblem = tag.ValidateFor(tagType).FirstOrDefault();
+                return tagProblem?.Message ?? (tag.Bit is null
+                    ? $"Tag {tag.TagName} · tipo Logix {Core.Rockwell.RockwellTagAddress.LogixType(tagType)}"
+                    : $"Bit {tag.Bit} da tag {tag.TagName} · somente leitura");
+            }
+
+            if (!IsModbus)
             {
                 return null;
             }
@@ -300,7 +328,10 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         }
     }
 
-    public bool AddressIsValid => AddressInfo is null || (ModbusAddress.TryParse(Address, out var a, out _) && !a.ValidateFor(SelectedDataType?.Value ?? DataType.UInt16).Any());
+    public bool AddressIsValid => AddressInfo is null
+        || (IsRockwell
+            ? Core.Rockwell.RockwellTagAddress.TryParse(Address, out var t, out _) && !t.ValidateFor(SelectedDataType?.Value ?? DataType.Float32).Any()
+            : ModbusAddress.TryParse(Address, out var a, out _) && !a.ValidateFor(SelectedDataType?.Value ?? DataType.UInt16).Any());
 
     public bool IsNumeric => SelectedDataType?.Value.IsNumeric() ?? false;
 

@@ -118,6 +118,33 @@
                                    Text="O endereço de cada variável é o tópico assinado (curingas + e # permitidos). Para ler vários campos de um JSON, crie uma variável por campo com o caminho ($.temperatura) ou use o MQTT Explorer para criá-las automaticamente." />
                     </StackPanel>
 
+                    <StackPanel x:Name="RockwellSection" Visibility="{Binding IsRockwell, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Text="ROCKWELL ETHERNET/IP" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Família do CLP *" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding RockwellFamilies}" SelectedItem="{Binding SelectedRockwellFamily}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="IP do CLP ou do módulo Ethernet *" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding RockwellHost, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: 192.168.1.20 (porta integrada da CPU ou módulo EN2T/EN4TR)." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding RockwellNeedsPath, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Caminho até a CPU *" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding RockwellPath, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Porta,endereço. 1,0 = backplane, slot 0 (CompactLogix e a maioria dos ControlLogix). Para CPU no slot 3: 1,3." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Porta TCP" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding RockwellPort, UpdateSourceTrigger=PropertyChanged}" ToolTip="Padrão EtherNet/IP: 44818." />
+                            </StackPanel>
+                        </UniformGrid>
+                        <CheckBox Content="Usar mensagens conectadas (recomendado)" IsChecked="{Binding RockwellConnectedMessaging}" Margin="0,0,16,8"
+                                  ToolTip="Abre uma conexão CIP (Forward Open) e reaproveita entre as leituras. Desligue só se o CLP recusar conexões." />
+                        <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,14"
+                                   Text="O endereço de cada variável é o nome da tag, como no Studio 5000 ou CCW: Velocidade, Contagem[3], Motor.Corrente, Program:Principal.Nivel ou um bit de inteiro (Status.5). As tags precisam estar acessíveis externamente (External Access = Read/Write ou Read Only)." />
+                    </StackPanel>
+
                     <StackPanel x:Name="ModbusSection" Visibility="{Binding IsModbus, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Text="MODBUS" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
                         <UniformGrid Columns="2" Visibility="{Binding IsModbusTcp, Converter={StaticResource BoolToVisibility}}">

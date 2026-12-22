@@ -7,6 +7,7 @@ using CodeControl.Historian;
 using CodeControl.Infrastructure;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Protocols.Modbus;
+using CodeControl.Protocols.Rockwell;
 using CodeControl.Protocols.Mqtt;
 using CodeControl.Runtime;
 using CodeControl.Storage;
@@ -46,6 +47,7 @@ public sealed class TestEnvironment : IAsyncDisposable
         services.AddApplication();
         services.AddRuntime();
         services.AddModbus();
+        services.AddRockwell();
         services.AddMqtt();
         services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer, RetentionInterval = TimeSpan.FromHours(1) });
         configure?.Invoke(services);

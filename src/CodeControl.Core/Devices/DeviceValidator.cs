@@ -95,6 +95,30 @@ public static class DeviceValidator
             }
         }
 
+        if (device.Protocol == ProtocolType.EtherNetIp)
+        {
+            Rockwell.RockwellDeviceSettings? rockwell = null;
+            try
+            {
+                rockwell = Rockwell.RockwellDeviceSettings.Read(device.ConnectionSettingsJson);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+            }
+
+            if (rockwell is null)
+            {
+                yield return Error.Validation(nameof(Device.ConnectionSettingsJson), "A configuração EtherNet/IP está corrompida. Edite e salve o dispositivo novamente.");
+            }
+            else
+            {
+                foreach (var error in rockwell.Validate())
+                {
+                    yield return error;
+                }
+            }
+        }
+
         if (device.Protocol == ProtocolType.Mqtt)
         {
             MqttDeviceSettings? mqtt = null;

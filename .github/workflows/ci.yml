@@ -33,6 +33,21 @@ jobs:
       - name: Compilar (Release, avisos como erro)
         run: dotnet build CodeControl.DataHub.sln -c Release --no-restore
 
+      # Etapa 10: simulador de CLP Rockwell (ab_server) compilado do código-fonte da libplctag (MPL-2.0), versão fixa.
+      # Usado pelos testes de integração EtherNet/IP e pelos testes de fumaça. Se falhar, esses testes são pulados.
+      - name: Compilar simulador Rockwell (ab_server da libplctag)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $src = Join-Path $env:RUNNER_TEMP "libplctag"
+          git clone -q --depth 1 -b v2.7.3 https://github.com/libplctag/libplctag.git $src
+          cmake -S $src -B "$src/build" -DCMAKE_BUILD_TYPE=Release | Out-Null
+          cmake --build "$src/build" --config Release --target ab_server | Out-Null
+          $exe = Get-ChildItem -Path "$src/build" -Recurse -Filter ab_server.exe | Select-Object -First 1
+          if (-not $exe) { throw "ab_server.exe não foi gerado" }
+          "CODECONTROL_TEST_AB_SERVER=$($exe.FullName)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "ab_server: $($exe.FullName)"
+
       # Etapa 5: o PostgreSQL já vem instalado (desligado) na imagem windows-latest. Ele é usado pelos testes de
       # integração e pelos testes de fumaça como banco externo. Se não subir, os testes externos são pulados
       # (com aviso) e o resto continua.
@@ -68,11 +83,18 @@ jobs:
           if ($env:DATAHUB_PG) { $env:CODECONTROL_SMOKE_POSTGRES = "$env:DATAHUB_PG;database=datahub_smoke" }
           $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
           Start-Sleep -Seconds 2
+          $rockwellArgs = @()
+          $ab = $null
+          if ($env:CODECONTROL_TEST_AB_SERVER) {
+            $ab = Start-Process -FilePath $env:CODECONTROL_TEST_AB_SERVER -ArgumentList "--plc=ControlLogix", "--path=1,0", "--port=44818", "--tag=Velocidade:REAL[1]", "--tag=Contagem:DINT[10]", "--tag=Ligado:BOOL[1]", "--tag=Receita:STRING[1]", "--tag=Setpoint:REAL[1]" -PassThru -WindowStyle Hidden
+            $rockwellArgs = @("--rockwell-test", "127.0.0.1:44818")
+          }
           Write-Host "Servidor Modbus de teste: processo $($modbus.Id), porta 1502 aberta: $((Test-NetConnection 127.0.0.1 -Port 1502 -WarningAction SilentlyContinue).TcpTestSucceeded)"
-          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--modbus-test", "127.0.0.1:1502" -PassThru -Wait
+          $p = Start-Process -FilePath $exe -ArgumentList (@("--smoke-test", "`"$out`"", "--modbus-test", "127.0.0.1:1502") + $rockwellArgs) -PassThru -Wait
           if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
           Write-Host "Código de saída: $($p.ExitCode)"
           Stop-Process -Id $modbus.Id -ErrorAction SilentlyContinue
+          if ($ab) { Stop-Process -Id $ab.Id -ErrorAction SilentlyContinue }
           exit $p.ExitCode
 
       # Pacote de instalação (o mesmo ZIP entregue ao usuário): interface e serviço autocontidos (sem exigir .NET
@@ -88,6 +110,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           dotnet publish src/CodeControl.Service -c Release -r win-x64 --self-contained true -o "$pkg/service"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Biblioteca nativa da libplctag (EtherNet/IP) já no pacote: o programa instalado não precisa extraí-la.
+          & tools/scripts/Export-PlcTagNative.ps1 -PublishDir "$pkg/app"
+          & tools/scripts/Export-PlcTagNative.ps1 -PublishDir "$pkg/service"
           New-Item -ItemType Directory -Force "$pkg/scripts" | Out-Null
           Copy-Item scripts/*.ps1 "$pkg/scripts"
           Copy-Item packaging/* $pkg
@@ -116,11 +141,18 @@ jobs:
           if ($env:DATAHUB_PG) { $env:CODECONTROL_SMOKE_POSTGRES = "$env:DATAHUB_PG;database=datahub_smoke_svc" }
           $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
           Start-Sleep -Seconds 2
+          $rockwellArgs = @()
+          $ab = $null
+          if ($env:CODECONTROL_TEST_AB_SERVER) {
+            $ab = Start-Process -FilePath $env:CODECONTROL_TEST_AB_SERVER -ArgumentList "--plc=ControlLogix", "--path=1,0", "--port=44818", "--tag=Velocidade:REAL[1]", "--tag=Contagem:DINT[10]", "--tag=Ligado:BOOL[1]", "--tag=Receita:STRING[1]", "--tag=Setpoint:REAL[1]" -PassThru -WindowStyle Hidden
+            $rockwellArgs = @("--rockwell-test", "127.0.0.1:44818")
+          }
           Write-Host "Servidor Modbus de teste: processo $($modbus.Id), porta 1502 aberta: $((Test-NetConnection 127.0.0.1 -Port 1502 -WarningAction SilentlyContinue).TcpTestSucceeded)"
-          $p = Start-Process -FilePath $exe -ArgumentList "--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service", "--modbus-test", "127.0.0.1:1502" -PassThru -Wait
+          $p = Start-Process -FilePath $exe -ArgumentList (@("--smoke-test", "`"$out`"", "--data-dir", "`"$env:DATAHUB_DATA`"", "--require-service", "--modbus-test", "127.0.0.1:1502") + $rockwellArgs) -PassThru -Wait
           if (Test-Path "$out/report.txt") { Get-Content "$out/report.txt" } else { Write-Host "report.txt não foi gerado" }
           Write-Host "Código de saída da interface: $($p.ExitCode)"
           Stop-Process -Id $modbus.Id -ErrorAction SilentlyContinue
+          if ($ab) { Stop-Process -Id $ab.Id -ErrorAction SilentlyContinue }
           # Fechar a interface não pode parar a aquisição.
           Start-Sleep -Seconds 2
           $status = (Get-Service CodeControlDataHub).Status
@@ -243,6 +275,16 @@ jobs:
 
       - name: Testes com bancos externos reais
         run: dotnet test --project tests/CodeControl.IntegrationTests -c Release -- --filter-class "*ExternalDatabaseTests"
+
+      # Etapa 10: driver EtherNet/IP no Linux (gateway), contra o ab_server compilado da libplctag.
+      - name: EtherNet/IP no Linux (ab_server da libplctag)
+        run: |
+          git clone -q --depth 1 -b v2.7.3 https://github.com/libplctag/libplctag.git "$RUNNER_TEMP/libplctag"
+          cmake -S "$RUNNER_TEMP/libplctag" -B "$RUNNER_TEMP/libplctag/build" -DCMAKE_BUILD_TYPE=Release > /dev/null
+          cmake --build "$RUNNER_TEMP/libplctag/build" --target ab_server -j 4 > /dev/null
+          export CODECONTROL_TEST_AB_SERVER="$(find "$RUNNER_TEMP/libplctag/build" -name ab_server -type f | head -1)"
+          echo "ab_server: $CODECONTROL_TEST_AB_SERVER"
+          dotnet test --project tests/CodeControl.IntegrationTests -c Release -- --filter-class "*RockwellIntegrationTests"
 
       # Etapa 9: desempenho e estabilidade. Motor real com 1.000 variáveis simuladas por 3 minutos;
       # falha se houver descarte, leitura abaixo do intervalo configurado, gravação atrasada ou memória subindo.

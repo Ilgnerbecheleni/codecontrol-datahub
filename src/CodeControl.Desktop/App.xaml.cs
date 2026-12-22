@@ -17,6 +17,7 @@ using CodeControl.Infrastructure.Ipc;
 using CodeControl.Infrastructure.Logging;
 using CodeControl.Infrastructure.Paths;
 using CodeControl.Protocols.Modbus;
+using CodeControl.Protocols.Rockwell;
 using CodeControl.Protocols.Mqtt;
 using CodeControl.Runtime;
 using CodeControl.Storage;
@@ -150,6 +151,7 @@ public partial class App
             builder.Services.AddSingleton<ILogFeed>(sp => new CompositeLogFeed(memorySink, sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddProtocolCatalog();
             builder.Services.AddModbus();
+            builder.Services.AddRockwellProtocolCatalog();
             builder.Services.AddMqttProtocolCatalog();
             builder.Services.AddSingleton<IMqttRuntime>(sp => new PipeMqttRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
             builder.Services.AddSingleton<IStorageRuntime>(sp => new PipeStorageRuntime(sp.GetRequiredService<PipeRuntimeClient>()));
@@ -166,6 +168,7 @@ public partial class App
                 o.CalculationStateFile = System.IO.Path.Combine(paths.Root, "calculated-state.json");
             });
             builder.Services.AddModbus();
+            builder.Services.AddRockwell();
             builder.Services.AddMqtt();
             builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
             builder.Services.AddAlarms(new CodeControl.Alarms.AlarmOptions { Directory = paths.Alarms });

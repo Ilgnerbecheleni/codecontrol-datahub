@@ -55,6 +55,8 @@ internal sealed partial class SmokeTest : IDisposable
             ModbusTestServer = (parts[0], parts.Length > 1 ? int.Parse(parts[1], CultureInfo.InvariantCulture) : 502);
         }
 
+        ParseRockwellArgument(args);
+
         // Com --data-dir (ex.: a mesma pasta do serviço instalado no CI) usa essa pasta, que deve estar vazia.
         if (args.Contains("--data-dir"))
         {
@@ -201,6 +203,8 @@ internal sealed partial class SmokeTest : IDisposable
             await CheckModbusAsync(services, runtime, modbusDevice);
         }
 
+        await CheckRockwellAsync(services, runtime);
+
         await CheckMqttAsync(services, runtime);
         await CheckStorageAsync(services);
 
@@ -297,6 +301,7 @@ internal sealed partial class SmokeTest : IDisposable
             await CaptureDialogAsync(new VariableEditorWindow { DataContext = calcEditor, Owner = window }, "36-variavel-calculada.png", "CalculatedSection");
         }
 
+        await CaptureRockwellAsync(services, window);
         await CaptureMqttAsync(services, window, shell);
         await CaptureStorageAsync(services, window, shell);
         await CaptureHistoryAsync(services, window, shell);
@@ -307,10 +312,10 @@ internal sealed partial class SmokeTest : IDisposable
         await CaptureLicensingAsync(window, shell);
 
         // 8) Persistência: o cadastro relido do banco deve bater com o criado.
-        var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + CalculatedVariableCount + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);
+        var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + CalculatedVariableCount + RockwellExtraVariables + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);
         var reloaded = await services.GetRequiredService<VariableService>().ListAsync();
         Check(reloaded.Count == expected, $"Esperadas {expected} variáveis no banco, encontradas {reloaded.Count}.");
-        Check(reloaded.Count(v => v.AllowWrite) == (_modbusDevice is null ? 0 : 1), "Só a variável com escrita liberada explicitamente pode aceitar escrita.");
+        Check(reloaded.Count(v => v.AllowWrite) == (_modbusDevice is null ? 0 : 1) + RockwellExtraWritable, "Só a variável com escrita liberada explicitamente pode aceitar escrita.");
 
         await runtime.StopAsync();
         Log("Aquisição parada.");
@@ -409,6 +414,8 @@ internal sealed partial class SmokeTest : IDisposable
         {
             _modbusDevice = await SeedModbusAsync(deviceService, variableService, server.Host, server.Port);
         }
+
+        await SeedRockwellAsync(deviceService, variableService);
     }
 
     private const int ModbusVariableCount = 9;

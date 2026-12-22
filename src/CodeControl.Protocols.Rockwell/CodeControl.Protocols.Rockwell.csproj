@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Driver Rockwell EtherNet/IP (etapa 10): ControlLogix, CompactLogix e Micro800.
+    Biblioteca: libplctag.NET 1.6 + libplctag 2.x nativa (MPL-2.0, uso comercial permitido; ver docs/Protocols.md).
+    A biblioteca nativa (plctag.dll / libplctag.so) vem embutida no pacote libplctag.NativeImport.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\CodeControl.Core\CodeControl.Core.csproj" />
+    <ProjectReference Include="..\CodeControl.Runtime\CodeControl.Runtime.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="libplctag" Version="1.6.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CodeControl.UnitTests" />
+    <InternalsVisibleTo Include="CodeControl.IntegrationTests" />
+  </ItemGroup>
+
+</Project>

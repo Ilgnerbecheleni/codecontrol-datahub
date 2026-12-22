@@ -10,6 +10,9 @@ public enum ProtocolType
 
     /// <summary>Variáveis calculadas por expressão a partir de outras variáveis (seção 27).</summary>
     Calculated,
+
+    /// <summary>EtherNet/IP (CIP) com CLPs Rockwell/Allen-Bradley: ControlLogix, CompactLogix e Micro800.</summary>
+    EtherNetIp,
 }
 
 public static class ProtocolTypeExtensions
@@ -21,6 +24,7 @@ public static class ProtocolTypeExtensions
         ProtocolType.ModbusRtu => "Modbus RTU",
         ProtocolType.Mqtt => "MQTT",
         ProtocolType.Calculated => "Variáveis calculadas",
+        ProtocolType.EtherNetIp => "Rockwell EtherNet/IP",
         _ => protocol.ToString(),
     };
 }

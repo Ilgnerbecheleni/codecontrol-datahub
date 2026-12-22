@@ -4,6 +4,7 @@ using System.Globalization;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Modbus;
 using CodeControl.Core.Mqtt;
+using CodeControl.Core.Rockwell;
 using CodeControl.Application.Mqtt;
 using CodeControl.Desktop.ViewModels.Mqtt;
 using CodeControl.Core.Simulation;
@@ -122,7 +123,7 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
     private string? _group;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsModbusTcp), nameof(IsModbusRtu), nameof(UnitIdLabel), nameof(IsMqtt), nameof(ProtocolNote))]
+    [NotifyPropertyChangedFor(nameof(IsSimulator), nameof(IsModbus), nameof(IsModbusTcp), nameof(IsModbusRtu), nameof(UnitIdLabel), nameof(IsMqtt), nameof(IsRockwell), nameof(ProtocolNote))]
     private Option<ProtocolType>? _selectedProtocol;
 
     [ObservableProperty]
@@ -161,6 +162,33 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
 
     public bool IsMqtt => SelectedProtocol?.Value == ProtocolType.Mqtt;
 
+    public bool IsRockwell => SelectedProtocol?.Value == ProtocolType.EtherNetIp;
+
+    public IReadOnlyList<Option<RockwellPlcFamily>> RockwellFamilies { get; } =
+    [
+        new(RockwellPlcFamily.CompactLogix, "CompactLogix (1769 / 5069)"),
+        new(RockwellPlcFamily.ControlLogix, "ControlLogix (1756)"),
+        new(RockwellPlcFamily.Micro800, "Micro800 (Micro820 / 850 / 870)"),
+    ];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RockwellNeedsPath))]
+    private Option<RockwellPlcFamily>? _selectedRockwellFamily;
+
+    [ObservableProperty]
+    private string _rockwellHost = new RockwellDeviceSettings().Host;
+
+    [ObservableProperty]
+    private string _rockwellPort = RockwellDeviceSettings.DefaultPort.ToString(CultureInfo.CurrentCulture);
+
+    [ObservableProperty]
+    private string _rockwellPath = "1,0";
+
+    [ObservableProperty]
+    private bool _rockwellConnectedMessaging = true;
+
+    public bool RockwellNeedsPath => SelectedRockwellFamily?.Value != RockwellPlcFamily.Micro800;
+
     partial void OnSelectedProtocolChanged(Option<ProtocolType>? value)
     {
         // Sensores MQTT costumam publicar a cada vários segundos: um intervalo maior evita STALE falso.
@@ -187,6 +215,7 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
         _original = device;
         SelectedProtocol = Protocols[0];
         LoadModbus(new ModbusDeviceSettings { PortName = SerialPorts.Count > 0 ? SerialPorts[0] : "COM1" });
+        LoadRockwell(new RockwellDeviceSettings());
         if (device is null)
         {
             return;
@@ -216,6 +245,11 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
         if (device.Protocol.IsModbus())
         {
             LoadModbus(ModbusDeviceSettings.Read(device.ConnectionSettingsJson));
+        }
+
+        if (device.Protocol == ProtocolType.EtherNetIp)
+        {
+            LoadRockwell(RockwellDeviceSettings.Read(device.ConnectionSettingsJson));
         }
 
         if (device.Protocol == ProtocolType.Mqtt)
@@ -282,6 +316,18 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
             device.ConnectionSettingsJson = modbus.Write();
         }
 
+        if (IsRockwell)
+        {
+            device.ConnectionSettingsJson = new RockwellDeviceSettings
+            {
+                Host = RockwellHost.Trim(),
+                Port = parser.Int(RockwellPort, "Porta TCP"),
+                Family = SelectedRockwellFamily?.Value ?? RockwellPlcFamily.CompactLogix,
+                Path = RockwellNeedsPath ? RockwellPath.Replace(" ", string.Empty, StringComparison.Ordinal) : string.Empty,
+                UseConnectedMessaging = RockwellConnectedMessaging,
+            }.Write();
+        }
+
         if (IsMqtt)
         {
             device.ConnectionSettingsJson = new MqttDeviceSettings { ConnectionId = SelectedMqttSource?.Id, Qos = SelectedMqttQos?.Value ?? 1 }.Write();
@@ -326,6 +372,15 @@ public sealed partial class DeviceEditorViewModel(DeviceService devices, IProtoc
         MaxRegistersPerRequest = settings.MaxRegistersPerRequest.ToString(CultureInfo.CurrentCulture);
         MaxGap = settings.MaxGap.ToString(CultureInfo.CurrentCulture);
         LogTraffic = settings.LogTraffic;
+    }
+
+    private void LoadRockwell(RockwellDeviceSettings settings)
+    {
+        RockwellHost = settings.Host;
+        RockwellPort = settings.Port.ToString(CultureInfo.CurrentCulture);
+        SelectedRockwellFamily = RockwellFamilies.First(f => f.Value == settings.Family);
+        RockwellPath = string.IsNullOrWhiteSpace(settings.Path) ? "1,0" : settings.Path;
+        RockwellConnectedMessaging = settings.UseConnectedMessaging;
     }
 
     [RelayCommand]

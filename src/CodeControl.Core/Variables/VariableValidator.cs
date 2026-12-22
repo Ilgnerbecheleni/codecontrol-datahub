@@ -133,6 +133,26 @@ public static class VariableValidator
             }
         }
 
+        if (protocol == ProtocolType.EtherNetIp)
+        {
+            if (!Rockwell.RockwellTagAddress.TryParse(variable.Address, out var tag, out var tagError))
+            {
+                yield return Error.Validation(nameof(Variable.Address), tagError);
+            }
+            else
+            {
+                foreach (var error in tag.ValidateFor(variable.DataType))
+                {
+                    yield return error;
+                }
+
+                if (variable.AllowWrite && tag.Bit is not null)
+                {
+                    yield return Error.Validation(nameof(Variable.AllowWrite), "Escrita em bit de inteiro não é suportada: exigiria ler, alterar e regravar o inteiro sem garantia de atomicidade. Use uma tag BOOL.");
+                }
+            }
+        }
+
         if (protocol == ProtocolType.Mqtt)
         {
             MqttVariableSettings? mqtt = null;
