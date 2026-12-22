@@ -10,6 +10,7 @@ public sealed record InitialAdminRequest(string UserName, string FullName, strin
 /// <summary>Primeira execução, login e bloqueio por tentativas inválidas.</summary>
 public sealed partial class AuthService(
     IUserRepository users,
+    IUserGroupRepository groups,
     IPasswordHasher hasher,
     IAccessLogRepository accessLog,
     IAuditRepository audit,
@@ -108,9 +109,56 @@ public sealed partial class AuthService(
         await RegisterAccessAsync(user.UserName, true, null, now, ct);
         LogLogin(logger, user.UserName);
 
-        var authenticated = ToAuthenticated(user);
+        var authenticated = await ToAuthenticatedAsync(user, ct);
         session.SignIn(authenticated);
         return authenticated;
+    }
+
+    /// <summary>
+    /// Desbloqueio da sessão travada por inatividade: confere a senha do usuário atual sem trocar de sessão.
+    /// Conta como tentativa de login (bloqueio após 5 erros) e fica no histórico de acessos.
+    /// </summary>
+    public async Task<Result> UnlockAsync(string password, CancellationToken ct = default)
+    {
+        if (session.Current is not { } current)
+        {
+            return Error.Unauthorized("Sessão encerrada. Faça login novamente.");
+        }
+
+        var result = await LoginAsync(current.UserName, password, ct);
+        return result.IsSuccess ? Result.Success() : Result.Failure(result.Errors);
+    }
+
+    /// <summary>Troca da própria senha (exige a senha atual). Limpa a troca obrigatória.</summary>
+    public async Task<Result> ChangeOwnPasswordAsync(string currentPassword, string newPassword, string confirmation, CancellationToken ct = default)
+    {
+        if (session.Current is not { } current || await users.GetAsync(current.Id, ct) is not { } user)
+        {
+            return Error.Unauthorized("Sessão encerrada. Faça login novamente.");
+        }
+
+        if (!hasher.Verify(currentPassword ?? string.Empty, user.PasswordHash))
+        {
+            return Error.Validation("CurrentPassword", "A senha atual não confere.");
+        }
+
+        var errors = UserValidator.ValidatePassword(newPassword, confirmation).ToList();
+        if (errors.Count == 0 && hasher.Verify(newPassword, user.PasswordHash))
+        {
+            errors.Add(Error.Validation("Password", "A nova senha deve ser diferente da atual."));
+        }
+
+        if (errors.Count > 0)
+        {
+            return Result.Failure(errors);
+        }
+
+        user.PasswordHash = hasher.Hash(newPassword);
+        user.MustChangePassword = false;
+        await users.UpdateAsync(user, ct);
+        await audit.AddAsync(new AuditEntry(clock.GetUtcNow(), user.UserName, "Alterar a própria senha", "Usuário", user.Id.ToString(), null), ct);
+        session.SignIn(current with { MustChangePassword = false });
+        return Result.Success();
     }
 
     public async Task LogoutAsync(CancellationToken ct = default)
@@ -127,6 +175,13 @@ public sealed partial class AuthService(
         accessLog.AddAsync(new AccessLogEntry(now, userName, success, reason, Environment.MachineName), ct);
 
     private static AuthenticatedUser ToAuthenticated(User user) => new(user.Id, user.UserName, user.FullName, user.Role);
+
+    private async Task<AuthenticatedUser> ToAuthenticatedAsync(User user, CancellationToken ct)
+    {
+        var group = user.GroupId is { } groupId ? await groups.GetAsync(groupId, ct) : null;
+        return new AuthenticatedUser(user.Id, user.UserName, user.FullName, user.Role, group?.Name ?? user.Role.DisplayName(),
+            RolePermissions.Effective(user, group), user.MustChangePassword);
+    }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Administrador inicial '{UserName}' criado.")]
     private static partial void LogAdminCreated(ILogger logger, string userName);

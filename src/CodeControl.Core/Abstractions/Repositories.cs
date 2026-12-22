@@ -51,6 +51,12 @@ public interface IUserRepository
 
     Task<User?> GetByUserNameAsync(string userName, CancellationToken ct = default);
 
+    Task<User?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> UserNameExistsAsync(string userName, Guid? exceptId, CancellationToken ct = default);
+
+    Task<int> CountInGroupAsync(Guid groupId, CancellationToken ct = default);
+
     Task<IReadOnlyList<User>> ListAsync(CancellationToken ct = default);
 
     Task AddAsync(User user, CancellationToken ct = default);
@@ -216,6 +222,21 @@ public interface INotificationGroupRepository
     Task AddAsync(Alarms.NotificationGroup group, CancellationToken ct = default);
 
     Task UpdateAsync(Alarms.NotificationGroup group, CancellationToken ct = default);
+
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+}
+
+public interface IUserGroupRepository
+{
+    Task<IReadOnlyList<UserGroup>> ListAsync(CancellationToken ct = default);
+
+    Task<UserGroup?> GetAsync(Guid id, CancellationToken ct = default);
+
+    Task<bool> NameExistsAsync(string name, Guid? exceptId, CancellationToken ct = default);
+
+    Task AddAsync(UserGroup group, CancellationToken ct = default);
+
+    Task UpdateAsync(UserGroup group, CancellationToken ct = default);
 
     Task DeleteAsync(Guid id, CancellationToken ct = default);
 }

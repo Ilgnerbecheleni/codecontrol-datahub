@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddSingleton<IDashboardRepository, DashboardRepository>();
         services.AddSingleton<IAlarmRepository, AlarmRepository>();
         services.AddSingleton<INotificationGroupRepository, NotificationGroupRepository>();
+        services.AddSingleton<IUserGroupRepository, UserGroupRepository>();
         return services;
     }
 }

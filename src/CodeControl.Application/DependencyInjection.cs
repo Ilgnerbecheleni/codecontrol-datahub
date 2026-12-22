@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddSingleton<HistoryExportService>();
         services.AddSingleton<DashboardService>();
         services.AddSingleton<AlarmConfigurationService>();
+        services.AddSingleton<UserManagementService>();
         services.AddSingleton<AlarmOperationsService>();
         return services;
     }

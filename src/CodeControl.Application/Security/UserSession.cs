@@ -4,9 +4,16 @@ using CodeControl.Core.Users;
 namespace CodeControl.Application.Security;
 
 /// <summary>Usuário autenticado, sem dados sensíveis (nada de hash de senha aqui).</summary>
-public sealed record AuthenticatedUser(Guid Id, string UserName, string FullName, UserRole Role)
+/// <param name="ProfileName">Nome do perfil padrão ou do grupo personalizado, para exibição.</param>
+/// <param name="Permissions">Permissões efetivas calculadas no login (grupo, se houver; senão perfil).</param>
+public sealed record AuthenticatedUser(Guid Id, string UserName, string FullName, UserRole Role, string ProfileName, IReadOnlySet<Permission> Permissions, bool MustChangePassword = false)
 {
-    public bool Has(Permission permission) => RolePermissions.Has(Role, permission);
+    public AuthenticatedUser(Guid id, string userName, string fullName, UserRole role)
+        : this(id, userName, fullName, role, role.DisplayName(), RolePermissions.Of(role))
+    {
+    }
+
+    public bool Has(Permission permission) => Permissions.Contains(permission);
 }
 
 /// <summary>Sessão do usuário atual. Os serviços consultam aqui antes de qualquer alteração.</summary>
@@ -24,6 +31,13 @@ public interface IUserSession
 
     /// <summary>Sucesso se houver usuário com a permissão; caso contrário, erro de autorização.</summary>
     Result Require(Permission permission);
+}
+
+public static class UserSessionExtensions
+{
+    /// <summary>Verdadeiro se houver usuário logado com a permissão (para habilitar botões).</summary>
+    public static bool Can(this IUserSession session, Permission permission) =>
+        session?.Current is { } user && user.Has(permission);
 }
 
 public sealed class UserSession : IUserSession
@@ -57,6 +71,6 @@ public sealed class UserSession : IUserSession
 
         return _current.Has(permission)
             ? Result.Success()
-            : Error.Forbidden($"O perfil {_current.Role.DisplayName()} não tem permissão para esta operação.");
+            : Error.Forbidden($"O perfil {_current.ProfileName} não tem a permissão \"{permission.DisplayName()}\".");
     }
 }

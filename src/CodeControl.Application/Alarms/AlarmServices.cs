@@ -31,7 +31,7 @@ public sealed class AlarmConfigurationService(
         Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
     };
 
-    public bool CanEdit => session.Current is { } user && RolePermissions.Has(user.Role, Permission.ManageSettings);
+    public bool CanEdit => session.Can(Permission.ManageAlarms);
 
     public Task<IReadOnlyList<AlarmDefinition>> ListAlarmsAsync(CancellationToken ct = default) => alarms.ListAsync(ct);
 
@@ -40,7 +40,7 @@ public sealed class AlarmConfigurationService(
     public async Task<Result<AlarmDefinition>> SaveAlarmAsync(AlarmDefinition alarm, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(alarm);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageAlarms);
         if (auth.IsFailure)
         {
             return Result<AlarmDefinition>.Failure(auth.Errors);
@@ -118,7 +118,7 @@ public sealed class AlarmConfigurationService(
 
     public async Task<Result> DeleteAlarmAsync(Guid id, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageAlarms);
         if (auth.IsFailure)
         {
             return auth;
@@ -138,7 +138,7 @@ public sealed class AlarmConfigurationService(
     public async Task<Result<NotificationGroup>> SaveGroupAsync(NotificationGroup group, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(group);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageAlarms);
         if (auth.IsFailure)
         {
             return Result<NotificationGroup>.Failure(auth.Errors);
@@ -179,7 +179,7 @@ public sealed class AlarmConfigurationService(
 
     public async Task<Result> DeleteGroupAsync(Guid id, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageAlarms);
         if (auth.IsFailure)
         {
             return auth;
@@ -212,7 +212,7 @@ public sealed class AlarmConfigurationService(
     public async Task<Result<SmtpSettings>> SaveSmtpAsync(SmtpSettings smtp, SecretUpdate password, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(smtp);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageAlarms);
         if (auth.IsFailure)
         {
             return Result<SmtpSettings>.Failure(auth.Errors);
@@ -249,9 +249,9 @@ public sealed class AlarmConfigurationService(
 /// <summary>Operação dos alarmes: lista, reconhecimento (com permissão e auditoria), histórico e notificações.</summary>
 public sealed class AlarmOperationsService(IAlarmRuntime runtime, IAuditRepository audit, IUserSession session, TimeProvider clock)
 {
-    public bool CanAcknowledge => session.Current is { } user && RolePermissions.Has(user.Role, Permission.AcknowledgeAlarms);
+    public bool CanAcknowledge => session.Can(Permission.AcknowledgeAlarms);
 
-    public bool CanManage => session.Current is { } user && RolePermissions.Has(user.Role, Permission.ManageSettings);
+    public bool CanManage => session.Can(Permission.ManageAlarms);
 
     public Task<AlarmSummary> GetSummaryAsync(CancellationToken ct = default) => runtime.GetSummaryAsync(ct);
 
@@ -286,7 +286,7 @@ public sealed class AlarmOperationsService(IAlarmRuntime runtime, IAuditReposito
 
     public async Task<Result<AlarmOperationResult>> SendTestEmailAsync(string recipient, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageAlarms);
         if (auth.IsFailure)
         {
             return Result<AlarmOperationResult>.Failure(auth.Errors);
@@ -297,7 +297,7 @@ public sealed class AlarmOperationsService(IAlarmRuntime runtime, IAuditReposito
 
     public async Task<Result<AlarmOperationResult>> RetryFailedAsync(CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageAlarms);
         if (auth.IsFailure)
         {
             return Result<AlarmOperationResult>.Failure(auth.Errors);

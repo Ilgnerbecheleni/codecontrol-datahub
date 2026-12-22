@@ -29,7 +29,7 @@ public sealed class MqttOperationsService(IMqttRuntime mqtt, IAuditRepository au
 
     public async Task<Result<MqttOperationResult>> DisconnectClientAsync(string clientId, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageMqtt);
         if (auth.IsFailure)
         {
             return Result<MqttOperationResult>.Failure(auth.Errors);

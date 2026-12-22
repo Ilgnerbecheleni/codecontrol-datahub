@@ -115,7 +115,7 @@ public sealed partial class StructurePlanViewModel(IStorageRuntime storage, IUse
             return;
         }
 
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             ErrorList.Show(Errors, ErrorList.Messages(auth));

@@ -287,7 +287,7 @@ public sealed partial class DatabaseViewModel : DocumentViewModel, IDisposable
 
     private async Task RunOperationAsync(string title, Func<Task<StorageOperationResult>> operation)
     {
-        var auth = _session.Require(Permission.ManageSettings);
+        var auth = _session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             _dialogs.ShowError(title, string.Join("\n", ErrorList.Messages(auth)));

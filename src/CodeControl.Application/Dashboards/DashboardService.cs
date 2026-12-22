@@ -35,12 +35,12 @@ public sealed class DashboardService(
 
     public Task<Dashboard?> GetAsync(Guid id, CancellationToken ct = default) => dashboards.GetAsync(id, ct);
 
-    public bool CanEdit => session.Current is { } user && RolePermissions.Has(user.Role, Permission.ManageSettings);
+    public bool CanEdit => session.Can(Permission.ManageDashboards);
 
     public async Task<Result<Dashboard>> SaveAsync(Dashboard dashboard, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(dashboard);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageDashboards);
         if (auth.IsFailure)
         {
             return Result<Dashboard>.Failure(auth.Errors);
@@ -145,7 +145,7 @@ public sealed class DashboardService(
 
     public async Task<Result> DeleteAsync(Guid id, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageDashboards);
         if (auth.IsFailure)
         {
             return auth;

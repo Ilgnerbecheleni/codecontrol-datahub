@@ -1,3 +1,4 @@
+using CodeControl.Core.Users;
 using System.Text.Json;
 using CodeControl.Core.Abstractions;
 using CodeControl.Core.Alarms;
@@ -88,6 +89,17 @@ public sealed class NotificationGroupRepository(ConfigDatabase db) : JsonDocumen
     protected override (Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt) Keys(NotificationGroup item) => (item.Id, item.Name, item.CreatedAt, item.UpdatedAt);
 
     protected override void SetTimestamps(NotificationGroup item, DateTimeOffset createdAt, DateTimeOffset updatedAt)
+    {
+        item.CreatedAt = createdAt;
+        item.UpdatedAt = updatedAt;
+    }
+}
+
+public sealed class UserGroupRepository(ConfigDatabase db) : JsonDocumentRepository<UserGroup>(db, "UserGroups"), IUserGroupRepository
+{
+    protected override (Guid Id, string Name, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt) Keys(UserGroup item) => (item.Id, item.Name, item.CreatedAt, item.UpdatedAt);
+
+    protected override void SetTimestamps(UserGroup item, DateTimeOffset createdAt, DateTimeOffset updatedAt)
     {
         item.CreatedAt = createdAt;
         item.UpdatedAt = updatedAt;

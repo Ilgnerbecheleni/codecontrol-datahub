@@ -15,7 +15,13 @@ public sealed class User
     /// <summary>Hash no formato do <c>IPasswordHasher</c>. A senha em texto nunca é armazenada.</summary>
     public string PasswordHash { get; set; } = string.Empty;
 
+    /// <summary>Grupo personalizado (permissões granulares). Nulo = permissões do perfil padrão.</summary>
+    public Guid? GroupId { get; set; }
+
     public bool Active { get; set; } = true;
+
+    /// <summary>Senha definida pelo administrador: o usuário troca no próximo login.</summary>
+    public bool MustChangePassword { get; set; }
 
     public int FailedLoginCount { get; set; }
 

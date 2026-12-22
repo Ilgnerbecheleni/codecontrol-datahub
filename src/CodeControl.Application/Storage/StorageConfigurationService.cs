@@ -41,7 +41,7 @@ public sealed class StorageConfigurationService(
     public async Task<Result<StorageLimits>> SaveLimitsAsync(StorageLimits limits, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(limits);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             return Result<StorageLimits>.Failure(auth.Errors);
@@ -72,7 +72,7 @@ public sealed class StorageConfigurationService(
     public async Task<Result<ExternalDatabase>> SaveDatabaseAsync(ExternalDatabase database, SecretUpdate password, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(database);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             return Result<ExternalDatabase>.Failure(auth.Errors);
@@ -130,7 +130,7 @@ public sealed class StorageConfigurationService(
 
     public async Task<Result> SetDatabaseEnabledAsync(Guid id, bool enabled, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             return auth;
@@ -152,7 +152,7 @@ public sealed class StorageConfigurationService(
 
     public async Task<Result> DeleteDatabaseAsync(Guid id, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             return auth;
@@ -187,7 +187,7 @@ public sealed class StorageConfigurationService(
     public async Task<Result<StorageTable>> SaveTableAsync(StorageTable table, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(table);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             return Result<StorageTable>.Failure(auth.Errors);
@@ -265,7 +265,7 @@ public sealed class StorageConfigurationService(
 
     public async Task<Result> SetTableEnabledAsync(Guid id, bool enabled, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             return auth;
@@ -288,7 +288,7 @@ public sealed class StorageConfigurationService(
     /// <summary>Exclui só o cadastro. A tabela no banco e as linhas já gravadas ficam intactas.</summary>
     public async Task<Result> DeleteTableAsync(Guid id, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageStorage);
         if (auth.IsFailure)
         {
             return auth;

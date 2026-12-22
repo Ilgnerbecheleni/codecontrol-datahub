@@ -222,6 +222,19 @@ public sealed partial class ConfigDatabaseMigrator(ConfigDatabase database, ILog
                 UpdatedAt TEXT NOT NULL
             );
             """),
+        (6, "Grupos de usuários com permissões granulares e troca obrigatória de senha", """
+            ALTER TABLE Users ADD COLUMN GroupId TEXT NULL;
+            ALTER TABLE Users ADD COLUMN MustChangePassword INTEGER NOT NULL DEFAULT 0;
+
+            CREATE TABLE UserGroups (
+                Id TEXT NOT NULL PRIMARY KEY,
+                Name TEXT NOT NULL,
+                NormalizedName TEXT NOT NULL UNIQUE,
+                Definition TEXT NOT NULL,
+                CreatedAt TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
+            """),
     ];
 
     public static int LatestVersion => Migrations[^1].Version;

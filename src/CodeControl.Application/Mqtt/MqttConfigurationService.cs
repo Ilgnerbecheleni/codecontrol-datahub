@@ -54,7 +54,7 @@ public sealed class MqttConfigurationService(
     public async Task<Result<MqttConnection>> SaveConnectionAsync(MqttConnection connection, SecretUpdate password, SecretUpdate certificatePassword, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(connection);
-        var auth = session.Require(Permission.ManageDevices);
+        var auth = session.Require(Permission.ManageMqtt);
         if (auth.IsFailure)
         {
             return Result<MqttConnection>.Failure(auth.Errors);
@@ -110,7 +110,7 @@ public sealed class MqttConfigurationService(
 
     public async Task<Result> DeleteConnectionAsync(Guid id, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageDevices);
+        var auth = session.Require(Permission.ManageMqtt);
         if (auth.IsFailure)
         {
             return auth;
@@ -145,7 +145,7 @@ public sealed class MqttConfigurationService(
     public async Task<Result<MqttPublication>> SavePublicationAsync(MqttPublication publication, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(publication);
-        var auth = session.Require(Permission.ManageDevices);
+        var auth = session.Require(Permission.ManageMqtt);
         if (auth.IsFailure)
         {
             return Result<MqttPublication>.Failure(auth.Errors);
@@ -210,7 +210,7 @@ public sealed class MqttConfigurationService(
 
     public async Task<Result> DeletePublicationAsync(Guid id, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageDevices);
+        var auth = session.Require(Permission.ManageMqtt);
         if (auth.IsFailure)
         {
             return auth;
@@ -237,7 +237,7 @@ public sealed class MqttConfigurationService(
     public async Task<Result<MqttBrokerSettings>> SaveBrokerSettingsAsync(MqttBrokerSettings changes, SecretUpdate tlsPassword, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageMqtt);
         if (auth.IsFailure)
         {
             return Result<MqttBrokerSettings>.Failure(auth.Errors);
@@ -275,7 +275,7 @@ public sealed class MqttConfigurationService(
         string userName, string? password, IReadOnlyList<MqttTopicPermission> permissions, bool enabled, bool isNew, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(permissions);
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageMqtt);
         if (auth.IsFailure)
         {
             return Result<MqttBrokerSettings>.Failure(auth.Errors);
@@ -340,7 +340,7 @@ public sealed class MqttConfigurationService(
 
     public async Task<Result<MqttBrokerSettings>> RemoveBrokerUserAsync(string userName, CancellationToken ct = default)
     {
-        var auth = session.Require(Permission.ManageSettings);
+        var auth = session.Require(Permission.ManageMqtt);
         if (auth.IsFailure)
         {
             return Result<MqttBrokerSettings>.Failure(auth.Errors);

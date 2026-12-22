@@ -44,6 +44,7 @@ public sealed partial class RuntimePipeServer(
 {
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private readonly ILogFeed? _logFeed = services.GetService<ILogFeed>();
+    private readonly PipeAuthorizer _authorizer = new(services.GetService<IUserRepository>(), services.GetService<IUserGroupRepository>(), services.GetService<TimeProvider>() ?? TimeProvider.System);
     private int _activeClients;
 
     public int ActiveClients => Volatile.Read(ref _activeClients);
@@ -169,6 +170,12 @@ public sealed partial class RuntimePipeServer(
 
         try
         {
+            if (await _authorizer.CheckAsync(request, ct).ConfigureAwait(false) is { } denied)
+            {
+                LogDenied(logger, request.Command.ToString(), request.User ?? "?", osUser);
+                return new RuntimeResponse(request.Id, false, denied);
+            }
+
             switch (request.Command)
             {
                 case RuntimeCommand.Hello:
@@ -325,4 +332,7 @@ public sealed partial class RuntimePipeServer(
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Falha ao executar o comando {Command}.")]
     private static partial void LogCommandFailed(ILogger logger, Exception ex, string command);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Comando '{Command}' recusado: usuário '{User}' (Windows: {OsUser}) sem permissão.")]
+    private static partial void LogDenied(ILogger logger, string command, string user, string osUser);
 }
