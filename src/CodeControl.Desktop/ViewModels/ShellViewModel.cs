@@ -36,6 +36,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
     private readonly DispatcherTimer _timer;
     private readonly IMqttRuntime _mqtt;
     private readonly Mqtt.Poller _mqttPoller = new(TimeSpan.FromSeconds(2));
+    private readonly Mqtt.Poller _alarmPoller = new(TimeSpan.FromSeconds(2));
+    private readonly IAlarmRuntime _alarms;
     private int _tick;
     private bool _measuring;
 
@@ -52,9 +54,11 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         ConfigDatabase database,
         LogPanelViewModel logs,
         IMqttRuntime mqtt,
+        IAlarmRuntime alarms,
         ILogger<ShellViewModel> logger)
     {
         _mqtt = mqtt;
+        _alarms = alarms;
         _services = services;
         _runtime = runtime;
         _session = session;
@@ -89,6 +93,31 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
 
     [ObservableProperty]
     private string _mqttStatusKind = "off";
+
+    /// <summary>Resumo dos alarmes na barra de status: "none", "active" (todos reconhecidos), "unacked" ou "critical".</summary>
+    [ObservableProperty]
+    private string _alarmStatusText = "Alarmes: consultando…";
+
+    [ObservableProperty]
+    private string _alarmStatusKind = "none";
+
+    private async Task RefreshAlarmStatusAsync()
+    {
+        var s = await _alarms.GetSummaryAsync();
+        AlarmStatusKind = s.Unacknowledged > 0
+            ? s.HighestUnacknowledged >= Core.Alarms.AlarmPriority.High ? "critical" : "unacked"
+            : s.Active > 0 ? "active" : "none";
+        AlarmStatusText = s.Active == 0 && s.Unacknowledged == 0
+            ? "Alarmes: nenhum ativo"
+            : s.Unacknowledged > 0 ? $"Alarmes: {s.Active} ativo(s) · {s.Unacknowledged} sem reconhecimento" : $"Alarmes: {s.Active} ativo(s)";
+        if (s.FailedNotifications > 0)
+        {
+            AlarmStatusText += $" · {s.FailedNotifications} e-mail(s) com falha";
+        }
+    }
+
+    [RelayCommand]
+    private void OpenAlarms() => Open("alarms");
 
     private async Task RefreshMqttStatusAsync()
     {
@@ -225,6 +254,8 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         "database" => _services.GetRequiredService<Storage.DatabaseViewModel>(),
         "history" => _services.GetRequiredService<History.HistoryViewModel>(),
         "dashboards" => _services.GetRequiredService<Dashboards.DashboardsViewModel>(),
+        "alarms" => _services.GetRequiredService<Alarms.AlarmsViewModel>(),
+        "notifications" => _services.GetRequiredService<Alarms.NotificationsViewModel>(),
         _ => NavigationCatalog.Find(key) is { } item ? new PlaceholderViewModel(item) : null,
     };
 
@@ -460,6 +491,11 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
             _trend.Sample(stats);
         }
 
+        _alarmPoller.Tick(RefreshAlarmStatusAsync, _ =>
+        {
+            AlarmStatusKind = "none";
+            AlarmStatusText = "Alarmes: sem resposta do motor";
+        });
         _mqttPoller.Tick(RefreshMqttStatusAsync, ex =>
         {
             MqttStatusKind = "error";

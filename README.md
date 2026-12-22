@@ -67,6 +67,8 @@ Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os 
 | Históricos: gráfico com zoom, pan, cursor, eixo por unidade e legenda interativa; tabela e estatísticas | ✅ etapa 6 |
 | Exportação CSV, XLSX, PNG e relatório PDF, com alinhamento por horário exato ou por intervalo | ✅ etapa 6 |
 | Dashboards personalizados | ✅ etapa 6 |
+| Alarmes: 11 tipos, histerese, atrasos, prioridades, reconhecimento e histórico de eventos | ✅ etapa 7 |
+| Notificações por e-mail (SMTP/MailKit) com grupos, fila persistente, novas tentativas e e-mail de teste | ✅ etapa 7 |
 
 ## Requisitos
 

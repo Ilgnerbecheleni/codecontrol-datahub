@@ -3,6 +3,35 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.7.0-etapa7] — 2026-12-22
+
+### Adicionado
+- Módulo **CodeControl.Alarms** no motor (serviço do Windows ou modo integrado): avalia alarmes a cada segundo,
+  também com a interface fechada. Recebe as leituras pela mesma fila não bloqueante do histórico, então a
+  aquisição nunca espera pelos alarmes.
+- 11 tipos (seção 22): muito alto, alto, baixo, muito baixo, estado digital, perda de comunicação, variável sem
+  atualização, falha de banco, falha de MQTT, espaço em disco insuficiente e buffer próximo do limite.
+- Histerese, atraso de ativação e de normalização, prioridades (Informativo a Crítico), reconhecimento
+  obrigatório ou não, mensagem com campos dinâmicos (`{DeviceName}`, `{VariableName}`, `{Value}`, `{Unit}`,
+  `{Timestamp}`, `{AlarmName}`, `{Priority}`, `{Limit}`, `{Condition}`, `{State}`).
+- Leitura ausente ou com qualidade ruim não ativa nem normaliza alarme de valor (seção 17): o estado fica como
+  está até chegar uma leitura válida.
+- Histórico de eventos em `alarms/events.db` (ativação, normalização, reconhecimento, usuário, valor, duração),
+  retenção de 365 dias. Alarmes ativos sobrevivem ao reinício do serviço e à edição do cadastro; a limpeza
+  nunca apaga alarme ativo (seção 15).
+- Notificações por e-mail (seção 23) com MailKit 5.2 (MIT): STARTTLS, TLS, automático ou sem criptografia,
+  usuário e senha (DPAPI, nunca em log nem na auditoria), remetente, grupos de destinatários, e-mail de teste.
+  Fila persistente (outbox) com novas tentativas para falhas temporárias (1, 2, 5, 10, 30, 60 min), limite de
+  e-mails por hora (o excedente espera, nada é descartado), intervalo mínimo e repetição enquanto ativo.
+  Assunto sem quebras de linha (evita injeção de cabeçalho).
+- Telas **Alarmes** (ativos com reconhecimento e comentário, histórico com filtros, cadastro) e
+  **Notificações** (SMTP, grupos, envios com situação e último erro, "Reenviar falhas"). Indicador de alarmes
+  na barra de status (cor pela maior prioridade não reconhecida), que abre a tela de alarmes.
+- Reconhecer exige a permissão de reconhecer alarmes; cadastrar exige a de configurações. Tudo é auditado.
+- Pipe interface ↔ serviço na versão 6 (comando de alarmes).
+- Teste de fumaça com servidor SMTP de teste local: confere ativação, e-mail entregue aos destinatários,
+  reconhecimento, histórico e e-mail de teste. 33 testes novos (352 no total: 259 unitários e 93 de integração).
+
 ## [0.6.0-etapa6] — 2026-12-22
 
 ### Adicionado

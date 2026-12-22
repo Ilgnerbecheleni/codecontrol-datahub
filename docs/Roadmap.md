@@ -111,14 +111,20 @@ Entregue (0.6.0-etapa6):
 - Editor de dashboards com 14 componentes, propriedades, cores condicionais, tela cheia e rotação. 319 testes.
 
 Pendente:
-- Componente "lista de alarmes" nos dashboards (depende da etapa 7).
 - Consulta do histórico gravado em bancos externos (hoje só o histórico local).
 - Cursor duplo (diferença entre dois instantes) e anotações no gráfico.
 
 ## Etapa 7 — Alarmes e notificações
 
-- Alarmes por variável com histerese, atrasos, prioridades e reconhecimento.
-- Histórico de eventos e notificações por e-mail (SMTP).
+Entregue (0.7.0-etapa7):
+- Módulo de alarmes no motor com 11 tipos, histerese, atrasos, prioridades e reconhecimento. Pipe na versão 6.
+- Histórico de eventos (events.db), alarmes ativos persistidos, telas Alarmes e Notificações.
+- E-mail por MailKit com fila persistente, novas tentativas, limite por hora e repetição. 352 testes.
+
+Pendente:
+- Alarmes de sistema valem para "qualquer" banco ou conexão MQTT (escolher um alvo específico pela tela).
+- Outros canais (Telegram, webhooks, Teams): a interface `INotificationChannel` já os comporta.
+- Componente "lista de alarmes" nos dashboards.
 
 ## Etapa 8 — Usuários, permissões e relatórios
 

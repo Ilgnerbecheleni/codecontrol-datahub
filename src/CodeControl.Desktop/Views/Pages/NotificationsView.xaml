@@ -1,0 +1,190 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Pages.NotificationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,14,12" />
+        </Style>
+        <Style x:Key="MessageBanner" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Background" Value="{DynamicResource Brush.SuccessSoft}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Brush.Success}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding MessageSuccess}" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource Brush.DangerSoft}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SendStatus" TargetType="TextBlock" BasedOn="{StaticResource Cell.Text}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Sent">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Failed">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Pending">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Warning}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16">
+        <StackPanel>
+            <TextBlock Text="Notificações" Style="{StaticResource Text.PageTitle}" Margin="0,0,0,10" />
+            <Border Style="{StaticResource MessageBanner}" Margin="0,0,0,10" Visibility="{Binding Message, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="&#xE711;" FontFamily="{StaticResource Font.Icons}" Style="{StaticResource Button.Ghost}" Padding="6,2" Command="{Binding DismissMessageCommand}" ToolTip="Fechar" />
+                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="2*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- SMTP -->
+                <Border Style="{StaticResource Border.Card}" Padding="18,14" IsEnabled="{Binding CanManage}">
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,12">
+                            <CheckBox DockPanel.Dock="Right" Content="Envio de e-mail ativo" IsChecked="{Binding SmtpEnabled}" FontWeight="SemiBold" />
+                            <StackPanel>
+                                <TextBlock Text="Servidor de e-mail (SMTP)" Style="{StaticResource Text.Section}" />
+                                <TextBlock Text="O envio é feito pelo motor (serviço do Windows), também com esta janela fechada." Style="{StaticResource Text.Caption}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <Border Style="{StaticResource Border.ErrorBanner}" Margin="0,0,0,12" Visibility="{Binding Errors.Count, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl ItemsSource="{Binding Errors}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding StringFormat='• {0}'}" TextWrapping="Wrap" /></DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Border>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Servidor *" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: smtp.office365.com, smtp.gmail.com, 192.168.0.10" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Style="{StaticResource Field}">
+                                <TextBlock Text="Porta *" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Style="{StaticResource Field}">
+                                <TextBlock Text="Segurança" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding SecurityOptions}" SelectedItem="{Binding SelectedSecurity}" />
+                            </StackPanel>
+                        </Grid>
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Usuário" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Vazio = servidor sem autenticação (relay interno)." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Senha" Style="{StaticResource Text.Label}" />
+                                <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <DockPanel Margin="0,-4,14,12">
+                            <CheckBox DockPanel.Dock="Right" Content="Remover a senha guardada" IsChecked="{Binding ClearPassword}" Visibility="{Binding HasPassword, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Text="{Binding PasswordHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Remetente (e-mail) *" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding FromAddress, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: datahub@empresa.com.br" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Nome do remetente" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding FromName, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Limite de e-mails por hora" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxPerHour, UpdateSourceTrigger=PropertyChanged}" ToolTip="Acima do limite os envios esperam na fila (nada é descartado)." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Tempo limite (s)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding TimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right" Content="Salvar configurações" Style="{StaticResource Button.Primary}" Command="{Binding SaveSmtpCommand}" Padding="16,6" />
+                            <StackPanel Orientation="Horizontal">
+                                <TextBox Text="{Binding TestRecipient, UpdateSourceTrigger=PropertyChanged}" Width="240" Margin="0,0,8,0" VerticalAlignment="Center" ToolTip="Endereço que recebe o e-mail de teste" />
+                                <Button Content="Enviar e-mail de teste" Command="{Binding SendTestCommand}" Padding="12,6" IsEnabled="{Binding IsTesting, Converter={StaticResource InvertBool}}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <TextBlock Text="O teste usa as configurações salvas. Salve antes de testar." Style="{StaticResource Text.Caption}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Grupos -->
+                <Border Grid.Column="2" Style="{StaticResource Border.Card}" Padding="0">
+                    <DockPanel>
+                        <DockPanel DockPanel.Dock="Top" Margin="16,12">
+                            <Button DockPanel.Dock="Right" Content="Novo grupo" Command="{Binding NewGroupCommand}" Padding="12,4" IsEnabled="{Binding CanManage}" />
+                            <StackPanel>
+                                <TextBlock Text="Grupos de destinatários" Style="{StaticResource Text.Section}" />
+                                <TextBlock Text="Cada alarme escolhe um grupo." Style="{StaticResource Text.Caption}" />
+                            </StackPanel>
+                        </DockPanel>
+                        <DataGrid ItemsSource="{Binding Groups}" BorderThickness="0" IsReadOnly="True" MinHeight="180">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Grupo" Binding="{Binding Name}" Width="*" MinWidth="120" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTextColumn Header="Destinatários" Binding="{Binding Count}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                                <DataGridTextColumn Header="Ativo" Binding="{Binding Enabled}" Width="Auto" ElementStyle="{StaticResource Cell.Text}" />
+                                <DataGridTemplateColumn Header="" Width="Auto">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" IsEnabled="{Binding DataContext.CanManage, RelativeSource={RelativeSource AncestorType=DataGrid}}" ToolTip="{Binding Recipients}">
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE70F;" FontSize="12" ToolTip="Editar"
+                                                        Command="{Binding DataContext.EditGroupCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                                <Button Style="{StaticResource Button.Icon}" Content="&#xE74D;" FontSize="12" ToolTip="Excluir"
+                                                        Command="{Binding DataContext.DeleteGroupCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- Envios -->
+            <Border Style="{StaticResource Border.Card}" Padding="0" Margin="0,16,0,0">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="16,12">
+                        <Button DockPanel.Dock="Right" Content="Reenviar falhas" Command="{Binding RetryFailedCommand}" Padding="12,4" IsEnabled="{Binding CanManage}"
+                                ToolTip="Recoloca na fila as notificações que falharam de vez (ex.: depois de corrigir a senha)." />
+                        <StackPanel>
+                            <TextBlock Text="Envios" Style="{StaticResource Text.Section}" />
+                            <TextBlock Text="{Binding QueueText}" Style="{StaticResource Text.Caption}" />
+                        </StackPanel>
+                    </DockPanel>
+                    <DataGrid ItemsSource="{Binding Sends}" BorderThickness="0" IsReadOnly="True" MinHeight="200" MaxHeight="420">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Criado" Binding="{Binding Created}" Width="Auto" FontFamily="{StaticResource Font.Mono}" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Assunto" Binding="{Binding Subject}" Width="2*" MinWidth="200" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Destinatários" Binding="{Binding Recipients}" Width="1.5*" MinWidth="160" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Situação" Binding="{Binding StatusText}" Width="Auto" MinWidth="120" ElementStyle="{StaticResource SendStatus}" />
+                            <DataGridTextColumn Header="Tentativas" Binding="{Binding Attempts}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
+                            <DataGridTextColumn Header="Último erro" Binding="{Binding Error}" Width="2*" MinWidth="160" ElementStyle="{StaticResource Cell.Muted}" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

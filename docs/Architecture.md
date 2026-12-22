@@ -233,6 +233,19 @@ O ScottPlot é um controle com estado (eixos, zoom), por isso o desenho fica no 
 (`HistoryChartRenderer`), alimentado por eventos do view model. Isso não fere o MVVM: o view model não sabe
 de pixels, e a view não tem regra de negócio.
 
+### 13. Alarmes: regra pura no Core, estado e envio no motor (etapa 7)
+
+A decisão "ativa ou não" é uma função pura (`AlarmCondition.ForValue`) e o estado de cada alarme fica num
+`AlarmTracker` sem relógio próprio: recebe `now` de fora. Assim os testes avançam o tempo à mão e conferem
+atrasos e histerese sem `Thread.Sleep`. Em TypeScript seria uma máquina de estados pura que recebe
+`(estado, leitura, agora)` e devolve a transição, como um reducer.
+
+O `AlarmEngine` roda no motor (como o histórico) e só lê a fila de leituras; a interface consulta e reconhece
+pelo `IAlarmRuntime` (pipe v6 no modo serviço). Cada transição grava o evento e, na mesma transação, a
+notificação na tabela `Outbox` (padrão *transactional outbox*): se o SMTP estiver fora do ar ou o serviço
+reiniciar, o e-mail continua na fila e sai depois. O envio fica atrás de `INotificationChannel`; e-mail é o
+primeiro adaptador, e Telegram ou webhook entram sem mexer no motor.
+
 ## Fluxo de inicialização
 
 1. `App.OnStartup` procura o serviço pelo pipe (modo `auto`), resolve a pasta de dados (a do

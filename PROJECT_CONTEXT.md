@@ -122,18 +122,20 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 - Só existe o usuário administrador criado na primeira execução (cadastro de usuários: etapa 8).
 - MQTT: sessões persistentes e retidas só em memória;
   TLS sem teste automatizado com certificado real; contador de saltos só em MQTT 5; DPAPI no escopo da máquina.
-- Armazenamento: sem backup automático do cadastro; alerta ao administrador só na tela/log (e-mail na etapa 7);
+- Armazenamento: sem backup automático do cadastro; alerta de armazenamento ao administrador só na tela/log;
   pacote sem assinatura digital (SmartScreen pede confirmação).
 - Históricos: só o histórico local é consultado (não os bancos externos); exportação XLSX limitada a
   1 048 575 linhas (limite do Excel; use CSV ou alinhamento por intervalo).
-- Dashboards: sem componente de lista de alarmes (etapa 7); gráfico histórico do dashboard lê só o histórico local.
-- Sem alarmes, relatórios programados ou licenciamento — telas aparecem como
+- Dashboards: sem componente de lista de alarmes; gráfico histórico do dashboard lê só o histórico local.
+- Alarmes: alarmes de sistema (banco, MQTT) valem para qualquer banco ou conexão; só o canal e-mail;
+  histórico de eventos só local.
+- Sem relatórios programados ou licenciamento — telas aparecem como
   "EM BREVE" com a etapa prevista, sem simular funcionamento.
 - O layout da interface ainda não foi validado em monitores de alta densidade (DPI > 150 %).
 
 ## Próximos passos
 
-1. Etapa 7: alarmes e notificações (inclui a lista de alarmes nos dashboards).
+1. Etapa 8: usuários, permissões e relatórios (lista de alarmes nos dashboards entra junto).
 2. Backups automáticos do `config.db` (seção 6 da especificação).
 
 ## Como retomar

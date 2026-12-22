@@ -5,6 +5,8 @@
         xmlns:editors="clr-namespace:CodeControl.Desktop.Views.Dialogs.Mqtt"
         xmlns:storage="clr-namespace:CodeControl.Desktop.ViewModels.Storage"
         xmlns:storageViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Storage"
+        xmlns:alarms="clr-namespace:CodeControl.Desktop.ViewModels.Alarms"
+        xmlns:alarmViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Alarms"
         Title="{Binding WindowTitle}" Width="720" Height="680" MinWidth="520" MinHeight="420" ResizeMode="CanResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Panel}" Foreground="{DynamicResource Brush.Text}"
         FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True">
@@ -21,6 +23,8 @@
         <DataTemplate DataType="{x:Type storage:StorageTableEditorViewModel}"><storageViews:StorageTableEditor /></DataTemplate>
         <DataTemplate DataType="{x:Type storage:StructurePlanViewModel}"><storageViews:StructurePlanView /></DataTemplate>
         <DataTemplate DataType="{x:Type storage:TableBrowserViewModel}"><storageViews:TableBrowserView /></DataTemplate>
+        <DataTemplate DataType="{x:Type alarms:AlarmEditorViewModel}"><alarmViews:AlarmEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type alarms:NotificationGroupEditorViewModel}"><alarmViews:NotificationGroupEditor /></DataTemplate>
     </Window.Resources>
     <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
         <Grid>
