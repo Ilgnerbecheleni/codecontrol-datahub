@@ -101,7 +101,7 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 
 ### Evidências da etapa 5
 
-- Build: 0 avisos, 0 erros. `dotnet test`: 277 testes (215 unitários, 62 de integração). Novos: políticas de
+- Build: 0 avisos, 0 erros. `dotnet test`: 278 testes (215 unitários, 63 de integração). Novos: políticas de
   gravação, validação de destinos/tabelas, SQL por dialeto; integração com gravação periódica, tabela
   personalizada com prévia e impressão digital, retenção e arquivamento, parar e alertar, capacidade do buffer
   e, com bancos reais, store and forward (offline → online sem duplicar) e tabela externa com `ADD COLUMN`.

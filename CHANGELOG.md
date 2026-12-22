@@ -31,7 +31,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
   autocontidos, `Instalar.cmd`, `Desinstalar.cmd`, `LEIA-ME.txt`) e publicado como pré-lançamento da branch.
 - Migração 3 do banco: `Variables.StorageSettings`, `MqttPublications.BufferOffline`, tabelas `ExternalDatabases`,
   `StorageTables` e `SchemaChanges`.
-- 49 testes novos (277 no total), incluindo gravação real em PostgreSQL, MySQL, MariaDB e SQL Server no CI.
+- 50 testes novos (278 no total), incluindo gravação real em PostgreSQL, MySQL, MariaDB e SQL Server no CI.
 
 ### Alterado
 - Protocolo do pipe na versão 4 (comando `Storage`).

@@ -93,7 +93,7 @@ Entregue:
 - Tabelas personalizadas (uma coluna por variável) e prévia obrigatória dos comandos de estrutura.
 - Tela Banco de dados, editores, prévia de estrutura, visualizador de tabelas e seção Armazenamento na variável.
 - Pacote de instalação ZIP (`Instalar.cmd`) testado no CI com o serviço instalado a partir dele.
-- Pipe na versão 4. 277 testes (49 novos).
+- Pipe na versão 4. 278 testes (50 novos).
 
 Limitações conhecidas / pendências:
 - Backups automáticos do cadastro (seção 6) ficaram para a próxima entrega.
