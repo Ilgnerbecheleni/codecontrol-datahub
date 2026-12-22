@@ -15,21 +15,10 @@
                 <TextBlock Text="Descrição (aparece no PDF)" Style="{StaticResource Text.Label}" Margin="0,12,0,4" />
                 <TextBox Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}" MaxLength="300" />
 
-                <Grid Margin="0,12,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="12" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Período dos dados" Style="{StaticResource Text.Label}" />
-                        <ComboBox ItemsSource="{Binding Periods}" SelectedItem="{Binding Period}" DisplayMemberPath="Text" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Text="Formato" Style="{StaticResource Text.Label}" />
-                        <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" DisplayMemberPath="Text" />
-                    </StackPanel>
-                </Grid>
+                <TextBlock Text="Período dos dados" Style="{StaticResource Text.Label}" Margin="0,12,0,4" />
+                <ComboBox ItemsSource="{Binding Periods}" SelectedItem="{Binding Period}" DisplayMemberPath="Text" />
+                <TextBlock Text="Formato" Style="{StaticResource Text.Label}" Margin="0,12,0,4" />
+                <ComboBox ItemsSource="{Binding Formats}" SelectedItem="{Binding Format}" DisplayMemberPath="Text" />
                 <TextBlock Text="Intervalo das linhas (min)" Style="{StaticResource Text.Label}" Margin="0,12,0,4" />
                 <DockPanel>
                     <TextBox Text="{Binding IntervalMinutes, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right" />
@@ -69,14 +58,17 @@
                     <TextBox Text="{Binding KeepDays, UpdateSourceTrigger=PropertyChanged}" Width="80" TextAlignment="Right" />
                     <TextBlock Text="0 = guardar sempre. Só os arquivos gerados por este relatório são removidos." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="10,0,0,0" VerticalAlignment="Center" />
                 </DockPanel>
-                <CheckBox Content="Relatório ativo (desmarcado: não gera no horário, só manual)" IsChecked="{Binding Enabled}" Margin="0,14,0,0" />
+                <CheckBox Content="Ativo (gera nos horários programados)" IsChecked="{Binding Enabled}" Margin="0,14,0,0" />
             </StackPanel>
         </ScrollViewer>
 
         <DockPanel Grid.Column="2">
             <TextBlock DockPanel.Dock="Top" Text="Variáveis *" Style="{StaticResource Text.Section}" />
             <TextBlock DockPanel.Dock="Top" Text="{Binding SelectionText}" Style="{StaticResource Text.Caption}" Margin="0,2,0,8" />
-            <TextBox DockPanel.Dock="Top" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,8" ToolTip="Filtrar por nome ou dispositivo" />
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <TextBlock Text="Filtrar:" Style="{StaticResource Text.Muted}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtrar por nome da variável ou do dispositivo" />
+            </DockPanel>
             <Border Style="{StaticResource Border.Card}" Padding="10,4">
                 <Grid>
                     <ListBox ItemsSource="{Binding Variables}" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">

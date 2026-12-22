@@ -273,7 +273,8 @@ public sealed partial class ReportVariableItem(Guid id, string name, string devi
 
     public string Device { get; } = device;
 
-    public string Unit { get; } = unit ?? string.Empty;
+    /// <summary>Nulo quando vazio, para o "(unidade)" não aparecer sem unidade.</summary>
+    public string? Unit { get; } = string.IsNullOrWhiteSpace(unit) ? null : unit;
 
     [ObservableProperty]
     private bool _isChecked = isChecked;
