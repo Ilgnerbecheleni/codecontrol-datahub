@@ -38,7 +38,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
 - Dashboards guardados no `config.db` (migração 4), com auditoria; imagens copiadas para a pasta de
   configuração com nome aleatório, só PNG/JPEG reconhecidos pelo conteúdo e até 5 MB.
 - Lista de alarmes nos dashboards fica para a etapa 7 (módulo de alarmes).
-- 35 testes novos (305 no total).
+- 49 testes novos (319 no total: 238 unitários e 81 de integração).
 
 ### Alterado
 - Protocolo do pipe na versão 5 (`QueryHistory` e `ReadHistory`).
