@@ -75,6 +75,10 @@ Atualizar = rodar o `Instalar.cmd` do pacote novo (com a interface fechada); os 
 | Relatórios programados em PDF, Excel ou CSV, com envio por e-mail (anexo) | ✅ etapa 8 |
 | Licenciamento offline por máquina (FREE a ENTERPRISE, avaliação de 30 dias) | ✅ etapa 9 |
 | Teste de carga e de longa duração (1.000 variáveis no CI) | ✅ etapa 9 |
+| Rockwell EtherNet/IP (ControlLogix, CompactLogix, Micro800) | ✅ etapa 10 |
+| API REST somente leitura com token | ✅ etapa 10 |
+| Gateway Linux (systemd) | ✅ etapa 10 |
+| Siemens S7 e OPC UA | avaliados, próxima etapa |
 
 ## Requisitos
 

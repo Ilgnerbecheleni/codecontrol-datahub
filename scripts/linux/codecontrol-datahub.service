@@ -1,0 +1,25 @@
+# Serviço systemd do CodeControl DataHub em gateway Linux (etapa 10).
+# Instalado por install-gateway.sh em /etc/systemd/system/.
+[Unit]
+Description=CodeControl DataHub (gateway de aquisição industrial)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=notify
+User=codecontrol
+Group=codecontrol
+WorkingDirectory=/opt/codecontrol-datahub
+ExecStart=/opt/codecontrol-datahub/CodeControl.DataHub.Service --data-dir /var/lib/codecontrol-datahub
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+# Endurecimento: sem privilégios extras, sistema de arquivos só leitura exceto a pasta de dados.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/codecontrol-datahub
+
+[Install]
+WantedBy=multi-user.target

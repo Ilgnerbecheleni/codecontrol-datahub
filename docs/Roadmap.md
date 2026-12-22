@@ -152,9 +152,19 @@ Entregue (0.9.0-etapa9):
 Pendente:
 - Ativação online e servidor de licenças; instalador MSI/assinatura digital (etapa 10).
 
-## Etapa 10 — Instalador e empacotamento
+## Etapa 10 — Expansão industrial
 
-(Um pacote ZIP com scripts de instalação já existe desde a etapa 5; aqui entram MSI/assinatura digital.)
+Entregue (0.10.0-etapa10):
+- Rockwell EtherNet/IP (ControlLogix, CompactLogix, Micro800) com libplctag.
+- API REST somente leitura com token.
+- Gateway Linux (systemd) com pacote próprio.
 
-- Instalador (MSIX ou WiX), assinatura de código, atualização, exportação/importação de projeto
-  (sem senhas por padrão).
+Pendente:
+- Siemens S7 (S7netplus) e OPC UA cliente/servidor (UA-.NETStandard): bibliotecas avaliadas (MIT), falta
+  servidor de teste no CI.
+- Integração com o SaaS CodeControl (depende da API do SaaS).
+- Gateway: cofre de credenciais próprio no Linux (hoje as senhas protegidas por DPAPI no Windows não são
+  lidas lá); edição do cadastro sem a interface do Windows.
+- Leitura de matrizes inteiras e de UDT completo numa variável; navegador de tags do CLP.
+- API: escrita com escopos por token, HTTPS embutido.
+- Instalador MSI/MSIX e assinatura de código; ativação online de licença.

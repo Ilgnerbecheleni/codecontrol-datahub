@@ -25,10 +25,38 @@ public sealed class RockwellDriverProvider : IProtocolDriverProvider
         // Por padrão a libplctag.NET regrava a biblioteca nativa (plctag.dll / libplctag.so) na pasta do programa a
         // cada execução, o que falha em "Arquivos de Programas" sem permissão de escrita. O pacote já traz o arquivo;
         // só é extraído se estiver faltando (ex.: compilação de desenvolvimento).
-        libplctag.NativeImport.plctag.ForceExtractLibrary = false;
+        DisableForcedExtraction();
     }
 
     public ProtocolType Protocol => ProtocolType.EtherNetIp;
+
+    private static readonly Lock ExtractionGate = new();
+    private static bool _extractionConfigured;
+
+    /// <summary>
+    /// Só pode ser chamado antes da primeira tag: depois que a biblioteca nativa carrega, a libplctag.NET recusa a
+    /// troca (InvalidOperationException). Feito uma vez por processo, com vários providers (ex.: testes).
+    /// </summary>
+    private static void DisableForcedExtraction()
+    {
+        lock (ExtractionGate)
+        {
+            if (_extractionConfigured)
+            {
+                return;
+            }
+
+            _extractionConfigured = true;
+            try
+            {
+                libplctag.NativeImport.plctag.ForceExtractLibrary = false;
+            }
+            catch (InvalidOperationException)
+            {
+                // Biblioteca já carregada por outra parte do processo: a configuração não importa mais.
+            }
+        }
+    }
 
     public IProtocolDriver Create(Device device)
     {

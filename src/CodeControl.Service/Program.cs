@@ -1,4 +1,5 @@
 using CodeControl.Alarms;
+using CodeControl.Api;
 using CodeControl.Contracts;
 using CodeControl.Contracts.Ipc;
 using CodeControl.Historian;
@@ -18,7 +19,8 @@ using Serilog;
 
 // CodeControl DataHub - serviço de aquisição (hospeda o motor e atende a interface por Named Pipes).
 // Desenvolvimento: `dotnet run --project src/CodeControl.Service` (modo console, Ctrl+C para parar).
-// Produção: instalado como serviço do Windows por scripts/install-service.ps1.
+// Produção: instalado como serviço do Windows por scripts/install-service.ps1, ou como serviço systemd num
+// gateway Linux por scripts/linux/install-gateway.sh.
 // Argumentos: --data-dir <pasta>  --pipe-name <nome>  --debug
 var paths = AppPaths.Resolve(args);
 var memorySink = new InMemoryLogSink();
@@ -28,6 +30,9 @@ try
 {
     var builder = Host.CreateApplicationBuilder(args);
     builder.Services.AddWindowsService(o => o.ServiceName = "CodeControlDataHub");
+
+    // Gateway Linux (etapa 10): integra com o systemd (Type=notify, logs no journal). Sem efeito fora do systemd.
+    builder.Services.AddSystemd();
     builder.Services.AddSerilog();
     builder.Services.AddSingleton<ILogFeed>(memorySink);
     builder.Services.AddInfrastructure(paths);
@@ -41,7 +46,7 @@ try
         o.AutoStart = true;
         o.RestoreLastState = true;
         o.HostKind = RuntimeHostKind.Service;
-        o.HostDescription = "Serviço do Windows";
+        o.HostDescription = OperatingSystem.IsWindows() ? "Serviço do Windows" : "Gateway Linux (systemd)";
         o.CalculationStateFile = Path.Combine(paths.Root, "calculated-state.json");
     });
     builder.Services.AddModbus();
@@ -50,6 +55,7 @@ try
     builder.Services.AddHistorian(new HistorianOptions { HistoryDirectory = paths.History, BufferDirectory = paths.Buffer });
     builder.Services.AddAlarms(new AlarmOptions { Directory = paths.Alarms });
     builder.Services.AddReporting(new ReportOptions { Directory = paths.Reports });
+    builder.Services.AddRestApi();
     builder.Services.AddRuntimePipeServer(o =>
     {
         o.PipeName = RuntimeProtocol.ResolvePipeName(args);
@@ -59,6 +65,8 @@ try
     using var host = builder.Build();
     host.Services.GetRequiredService<ConfigDatabaseMigrator>().Migrate();
     Log.Information("Serviço CodeControl DataHub iniciando. Dados em {DataDir}.", paths.Root);
+    var license = await host.Services.GetRequiredService<CodeControl.Core.Licensing.ILicenseProvider>().GetStatusAsync();
+    Log.Information("Licença: {Edition} · {Message} · código desta máquina {MachineCode}.", license.Edition, license.Message, license.MachineCode);
     await host.RunAsync();
     return 0;
 }

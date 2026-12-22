@@ -15,7 +15,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24,20,24,24" MaxWidth="1200" HorizontalAlignment="Stretch">
             <TextBlock Text="Configurações" Style="{StaticResource Text.PageTitle}" />
-            <TextBlock Text="Aparência, armazenamento local e registros de acesso e auditoria." Style="{StaticResource Text.Muted}" Margin="0,2,0,18" />
+            <TextBlock Text="Aparência, armazenamento local, API REST e registros de acesso e auditoria." Style="{StaticResource Text.Muted}" Margin="0,2,0,18" />
 
             <Grid Margin="0,0,0,12">
                 <Grid.ColumnDefinitions>
@@ -115,6 +115,80 @@
                     </StackPanel>
                 </Border>
             </Grid>
+
+            <Border x:Name="RestApiCard" Style="{StaticResource Border.Card}" Margin="0,0,0,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="API REST (somente leitura)" Style="{StaticResource Text.Section}" Margin="0,0,0,4" />
+                        <TextBlock Text="Integra o DataHub a sistemas MES, ERP e painéis web: valores em tempo real, estado dos dispositivos e histórico em JSON. Nenhuma rota escreve no CLP."
+                                   Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                        <CheckBox Content="Ligar a API REST" IsChecked="{Binding ApiEnabled}" Margin="0,0,0,10" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="120" />
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Porta" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding ApiPort, UpdateSourceTrigger=PropertyChanged}" ToolTip="Padrão 8095 (1024 a 65535)." />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="Endereço" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding ApiAddress, Mode=OneWay}" Style="{StaticResource PathText}" />
+                            </StackPanel>
+                        </Grid>
+                        <CheckBox Content="Aceitar acesso de outros computadores da rede" IsChecked="{Binding ApiAllowRemote}" Margin="0,10,0,4"
+                                  ToolTip="Desligado: só programas deste computador (127.0.0.1). Ligado: todas as placas de rede; libere a porta no firewall." />
+                        <TextBlock Text="{Binding ApiHostNote}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,6,0,12" />
+                        <Button HorizontalAlignment="Left" Style="{StaticResource Button.Primary}" Command="{Binding SaveApiCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE74E;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                                <TextBlock Text="Salvar configuração da API" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Token de acesso" Style="{StaticResource Text.Section}" Margin="0,0,0,4" />
+                        <TextBlock Text="Todo pedido precisa do cabeçalho Authorization: Bearer &lt;token&gt;. O DataHub guarda só o hash do token: copie quando gerar."
+                                   Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                        <TextBlock Text="{Binding ApiTokenInfo}" Margin="0,0,0,10" TextWrapping="Wrap" />
+                        <DockPanel Margin="0,0,0,10" Visibility="{Binding NewApiToken, Converter={StaticResource BoolToVisibility}}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Base}" Command="{Binding CopyApiTokenCommand}" Margin="8,0,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE8C8;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                                    <TextBlock Text="Copiar" Margin="8,0,0,0" />
+                                </StackPanel>
+                            </Button>
+                            <TextBox Text="{Binding NewApiToken, Mode=OneWay}" Style="{StaticResource PathText}" />
+                        </DockPanel>
+                        <Button HorizontalAlignment="Left" Style="{StaticResource Button.Base}" Command="{Binding GenerateApiTokenCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8D7;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                                <TextBlock Text="Gerar novo token" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock Text="{Binding ApiMessage}" Margin="0,12,0,0" TextWrapping="Wrap"
+                                   Visibility="{Binding ApiMessage, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ApiMessageOk}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Border>
 
             <Grid>
                 <Grid.ColumnDefinitions>

@@ -183,19 +183,6 @@ jobs:
           path: ${{ env.DATAHUB_ZIP }}
           compression-level: 0
 
-      # Pré-lançamento por branch (repositório privado): o link fica fixo e sempre aponta para o último pacote aprovado.
-      - name: Publicar pacote como pré-lançamento da branch
-        if: success() && github.event_name == 'push'
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $tag = "pacote-$($env:GITHUB_REF_NAME -replace '[^A-Za-z0-9._-]', '-')"
-          gh release delete $tag --yes --cleanup-tag 2>$null
-          $notes = "Pacote gerado pelo CI no commit $env:GITHUB_SHA (branch $env:GITHUB_REF_NAME), depois dos testes e do teste de fumaça com o serviço instalado. Extraia o ZIP e rode Instalar.cmd; veja LEIA-ME.txt."
-          gh release create $tag "$env:DATAHUB_ZIP" --prerelease --target $env:GITHUB_SHA --title "$env:DATAHUB_PKG_NAME ($env:GITHUB_REF_NAME)" --notes $notes
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: Publicar capturas como artefato
         if: always()
         uses: actions/upload-artifact@v5
@@ -294,3 +281,68 @@ jobs:
       - name: Resultado do teste de carga
         if: always()
         run: cat loadtest.csv || true
+
+      # Etapa 10: pacote do gateway Linux (serviço systemd, sem interface), com a libplctag nativa já extraída.
+      - name: Gerar pacote do gateway Linux
+        shell: bash
+        run: |
+          version="$(grep -oP '(?<=<Version>)[^<]+' Directory.Build.props | head -1)"
+          name="CodeControl.DataHub-Gateway-$version-linux-x64"
+          pkg="$RUNNER_TEMP/$name"
+          dotnet publish src/CodeControl.Service -c Release -r linux-x64 --self-contained true -o "$pkg"
+          pwsh -NoProfile -File tools/scripts/Export-PlcTagNative.ps1 -PublishDir "$pkg" -Runtime linux_x64
+          mkdir -p "$pkg/scripts/linux"
+          cp scripts/linux/* "$pkg/scripts/linux/"
+          chmod +x "$pkg/scripts/linux/install-gateway.sh" "$pkg/CodeControl.DataHub.Service"
+          cp packaging/LEIA-ME-GATEWAY.txt "$pkg/"
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/$name.tar.gz" "$name"
+          echo "GATEWAY_TGZ=$RUNNER_TEMP/$name.tar.gz" >> "$GITHUB_ENV"
+          echo "GATEWAY_NAME=$name" >> "$GITHUB_ENV"
+          # O pacote precisa subir sozinho: serviço com API REST respondendo, sem nada instalado no sistema.
+          data="$RUNNER_TEMP/gw-data"
+          "$pkg/CodeControl.DataHub.Service" --data-dir "$data" > "$RUNNER_TEMP/gw.log" 2>&1 &
+          gw=$!
+          sleep 8
+          kill $gw
+          grep -q "Serviço CodeControl DataHub iniciando" "$data"/logs/service-*.log
+          ls -la "$pkg/libplctag.so"
+          du -sh "$RUNNER_TEMP/$name.tar.gz"
+
+      - name: Publicar pacote do gateway como artefato
+        uses: actions/upload-artifact@v5
+        with:
+          name: gateway-linux
+          path: ${{ env.GATEWAY_TGZ }}
+          compression-level: 0
+
+  # Pré-lançamento por branch (repositório privado): o link fica fixo e sempre aponta para o último pacote aprovado.
+  # Só depois que Windows (testes, fumaça com o serviço instalado) e Linux (bancos externos, carga, gateway) passarem.
+  release:
+    if: github.event_name == 'push'
+    needs: [build-test, external-databases]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: pacotes
+          merge-multiple: true
+          pattern: "CodeControl.DataHub-*"
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: gateway-linux
+          path: pacotes
+
+      - name: Publicar pacotes como pré-lançamento da branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          ls -la pacotes
+          tag="pacote-$(echo "$GITHUB_REF_NAME" | sed 's/[^A-Za-z0-9._-]/-/g')"
+          gh release delete "$tag" --yes --cleanup-tag 2>/dev/null || true
+          zip="$(ls pacotes/*.zip | head -1)"
+          title="$(basename "$zip" .zip) ($GITHUB_REF_NAME)"
+          notes="Pacote gerado pelo CI no commit $GITHUB_SHA (branch $GITHUB_REF_NAME), depois dos testes e do teste de fumaça com o serviço instalado. Windows: extraia o ZIP e rode Instalar.cmd (veja LEIA-ME.txt). Gateway Linux: extraia o .tar.gz e rode sudo ./scripts/linux/install-gateway.sh (veja LEIA-ME-GATEWAY.txt)."
+          gh release create "$tag" pacotes/* --prerelease --target "$GITHUB_SHA" --title "$title" --notes "$notes"

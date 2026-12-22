@@ -32,10 +32,14 @@ protocolos**.
 | Simulador | ✅ Etapa 1 | `CodeControl.Runtime/Simulator` |
 | Modbus TCP | ✅ Etapa 3 | `CodeControl.Protocols.Modbus` |
 | Modbus RTU (serial) | ✅ Etapa 3 | `CodeControl.Protocols.Modbus` |
-| MQTT (cliente e broker integrado) | Etapa 4 | `CodeControl.Protocols.Mqtt` |
+| MQTT (cliente e broker integrado) | ✅ Etapa 4 | `CodeControl.Protocols.Mqtt` |
+| Variáveis calculadas | ✅ Etapa 8 | `CodeControl.Runtime/Calculated` |
+| Rockwell EtherNet/IP (ControlLogix, CompactLogix, Micro800) | ✅ Etapa 10 | `CodeControl.Protocols.Rockwell` |
+| Siemens S7 | Avaliado (S7netplus, MIT), não implementado | — |
+| OPC UA cliente/servidor | Avaliado (UA-.NETStandard, MIT), não implementado | — |
 
-O formulário de dispositivo lista apenas os protocolos com driver registrado (Simulador, Modbus TCP e
-Modbus RTU) e avisa em qual etapa chega o MQTT: nenhum botão finge uma comunicação que não existe.
+O formulário de dispositivo lista apenas os protocolos com driver registrado: nenhum botão finge uma
+comunicação que não existe.
 
 ## Simulador (etapa 1)
 
@@ -242,3 +246,92 @@ Exemplo do JSON por variável:
 ```json
 {"device":"ESP32 Reservatório","variable":"Nível","value":72.4,"unit":"%","quality":"GOOD","timestamp":"2026-12-21T12:00:00.000Z"}
 ```
+
+
+## Rockwell EtherNet/IP (etapa 10)
+
+CLPs Allen-Bradley com CIP sobre EtherNet/IP: **ControlLogix** (1756), **CompactLogix** (1769/5069) e
+**Micro800** (820/850/870), por nome de tag, como no Studio 5000 ou no CCW.
+
+### Biblioteca
+
+[libplctag](https://github.com/libplctag/libplctag) (C) com o wrapper
+[libplctag.NET](https://github.com/libplctag/libplctag.NET) 1.6 (`libplctag` no NuGet). Licença **MPL-2.0**:
+uso comercial permitido em produto fechado; só alterações nos próprios arquivos da libplctag teriam de ser
+publicadas (não alteramos nenhum). Projeto ativo desde 2012, usado em produção, com Windows, Linux x64/ARM.
+Não implementamos o CIP do zero (ao contrário do Modbus) porque o protocolo é grande (Forward Open,
+Multiple Service Packet, fragmentação, tipos estruturados) e a libplctag já trata as particularidades de
+cada família.
+
+A biblioteca nativa (`plctag.dll` / `libplctag.so`) vem embutida no pacote NuGet. O pacote do DataHub já a
+leva extraída (`tools/scripts/Export-PlcTagNative.ps1`) e o driver desliga a reextração a cada execução
+(`ForceExtractLibrary = false`), porque a pasta do programa não tem permissão de escrita.
+
+### Dispositivo
+
+| Campo | Uso |
+|---|---|
+| Família | ControlLogix, CompactLogix ou Micro800 |
+| IP | Porta Ethernet da CPU ou do módulo (EN2T, EN4TR…) |
+| Caminho até a CPU | `porta,endereço`: `1,0` = backplane, slot 0. Não existe no Micro800 |
+| Porta TCP | 44818 (padrão EtherNet/IP) |
+| Mensagens conectadas | Forward Open reaproveitado entre leituras (recomendado) |
+
+### Endereços das variáveis
+
+| Exemplo | Significado |
+|---|---|
+| `Velocidade` | tag global (controller scope) |
+| `Program:Principal.Nivel` | tag de programa |
+| `Contagem[3]`, `Matriz[1,2]` | elemento de matriz (até 3 dimensões) |
+| `Motor.Corrente` | membro de UDT/AOI |
+| `Status.5` | bit 5 de um inteiro (somente leitura) |
+
+Tipos: BOOL, SINT/USINT (Byte), INT, UINT, DINT, UDINT, LINT, ULINT, REAL, LREAL e STRING. O cadastro
+mostra o tipo Logix correspondente enquanto se digita. Se a tag tem menos bytes que o tipo cadastrado
+(ex.: INT cadastrado como LREAL), a variável fica BAD com a mensagem "a tag tem 2 byte(s), menos que os 8 do
+tipo LREAL", nunca com um valor inventado.
+
+### Leitura, erros e reconexão
+
+Cada variável abre uma tag (uma vez) e reaproveita; as leituras de um ciclo saem juntas e a libplctag as
+agrupa no mesmo pacote CIP. Tag inexistente, sem acesso externo ou de tamanho errado = só aquela variável
+BAD, com o código original da libplctag entre parênteses (ex.: `ErrorNotFound`). Se **nenhuma** tag
+responde por falha de rede (timeout, conexão recusada), o motor marca o dispositivo como sem comunicação e
+reconecta com backoff, como nos outros protocolos.
+
+### Escrita
+
+Igual ao Modbus: só variáveis com escrita liberada, por usuário com permissão, com confirmação e auditoria.
+A tag precisa de *External Access = Read/Write* no CLP. Escrita em bit de inteiro é recusada (exigiria ler,
+alterar e regravar o inteiro sem atomicidade); use uma tag BOOL.
+
+### Testes
+
+`RockwellTests` (unidade, CLP em memória) e `RockwellIntegrationTests` contra o **ab_server**, simulador
+ControlLogix/Micro800 do próprio projeto libplctag, compilado do código-fonte (v2.7.3) pelo CI no Windows e
+no Linux. Para rodar localmente:
+
+```bash
+git clone --depth 1 -b v2.7.3 https://github.com/libplctag/libplctag.git /tmp/libplctag
+cmake -S /tmp/libplctag -B /tmp/libplctag/build && cmake --build /tmp/libplctag/build --target ab_server
+export CODECONTROL_TEST_AB_SERVER=$(find /tmp/libplctag/build -name ab_server -type f)
+dotnet test --project tests/CodeControl.IntegrationTests -- --filter-class "*RockwellIntegrationTests"
+```
+
+O teste de fumaça (`--rockwell-test 127.0.0.1:44818`) cadastra um CompactLogix simulado, confere as 5
+variáveis GOOD, grava o setpoint e lê de volta, inclusive no serviço instalado em Arquivos de Programas.
+
+## Siemens S7 e OPC UA (avaliação, etapa 10)
+
+| | Siemens S7 | OPC UA |
+|---|---|---|
+| Biblioteca candidata | [S7netplus](https://github.com/S7NetPlus/s7netplus) 0.20 | [UA-.NETStandard](https://github.com/OPCFoundation/UA-.NETStandard) (OPC Foundation) |
+| Licença | MIT | MIT (o repositório trocou o modelo GPL/RCL antigo; conferir a versão adotada) |
+| Situação | Não implementado | Não implementado |
+
+Os dois cabem na arquitetura sem mudar o motor (um projeto `CodeControl.Protocols.*` com um
+`IProtocolDriverProvider`). Ficaram para a próxima etapa porque precisam de um equipamento ou servidor de
+teste independente no CI antes de serem entregues (S7-1200/1500 exigem PUT/GET liberado e blocos sem
+"acesso otimizado"; OPC UA exige gestão de certificados), e a regra do projeto é não entregar comunicação
+sem teste real.

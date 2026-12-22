@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddSingleton<IConfigurationChangeNotifier, ConfigurationChangeNotifier>();
         services.AddSingleton<AuthService>();
         services.AddSingleton<DeviceService>();
+        services.AddSingleton<Api.RestApiService>();
         services.AddSingleton<VariableService>();
         services.AddSingleton<ValueWriteService>();
         services.AddSingleton<MqttConfigurationService>();

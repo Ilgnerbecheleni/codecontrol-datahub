@@ -62,7 +62,10 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
   de variáveis, republicação com proteção contra loop.
 - [x] **Etapa 5** — armazenamento: histórico local com políticas e retenção, bancos externos (SQL Server,
   MySQL, MariaDB, PostgreSQL), buffer offline, tabelas personalizadas, prévia de estrutura, pacote ZIP.
-- [ ] Etapas 6 a 10 — ver [docs/Roadmap.md](docs/Roadmap.md).
+- [x] **Etapas 6 a 9** — histórico, dashboards, alarmes, usuários, relatórios, variáveis calculadas,
+  licenciamento e teste de carga (detalhes em [docs/Roadmap.md](docs/Roadmap.md)).
+- [x] **Etapa 10** — Rockwell EtherNet/IP (libplctag), API REST somente leitura, gateway Linux (systemd).
+  S7 e OPC UA avaliados, não implementados.
 
 ### Evidências da etapa 1
 
@@ -138,7 +141,8 @@ reconexão). Sem serviço, a interface sobe o motor integrado (modo `auto`). Det
 
 ## Próximos passos
 
-1. Etapa 10 (expansão industrial: Rockwell e outros protocolos); instalador MSI e assinatura digital.
+1. Siemens S7 (S7netplus) e OPC UA (UA-.NETStandard), com servidor de teste no CI; integração com o SaaS.
+   Instalador MSI e assinatura digital.
 2. Lista de alarmes nos dashboards; gráfico no PDF dos relatórios.
 3. Backups automáticos do `config.db` (seção 6 da especificação).
 

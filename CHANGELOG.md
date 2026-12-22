@@ -3,6 +3,25 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões seguem
 [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.10.0-etapa10] — 2026-12-22
+
+### Adicionado
+- **Rockwell EtherNet/IP** (ControlLogix, CompactLogix, Micro800) com libplctag.NET 1.6 (MPL-2.0): tags
+  globais e de programa, matrizes, membros de UDT, bit de inteiro, todos os tipos atômicos e STRING, escrita
+  controlada. Validação do nome da tag ao digitar e mensagens da libplctag em português.
+- Testes contra o **ab_server** (simulador da libplctag), compilado pelo CI no Windows e no Linux; teste de
+  fumaça com CLP simulado, inclusive no serviço instalado.
+- **API REST** somente leitura com token (status, dispositivos, variáveis, histórico), configurada em
+  Configurações e aplicada sem reiniciar o serviço. Ver `docs/Api.md`.
+- **Gateway Linux**: o serviço roda como unidade systemd (`scripts/linux/install-gateway.sh`), pacote
+  `CodeControl.DataHub-Gateway-<versão>-linux-x64.tar.gz` gerado e testado no CI.
+- O serviço registra no log a edição da licença e o código da máquina ao iniciar.
+- Avaliação de bibliotecas para Siemens S7 (S7netplus, MIT) e OPC UA (UA-.NETStandard, MIT) em `docs/Protocols.md`.
+
+### Alterado
+- O pré-lançamento da branch passa a ser publicado por um job próprio, depois que Windows e Linux passam,
+  com o ZIP do Windows e o pacote do gateway.
+
 ## [0.9.0-etapa9] — 2026-12-22
 
 ### Adicionado

@@ -23,6 +23,10 @@ LICENÇA: a primeira execução começa uma avaliação de 30 dias com todos os 
 vale a edição FREE (10 variáveis, 2 dispositivos); nada é apagado. Para ativar: Sistema > Licenciamento,
 copie o código da máquina, envie ao fornecedor e cole a chave recebida.
 
+API REST (etapa 10): Sistema > Configurações > API REST. Gere o token, ligue a API e consulte
+http://127.0.0.1:8095/api/v1/variables com o cabeçalho "Authorization: Bearer <token>". Somente leitura.
+Para acesso pela rede, marque a opção na tela e libere a porta no Firewall do Windows.
+
 2. PRIMEIRO ACESSO
 ------------------
 Abra o atalho "CodeControl DataHub" (Área de Trabalho ou Menu Iniciar). No primeiro acesso a tela

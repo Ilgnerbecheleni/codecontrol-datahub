@@ -1,0 +1,45 @@
+﻿CodeControl DataHub — gateway Linux (x64)
+=========================================
+
+Serviço de aquisição sem interface gráfica, para rodar num PC industrial ou gateway com Linux
+(Ubuntu 22.04+, Debian 12+ ou equivalente, 64 bits, com systemd). Não precisa instalar .NET,
+banco de dados, Docker nem navegador: tudo já vem no pacote.
+
+O gateway lê os equipamentos (Modbus TCP/RTU, Rockwell EtherNet/IP, MQTT, simulador), grava o
+histórico local, avalia alarmes e oferece a API REST de leitura. O cadastro é feito no Windows,
+com a interface do DataHub, e copiado para o gateway.
+
+1. PREPARAR O CADASTRO NO WINDOWS
+---------------------------------
+1) Na interface, cadastre dispositivos e variáveis e teste a comunicação.
+2) Em Sistema > Configurações > API REST, gere o token (copie e guarde) e ligue a API,
+   marcando "Aceitar acesso de outros computadores da rede" se ela for consultada de fora.
+3) Pare o serviço do Windows e copie C:\ProgramData\CodeControl\DataHub\config\config.db
+   (com config.db-wal e config.db-shm, se existirem, ou pare o serviço antes para juntar tudo).
+
+2. INSTALAR NO LINUX
+--------------------
+    tar -xzf CodeControl.DataHub-Gateway-<versão>-linux-x64.tar.gz
+    cd CodeControl.DataHub-Gateway-<versão>-linux-x64
+    sudo ./scripts/linux/install-gateway.sh --config /caminho/do/config.db
+
+O programa fica em /opt/codecontrol-datahub e os dados em /var/lib/codecontrol-datahub.
+O serviço "codecontrol-datahub" roda com o usuário de sistema "codecontrol" (sem login) e inicia
+sozinho com o sistema. Para atualizar, rode o install-gateway.sh do pacote novo (sem --config, o
+cadastro atual é mantido; com --config, o atual é copiado para backups/ antes da troca).
+
+Comandos úteis:
+    systemctl status codecontrol-datahub
+    journalctl -u codecontrol-datahub -f
+    curl -H "Authorization: Bearer <token>" http://127.0.0.1:8095/api/v1/variables
+
+3. LIMITAÇÕES DO GATEWAY (VERSÃO ATUAL)
+---------------------------------------
+- Sem interface no Linux: alterações de cadastro são feitas no Windows e copiadas de novo.
+- Senhas de brokers MQTT externos, bancos externos e SMTP são protegidas pelo Windows (DPAPI) e não
+  podem ser lidas no Linux. Esses destinos ficam com erro no log até a próxima versão (cofre próprio do
+  gateway). Modbus, EtherNet/IP, broker MQTT interno, histórico local, alarmes e API REST funcionam.
+- A licença é por máquina: o gateway tem o próprio código de máquina (veja o log na primeira execução)
+  e começa a própria avaliação de 30 dias.
+- Portas seriais (Modbus RTU): use o nome do Linux (ex.: /dev/ttyUSB0) e dê acesso ao usuário
+  codecontrol (sudo usermod -aG dialout codecontrol).
