@@ -242,14 +242,20 @@ internal sealed partial class DeviceWorker : IAsyncDisposable
                 continue;
             }
 
+            // Agenda pelo horário previsto (não pelo da leitura) e aceita até meio tick de antecipação: o timer
+            // dispara com alguns ms de variação, e sem isso uma variável de 500 ms era lida a cada ~800 ms
+            // (achado no teste de carga). Se ficou para trás (ex.: dispositivo lento), recomeça a partir de agora.
             var now = _clock.GetUtcNow();
+            var tolerance = tick / 2;
             due.Clear();
             foreach (var variable in _variables)
             {
-                if (!_nextDue.TryGetValue(variable.Id, out var next) || next <= now)
+                var interval = TimeSpan.FromMilliseconds(variable.EffectiveIntervalMs(_device.PollingIntervalMs));
+                if (!_nextDue.TryGetValue(variable.Id, out var next) || next - tolerance <= now)
                 {
                     due.Add(variable);
-                    _nextDue[variable.Id] = now + TimeSpan.FromMilliseconds(variable.EffectiveIntervalMs(_device.PollingIntervalMs));
+                    var following = _nextDue.ContainsKey(variable.Id) ? next + interval : now + interval;
+                    _nextDue[variable.Id] = following <= now ? now + interval : following;
                 }
             }
 

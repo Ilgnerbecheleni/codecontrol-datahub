@@ -202,6 +202,7 @@ public partial class App
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Alarms.AlarmsViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.UsersViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Reports.ReportsViewModel>();
+        builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Licensing.LicensingViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Reports.ReportEditorViewModel>();
         builder.Services.AddTransient<CodeControl.Desktop.ViewModels.Users.LockViewModel>();
         builder.Services.AddSingleton<SessionLockService>();

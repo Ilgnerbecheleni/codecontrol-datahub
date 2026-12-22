@@ -38,8 +38,8 @@ public static class NavigationCatalog
             "Cadastro de usuários e grupos, permissões granulares, senhas, histórico de acessos e auditoria."),
         new("diagnostics", "Diagnósticos", "\uE9D9", "Sistema"),
         new("settings", "Configurações", "\uE713", "Sistema"),
-        new("licensing", "Licenciamento", "\uE8D7", "Sistema", 9,
-            "Licença por máquina, ativação offline assinada e edições FREE, STARTER, PROFESSIONAL e ENTERPRISE. Durante o desenvolvimento, todos os recursos ficam liberados."),
+        new("licensing", "Licenciamento", "\uE8D7", "Sistema", null,
+            "Edição em uso, recursos disponíveis, código da máquina e ativação offline da licença."),
     ];
 
     public static NavigationItem? Find(string key) => Items.FirstOrDefault(i => i.Key == key);

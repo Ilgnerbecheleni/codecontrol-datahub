@@ -35,6 +35,7 @@ public class StoragePolicyTests
         Store(s, state, 3, 1.0, 1000).ShouldBeTrue();
         Store(s, state, 4, 1.9, 1000).ShouldBeFalse();
         Store(s, state, 5, 2.0, 1000).ShouldBeTrue();
+        Store(s, state, 6, 2.98, 1000).ShouldBeTrue(); // até 5% antes (variação do relógio) ainda conta como o próximo período
     }
 
     [Fact]

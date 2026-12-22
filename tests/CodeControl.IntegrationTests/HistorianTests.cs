@@ -99,7 +99,7 @@ public sealed class HistorianTests : IAsyncLifetime
             describe: r => $"{r.Count} registro(s)");
         records.ShouldAllBe(r => r.Quality == DataQuality.Good && Math.Abs(r.Value.Number - 850.5) < 1e-3);
         var spacing = records.Zip(records.Skip(1), (a, b) => (b.Timestamp - a.Timestamp).TotalMilliseconds).ToList();
-        spacing.ShouldAllBe(ms => ms >= 199, $"Intervalos: {string.Join(", ", spacing)}");
+        spacing.ShouldAllBe(ms => ms >= 189, $"Intervalos: {string.Join(", ", spacing)}");
 
         // Por alteração com valor constante: um único registro, gravado como inteiro.
         await Task.Delay(600);

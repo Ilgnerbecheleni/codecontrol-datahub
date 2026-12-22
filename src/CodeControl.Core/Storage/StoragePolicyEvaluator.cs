@@ -75,10 +75,13 @@ public static class StoragePolicyEvaluator
             return true;
         }
 
+        // Tolerância de 5% (até 50 ms): leituras chegam com alguns ms de variação; sem ela, uma amostra que chega
+        // 2 ms antes do intervalo é pulada e o período real vira 1,5× o configurado (achado no teste de carga).
         var elapsedMs = (at - state.LastStoredAt).TotalMilliseconds;
+        var periodMs = intervalMs ?? 1000;
         return settings.Policy switch
         {
-            StoragePolicy.Periodic => elapsedMs >= (intervalMs ?? 1000),
+            StoragePolicy.Periodic => elapsedMs >= periodMs - Math.Min(periodMs * 0.05, 50),
             StoragePolicy.OnChange => !SameValue(value, state.LastValue),
             StoragePolicy.Deadband => ExceedsDeadband(value, state.LastValue, deadband),
             StoragePolicy.Percent => ExceedsPercent(value, state.LastValue, settings.PercentChange),

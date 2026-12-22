@@ -243,3 +243,12 @@ jobs:
 
       - name: Testes com bancos externos reais
         run: dotnet test --project tests/CodeControl.IntegrationTests -c Release -- --filter-class "*ExternalDatabaseTests"
+
+      # Etapa 9: desempenho e estabilidade. Motor real com 1.000 variáveis simuladas por 3 minutos;
+      # falha se houver descarte, leitura abaixo do intervalo configurado, gravação atrasada ou memória subindo.
+      - name: Teste de carga (1.000 variáveis, 3 min)
+        run: dotnet run --project tools/CodeControl.LoadTest -c Release -- --variables 1000 --devices 10 --minutes 3 --csv loadtest.csv
+
+      - name: Resultado do teste de carga
+        if: always()
+        run: cat loadtest.csv || true

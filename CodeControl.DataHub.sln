@@ -43,6 +43,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeControl.Historian", "sr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeControl.LicenseTool", "tools\CodeControl.LicenseTool\CodeControl.LicenseTool.csproj", "{00C3DE5A-9CC8-4E7B-A08B-342059C7116F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CodeControl.LoadTest", "tools\CodeControl.LoadTest\CodeControl.LoadTest.csproj", "{D8414850-E633-4105-BA36-9A4C343D4E13}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -257,6 +259,18 @@ Global
 		{00C3DE5A-9CC8-4E7B-A08B-342059C7116F}.Release|x64.Build.0 = Release|Any CPU
 		{00C3DE5A-9CC8-4E7B-A08B-342059C7116F}.Release|x86.ActiveCfg = Release|Any CPU
 		{00C3DE5A-9CC8-4E7B-A08B-342059C7116F}.Release|x86.Build.0 = Release|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Debug|x64.Build.0 = Debug|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Debug|x86.Build.0 = Debug|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Release|x64.ActiveCfg = Release|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Release|x64.Build.0 = Release|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Release|x86.ActiveCfg = Release|Any CPU
+		{D8414850-E633-4105-BA36-9A4C343D4E13}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -279,5 +293,6 @@ Global
 		{959242B2-19E4-4C4B-BC21-30631ECF950F} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 		{7D91A015-2689-4131-A7AC-0AB14FEEEBEA} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{00C3DE5A-9CC8-4E7B-A08B-342059C7116F} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
+		{D8414850-E633-4105-BA36-9A4C343D4E13} = {07C2787E-EAC7-C090-1BA3-A61EC2A24D84}
 	EndGlobalSection
 EndGlobal

@@ -256,6 +256,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         "dashboards" => _services.GetRequiredService<Dashboards.DashboardsViewModel>(),
         "users" => _services.GetRequiredService<Users.UsersViewModel>(),
         "reports" => _services.GetRequiredService<Reports.ReportsViewModel>(),
+        "licensing" => _services.GetRequiredService<Licensing.LicensingViewModel>(),
         "alarms" => _services.GetRequiredService<Alarms.AlarmsViewModel>(),
         "notifications" => _services.GetRequiredService<Alarms.NotificationsViewModel>(),
         _ => NavigationCatalog.Find(key) is { } item ? new PlaceholderViewModel(item) : null,
