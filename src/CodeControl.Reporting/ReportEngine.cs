@@ -36,6 +36,10 @@ public sealed partial class ReportEngine : IHostedService, IReportRuntime, IDisp
     private readonly TimeProvider _time;
     private readonly ILogger<ReportEngine> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    // Uma passada do agendador por vez: duas passadas simultâneas (laço + chamada externa) veriam o mesmo horário
+    // pendente antes de SetLastSlot e gerariam o relatório duas vezes.
+    private readonly SemaphoreSlim _scheduleGate = new(1, 1);
     private readonly TimeZoneInfo _zone;
     private CancellationTokenSource? _stop;
     private Task? _loop;
@@ -84,6 +88,7 @@ public sealed partial class ReportEngine : IHostedService, IReportRuntime, IDisp
     {
         _stop?.Dispose();
         _gate.Dispose();
+        _scheduleGate.Dispose();
     }
 
     public async Task<ReportStatus> GetStatusAsync(CancellationToken ct = default)
@@ -111,6 +116,19 @@ public sealed partial class ReportEngine : IHostedService, IReportRuntime, IDisp
 
     /// <summary>Uma passada do agendador (pública para os testes). Devolve quantas gerações foram feitas.</summary>
     public async Task<int> CheckScheduleAsync(CancellationToken ct)
+    {
+        await _scheduleGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await CheckScheduleCoreAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _scheduleGate.Release();
+        }
+    }
+
+    private async Task<int> CheckScheduleCoreAsync(CancellationToken ct)
     {
         var now = _time.GetUtcNow();
         var done = 0;

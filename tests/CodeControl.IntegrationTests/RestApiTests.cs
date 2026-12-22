@@ -63,7 +63,8 @@ public sealed class RestApiTests : IAsyncLifetime
         var stored = await _env.Get<ISettingsRepository>().GetAsync(RestApiSettings.SettingsKey);
         stored.ShouldNotBeNull().ShouldNotContain(token); // só o hash é gravado
         (await api.SaveAsync(true, _port, false)).IsSuccess.ShouldBeTrue();
-        await Eventually.GetAsync(() => _host.ListeningOn, l => l is not null);
+        // O primeiro Kestrel do processo pode demorar no agente Windows (JIT a frio): margem maior só para subir.
+        await Eventually.GetAsync(() => _host.ListeningOn, l => l is not null, timeoutMs: 20000);
 
         var baseUrl = $"http://127.0.0.1:{_port}";
         (await _http.GetAsync($"{baseUrl}/health")).StatusCode.ShouldBe(HttpStatusCode.OK);

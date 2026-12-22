@@ -26,6 +26,26 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+# O Windows marca o serviço como parado um pouco antes de o processo terminar; até lá os .dll ficam travados.
+function Wait-ServiceProcessExit([int] $TimeoutSeconds = 60) {
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    while (Get-Process -Name "CodeControl.DataHub.Service" -ErrorAction SilentlyContinue) {
+        if ((Get-Date) -gt $deadline) { throw "O processo do serviço não terminou em $TimeoutSeconds s. Tente de novo em instantes." }
+        Start-Sleep -Milliseconds 500
+    }
+}
+
+# Remove uma pasta do programa, tentando de novo por alguns segundos se um arquivo ainda estiver em uso.
+function Remove-ProgramFolder([string] $Path) {
+    for ($attempt = 1; Test-Path $Path; $attempt++) {
+        try { Remove-Item -Recurse -Force $Path; return }
+        catch {
+            if ($attempt -ge 10) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
+
 $principal = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw "Execute este script em um PowerShell aberto como Administrador (ou use Instalar.cmd)."
@@ -52,6 +72,7 @@ if ($service -and $service.Status -ne "Stopped") {
     Write-Host "Parando o serviço para atualizar os arquivos..."
     Stop-Service -Name $ServiceName -Force
     $service.WaitForStatus("Stopped", [TimeSpan]::FromSeconds(60))
+    Wait-ServiceProcessExit
 }
 
 # Atualização: cópia do cadastro antes de trocar a versão (a migração do banco roda na primeira execução da
@@ -69,7 +90,7 @@ New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 foreach ($pair in @(@($sourceApp, "app"), @($sourceService, "service"))) {
     $target = Join-Path $InstallDir $pair[1]
     # Substitui só os binários do programa; os dados ficam em $DataDir e não são tocados.
-    if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+    Remove-ProgramFolder $target
     Copy-Item -Recurse -Force $pair[0] $target
 }
 Copy-Item -Force (Join-Path $PSScriptRoot "*.ps1") (New-Item -ItemType Directory -Force -Path (Join-Path $InstallDir "scripts"))
