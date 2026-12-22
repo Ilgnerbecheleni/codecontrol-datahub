@@ -76,7 +76,7 @@
                             <DataTemplate>
                                 <CheckBox IsChecked="{Binding IsChecked}" Margin="0,2">
                                     <TextBlock TextTrimming="CharacterEllipsis">
-                                        <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="{Binding Unit, Mode=OneWay, StringFormat=' ({0})'}" Foreground="{DynamicResource Brush.TextMuted}" />
+                                        <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="{Binding UnitText, Mode=OneWay}" Foreground="{DynamicResource Brush.TextMuted}" />
                                         <Run Text="{Binding Device, Mode=OneWay, StringFormat=' · {0}'}" Foreground="{DynamicResource Brush.TextMuted}" />
                                     </TextBlock>
                                 </CheckBox>

@@ -87,12 +87,18 @@
                     <DataGrid x:Name="ReportsGrid" ItemsSource="{Binding Reports}" SelectedItem="{Binding SelectedReport}" BorderThickness="0" IsReadOnly="True" MouseDoubleClick="OnReportDoubleClick">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Relatório" Binding="{Binding Name}" Width="*" MinWidth="160" ElementStyle="{StaticResource Cell.Text}" />
-                            <DataGridTextColumn Header="Formato" Binding="{Binding Format}" Width="Auto" MinWidth="110" ElementStyle="{StaticResource Cell.Text}" />
-                            <DataGridTextColumn Header="Período" Binding="{Binding Period}" Width="Auto" MinWidth="120" ElementStyle="{StaticResource Cell.Text}" />
-                            <DataGridTextColumn Header="Agendamento" Binding="{Binding Schedule}" Width="Auto" MinWidth="150" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTemplateColumn Header="Formato" Width="72">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Format}" ToolTip="{Binding FormatDetail}" Style="{StaticResource Cell.Text}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Período" Binding="{Binding Period}" Width="165" ElementStyle="{StaticResource Cell.Text}" />
+                            <DataGridTextColumn Header="Agendamento" Binding="{Binding Schedule}" Width="205" ElementStyle="{StaticResource Cell.Text}" />
                             <DataGridTextColumn Header="Variáveis" Binding="{Binding Variables}" Width="Auto" ElementStyle="{StaticResource Cell.Number}" />
-                            <DataGridTextColumn Header="E-mail" Binding="{Binding Email}" Width="Auto" MinWidth="120" ElementStyle="{StaticResource Cell.Muted}" />
-                            <DataGridTextColumn Header="Próxima" Binding="{Binding NextRun}" Width="Auto" MinWidth="90" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="E-mail" Binding="{Binding Email}" Width="150" ElementStyle="{StaticResource Cell.Muted}" />
+                            <DataGridTextColumn Header="Próxima" Binding="{Binding NextRun}" Width="95" ElementStyle="{StaticResource Cell.Muted}" />
                             <DataGridTextColumn Header="Última geração" Binding="{Binding LastRun}" Width="Auto" MinWidth="130" ElementStyle="{StaticResource LastCell}" />
                             <DataGridTemplateColumn Header="" Width="Auto">
                                 <DataGridTemplateColumn.CellTemplate>

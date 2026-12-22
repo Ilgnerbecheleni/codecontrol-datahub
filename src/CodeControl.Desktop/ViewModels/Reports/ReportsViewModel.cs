@@ -22,7 +22,9 @@ public sealed class ReportRow(ReportDefinition r, ReportSchedule? schedule, stri
 
     public string Name => Report.Name;
 
-    public string Format => ReportDefinition.FormatName(Report.Format);
+    public string Format => Report.Format switch { ReportFormat.Xlsx => "Excel", ReportFormat.Csv => "CSV", _ => "PDF" };
+
+    public string FormatDetail => ReportDefinition.FormatName(Report.Format);
 
     public string Period => ReportDefinition.PeriodName(Report.Period);
 
@@ -273,8 +275,8 @@ public sealed partial class ReportVariableItem(Guid id, string name, string devi
 
     public string Device { get; } = device;
 
-    /// <summary>Nulo quando vazio, para o "(unidade)" não aparecer sem unidade.</summary>
-    public string? Unit { get; } = string.IsNullOrWhiteSpace(unit) ? null : unit;
+    /// <summary>" (°C)", ou vazio quando a variável não tem unidade.</summary>
+    public string UnitText { get; } = string.IsNullOrWhiteSpace(unit) ? string.Empty : $" ({unit})";
 
     [ObservableProperty]
     private bool _isChecked = isChecked;
