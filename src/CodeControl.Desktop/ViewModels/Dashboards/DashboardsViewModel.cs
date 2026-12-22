@@ -36,6 +36,7 @@ public sealed partial class SelectableVariable(Guid id, string text, bool select
 public sealed partial class DashboardsViewModel : DocumentViewModel, IDisposable
 {
     public const double Snap = 10;
+    private int _ownOperations;
 
     private readonly DashboardService _service;
     private readonly DeviceService _devices;
@@ -189,11 +190,37 @@ public sealed partial class DashboardsViewModel : DocumentViewModel, IDisposable
         _service.Changed -= OnServiceChanged;
     }
 
+    /// <summary>
+    /// Mudança feita por outra tela/janela: recarrega. As desta própria tela (criar, salvar, duplicar, excluir) já
+    /// recarregam por conta própria; recarregar de novo depois, de forma atrasada, apagaria o que o usuário
+    /// começou a editar no dashboard recém-criado.
+    /// </summary>
     private void OnServiceChanged(object? sender, EventArgs e)
     {
-        if (!IsEditing)
+        if (_ownOperations > 0 || IsEditing)
         {
-            System.Windows.Application.Current?.Dispatcher.InvokeAsync(async () => await ReloadDashboardsAsync(SelectedDashboard?.Id));
+            return;
+        }
+
+        System.Windows.Application.Current?.Dispatcher.InvokeAsync(async () =>
+        {
+            if (_ownOperations == 0 && !IsEditing)
+            {
+                await ReloadDashboardsAsync(SelectedDashboard?.Id);
+            }
+        });
+    }
+
+    private async Task<T> OwnAsync<T>(Func<Task<T>> operation)
+    {
+        _ownOperations++;
+        try
+        {
+            return await operation();
+        }
+        finally
+        {
+            _ownOperations--;
         }
     }
 
@@ -460,7 +487,7 @@ public sealed partial class DashboardsViewModel : DocumentViewModel, IDisposable
             name = $"Novo dashboard {i}";
         }
 
-        var result = await _service.SaveAsync(new Dashboard { Name = name });
+        var result = await OwnAsync(() => _service.SaveAsync(new Dashboard { Name = name }));
         if (result.IsFailure)
         {
             ShowMessage(false, result.ErrorMessage);
@@ -475,7 +502,7 @@ public sealed partial class DashboardsViewModel : DocumentViewModel, IDisposable
     [RelayCommand(CanExecute = nameof(CanManageSelected))]
     private async Task DuplicateAsync()
     {
-        var result = await _service.DuplicateAsync(SelectedDashboard!.Id);
+        var result = await OwnAsync(() => _service.DuplicateAsync(SelectedDashboard!.Id));
         if (result.IsFailure)
         {
             ShowMessage(false, result.ErrorMessage);
@@ -495,7 +522,7 @@ public sealed partial class DashboardsViewModel : DocumentViewModel, IDisposable
             return;
         }
 
-        var result = await _service.DeleteAsync(dashboard.Id);
+        var result = await OwnAsync(() => _service.DeleteAsync(dashboard.Id));
         ShowMessage(result.IsSuccess, result.IsSuccess ? $"Dashboard \"{dashboard.Name}\" excluído." : result.ErrorMessage);
         await ReloadDashboardsAsync(null);
     }
@@ -519,7 +546,7 @@ public sealed partial class DashboardsViewModel : DocumentViewModel, IDisposable
         }
 
         dashboard.Widgets = [.. Widgets.Select(w => w.Model)];
-        var result = await _service.SaveAsync(dashboard);
+        var result = await OwnAsync(() => _service.SaveAsync(dashboard));
         Errors.Clear();
         if (result.IsFailure)
         {
