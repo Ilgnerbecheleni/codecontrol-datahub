@@ -370,6 +370,16 @@ public sealed class ExternalDatabaseTests : IAsyncLifetime
         // As últimas amostras ainda podem estar a caminho do gravador quando a aquisição para: espera o envio
         // alcançar tudo o que foi gravado localmente (não só "pendentes = 0" num instante).
         int LocalCount() => Storage.History.Query(variable.Id, DateTimeOffset.UtcNow.AddMinutes(-5), DateTimeOffset.UtcNow.AddMinutes(1), DataType.Float32).Count;
+
+        // No Windows do CI o gravador às vezes recebe as últimas amostras mais de um segundo depois do Stop:
+        // espera o histórico local parar de crescer antes de comparar os dois destinos.
+        var previous = -1;
+        for (var i = 0; i < 20 && LocalCount() is var current && current != previous; i++)
+        {
+            previous = current;
+            await Task.Delay(1500);
+        }
+
         var drained = await Eventually.GetAsync(
             () => Storage.GetStatusAsync().GetAwaiter().GetResult().Destinations.Single(),
             d => d.Available && d.Pending == 0 && d.Sent > 0 && d.Sent == LocalCount(),
