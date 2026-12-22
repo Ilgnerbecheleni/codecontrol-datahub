@@ -37,6 +37,9 @@ public interface IDialogService
 
     /// <summary>Pergunta onde salvar um arquivo. Retorna o caminho escolhido ou null se cancelado.</summary>
     string? SaveFile(string title, string filter, string fileName);
+
+    /// <summary>Pergunta qual arquivo abrir. Retorna o caminho escolhido ou null se cancelado.</summary>
+    string? OpenFile(string title, string filter);
 }
 
 public sealed class DialogService(IServiceProvider services) : IDialogService
@@ -118,6 +121,12 @@ public sealed class DialogService(IServiceProvider services) : IDialogService
             OverwritePrompt = true,
             InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
         };
+        return dialog.ShowDialog(ActiveWindow()) == true ? dialog.FileName : null;
+    }
+
+    public string? OpenFile(string title, string filter)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, Filter = filter, CheckFileExists = true, Multiselect = false };
         return dialog.ShowDialog(ActiveWindow()) == true ? dialog.FileName : null;
     }
 

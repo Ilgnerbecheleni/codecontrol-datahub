@@ -1,0 +1,67 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Dashboards.DashboardCanvas"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Área de desenho em coordenadas lógicas; o Viewbox escala para caber (edição, visualização e tela cheia). -->
+    <Viewbox Stretch="Uniform">
+        <Grid Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" x:Name="Surface" Background="Transparent" MouseLeftButtonDown="OnSurfaceMouseDown">
+            <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="4"
+                    Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
+                <Border.Background>
+                    <DrawingBrush TileMode="Tile" Viewport="0,0,20,20" ViewportUnits="Absolute" Opacity="0.35">
+                        <DrawingBrush.Drawing>
+                            <GeometryDrawing Brush="{DynamicResource Brush.Border}">
+                                <GeometryDrawing.Geometry>
+                                    <RectangleGeometry Rect="0,0,1.2,1.2" />
+                                </GeometryDrawing.Geometry>
+                            </GeometryDrawing>
+                        </DrawingBrush.Drawing>
+                    </DrawingBrush>
+                </Border.Background>
+            </Border>
+
+            <ItemsControl ItemsSource="{Binding Widgets}" x:Name="Items">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><Canvas /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemContainerStyle>
+                    <Style TargetType="ContentPresenter">
+                        <Setter Property="Canvas.Left" Value="{Binding X}" />
+                        <Setter Property="Canvas.Top" Value="{Binding Y}" />
+                    </Style>
+                </ItemsControl.ItemContainerStyle>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Width="{Binding Width}" Height="{Binding Height}">
+                            <ContentPresenter Content="{Binding}" ContentTemplateSelector="{StaticResource WidgetTemplates}" />
+
+                            <!-- Moldura de seleção e alças (só no modo edição) -->
+                            <Border BorderThickness="2" CornerRadius="10" Margin="-3" IsHitTestVisible="False">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource Brush.Accent}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                            </Border>
+                            <Thumb Opacity="0" Cursor="SizeAll" DragStarted="OnMoveStarted" DragDelta="OnMoveDelta" ToolTip="{Binding Info.Name}"
+                                   Visibility="{Binding DataContext.IsEditing, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource BoolToVisibility}}" />
+                            <Thumb Width="16" Height="16" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-6" Cursor="SizeNWSE"
+                                   DragStarted="OnMoveStarted" DragDelta="OnResizeDelta" ToolTip="Redimensionar"
+                                   Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibility}}">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="{DynamicResource Brush.Accent}" CornerRadius="3" BorderBrush="White" BorderThickness="1.5" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+    </Viewbox>
+</UserControl>

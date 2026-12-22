@@ -4,6 +4,7 @@
         xmlns:vm="clr-namespace:CodeControl.Desktop.ViewModels"
         xmlns:pages="clr-namespace:CodeControl.Desktop.Views.Pages"
         xmlns:mqtt="clr-namespace:CodeControl.Desktop.ViewModels.Mqtt"
+        xmlns:dashboards="clr-namespace:CodeControl.Desktop.ViewModels.Dashboards"
         xmlns:history="clr-namespace:CodeControl.Desktop.ViewModels.History"
         xmlns:storage="clr-namespace:CodeControl.Desktop.ViewModels.Storage"
         Title="CodeControl DataHub"
@@ -29,6 +30,7 @@
         <DataTemplate DataType="{x:Type mqtt:CommunicationViewModel}"><pages:CommunicationView /></DataTemplate>
         <DataTemplate DataType="{x:Type storage:DatabaseViewModel}"><pages:DatabaseView /></DataTemplate>
         <DataTemplate DataType="{x:Type history:HistoryViewModel}"><pages:HistoryView /></DataTemplate>
+        <DataTemplate DataType="{x:Type dashboards:DashboardsViewModel}"><pages:DashboardsView /></DataTemplate>
         <DataTemplate DataType="{x:Type mqtt:MqttBrokerViewModel}"><pages:MqttBrokerView /></DataTemplate>
         <DataTemplate DataType="{x:Type mqtt:MqttExplorerViewModel}"><pages:MqttExplorerView /></DataTemplate>
         <DataTemplate DataType="{x:Type vm:PlaceholderViewModel}"><pages:PlaceholderView /></DataTemplate>
