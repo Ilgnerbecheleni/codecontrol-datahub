@@ -158,6 +158,7 @@ internal sealed partial class SmokeTest : IDisposable
         await SeedAsync(services);
 
         await SetupMqttAsync(services);
+        await SetupStorageAsync(services);
 
         // 4) Aquisição simulada (no serviço do Windows, quando conectado).
         var runtime = services.GetRequiredService<IRuntimeClient>();
@@ -176,6 +177,7 @@ internal sealed partial class SmokeTest : IDisposable
         }
 
         await CheckMqttAsync(services, runtime);
+        await CheckStorageAsync(services);
 
         // 5) Janela principal e cada tela.
         var window = app.ShowMain();
@@ -187,7 +189,7 @@ internal sealed partial class SmokeTest : IDisposable
         var shell = (ShellViewModel)window.DataContext;
         await Task.Delay(2500); // alguns ciclos do gráfico de tendência
 
-        string[] pages = ["overview", "devices", "variables", "monitoring", "diagnostics", "settings", "communication", "mqtt", "mqtt-explorer"];
+        string[] pages = ["overview", "devices", "variables", "monitoring", "diagnostics", "settings", "communication", "mqtt", "mqtt-explorer", "database"];
         for (var i = 0; i < pages.Length; i++)
         {
             shell.Open(pages[i]);
@@ -261,6 +263,7 @@ internal sealed partial class SmokeTest : IDisposable
         }
 
         await CaptureMqttAsync(services, window, shell);
+        await CaptureStorageAsync(services, window, shell);
 
         // 8) Persistência: o cadastro relido do banco deve bater com o criado.
         var expected = (_modbusDevice is null ? 11 : 11 + ModbusVariableCount) + (_mqttExternalDevice is null ? MqttVariableCount - 1 : MqttVariableCount);

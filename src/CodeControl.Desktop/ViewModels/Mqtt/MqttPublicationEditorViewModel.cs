@@ -91,6 +91,9 @@ public sealed partial class MqttPublicationEditorViewModel(MqttConfigurationServ
     private bool _retain;
 
     [ObservableProperty]
+    private bool _bufferOffline;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IntervalLabel))]
     private Option<PublicationTrigger>? _selectedTrigger;
 
@@ -198,6 +201,7 @@ public sealed partial class MqttPublicationEditorViewModel(MqttConfigurationServ
             TopicTemplate = publication.TopicTemplate;
             SelectedQos = QosOptions.First(q => q.Value == publication.Qos);
             Retain = publication.Retain;
+            BufferOffline = publication.BufferOffline;
             SelectedTrigger = Triggers.First(t => t.Value == publication.Trigger);
             IntervalMs = publication.IntervalMs.ToString(CultureInfo.CurrentCulture);
             SelectedFormat = Formats.First(f => f.Value == publication.Format);
@@ -269,6 +273,7 @@ public sealed partial class MqttPublicationEditorViewModel(MqttConfigurationServ
             TopicTemplate = TopicTemplate,
             Qos = SelectedQos?.Value ?? 1,
             Retain = Retain,
+            BufferOffline = BufferOffline,
             Trigger = SelectedTrigger?.Value ?? PublicationTrigger.OnChange,
             IntervalMs = p.Int(IntervalMs, "Intervalo"),
             Format = SelectedFormat?.Value ?? PublicationPayloadFormat.Json,

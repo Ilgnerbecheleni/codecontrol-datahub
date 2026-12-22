@@ -33,6 +33,22 @@ jobs:
       - name: Compilar (Release, avisos como erro)
         run: dotnet build CodeControl.DataHub.sln -c Release --no-restore
 
+      # Etapa 5: o PostgreSQL já vem instalado (desligado) na imagem windows-latest. Ele é usado pelos testes de
+      # integração e pelos testes de fumaça como banco externo. Se não subir, os testes externos são pulados
+      # (com aviso) e o resto continua.
+      - name: Iniciar PostgreSQL (banco externo de teste)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $svc = Get-Service -Name "postgresql*" | Select-Object -First 1
+          Set-Service -InputObject $svc -StartupType Manual
+          Start-Service -InputObject $svc
+          $env:PGPASSWORD = "root"
+          foreach ($db in "datahub_test", "datahub_smoke", "datahub_smoke_svc") { & "$env:PGBIN\createdb.exe" -U postgres -h 127.0.0.1 $db }
+          "CODECONTROL_TEST_POSTGRES=host=127.0.0.1;port=5432;database=datahub_test;user=postgres;password=root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          "DATAHUB_PG=host=127.0.0.1;port=5432;user=postgres;password=root" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          Write-Host "PostgreSQL $($svc.Name): $((Get-Service -Name $svc.Name).Status)"
+
       - name: Testes unitários e de integração
         run: dotnet test --solution CodeControl.DataHub.sln -c Release --no-build
 
@@ -49,6 +65,7 @@ jobs:
         run: |
           $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
           $out = Join-Path $PWD "smoke-output"
+          if ($env:DATAHUB_PG) { $env:CODECONTROL_SMOKE_POSTGRES = "$env:DATAHUB_PG;database=datahub_smoke" }
           $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
           Start-Sleep -Seconds 2
           Write-Host "Servidor Modbus de teste: processo $($modbus.Id), porta 1502 aberta: $((Test-NetConnection 127.0.0.1 -Port 1502 -WarningAction SilentlyContinue).TcpTestSucceeded)"
@@ -73,6 +90,7 @@ jobs:
         run: |
           $exe = "src/CodeControl.Desktop/bin/Release/net10.0-windows/CodeControl.DataHub.exe"
           $out = Join-Path $PWD "smoke-output/servico"
+          if ($env:DATAHUB_PG) { $env:CODECONTROL_SMOKE_POSTGRES = "$env:DATAHUB_PG;database=datahub_smoke_svc" }
           $modbus = Start-Process -FilePath "tools/CodeControl.ModbusTestServer/bin/Release/net10.0/CodeControl.ModbusTestServer.exe" -ArgumentList "--port", "1502" -PassThru
           Start-Sleep -Seconds 2
           Write-Host "Servidor Modbus de teste: processo $($modbus.Id), porta 1502 aberta: $((Test-NetConnection 127.0.0.1 -Port 1502 -WarningAction SilentlyContinue).TcpTestSucceeded)"
@@ -120,3 +138,60 @@ jobs:
           git add -A
           git commit -q -m "Capturas do teste de fumaça ($env:GITHUB_SHA)"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-screenshots
+
+  # Etapa 5: gravação em SQL Server, MySQL e MariaDB reais (containers de serviço do GitHub, só para teste;
+  # o produto não usa Docker). O PostgreSQL é coberto no job do Windows.
+  external-databases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Teste#2026Sql"
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Teste#2026Sql' -Q 'SELECT 1' -b -o /dev/null"
+          --health-interval 10s --health-timeout 5s --health-retries 12
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: "Teste#2026"
+          MYSQL_DATABASE: datahub_test
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -pTeste#2026" --health-interval 10s --health-timeout 5s --health-retries 12
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: "Teste#2026"
+          MARIADB_DATABASE: datahub_test
+        ports: ["3307:3306"]
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 10s --health-timeout 5s --health-retries 12
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: "Teste#2026"
+          POSTGRES_DB: datahub_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 12
+    env:
+      CODECONTROL_TEST_SQLSERVER: "host=127.0.0.1;port=1433;database=datahub_test;user=sa;password=Teste#2026Sql"
+      CODECONTROL_TEST_MYSQL: "host=127.0.0.1;port=3306;database=datahub_test;user=root;password=Teste#2026"
+      CODECONTROL_TEST_MARIADB: "host=127.0.0.1;port=3307;database=datahub_test;user=root;password=Teste#2026"
+      CODECONTROL_TEST_POSTGRES: "host=127.0.0.1;port=5432;database=datahub_test;user=postgres;password=Teste#2026"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Criar banco no SQL Server
+        run: docker exec ${{ job.services.mssql.id }} /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Teste#2026Sql' -Q "CREATE DATABASE datahub_test" -b
+
+      - name: Testes com bancos externos reais
+        run: dotnet test --project tests/CodeControl.IntegrationTests -c Release -- --filter-class "*ExternalDatabaseTests"

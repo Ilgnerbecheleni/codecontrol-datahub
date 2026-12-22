@@ -3,6 +3,8 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mqtt="clr-namespace:CodeControl.Desktop.ViewModels.Mqtt"
         xmlns:editors="clr-namespace:CodeControl.Desktop.Views.Dialogs.Mqtt"
+        xmlns:storage="clr-namespace:CodeControl.Desktop.ViewModels.Storage"
+        xmlns:storageViews="clr-namespace:CodeControl.Desktop.Views.Dialogs.Storage"
         Title="{Binding WindowTitle}" Width="720" Height="680" MinWidth="520" MinHeight="420" ResizeMode="CanResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource Brush.Panel}" Foreground="{DynamicResource Brush.Text}"
         FontFamily="{StaticResource Font.UI}" FontSize="13" UseLayoutRounding="True">
@@ -15,6 +17,10 @@
         <DataTemplate DataType="{x:Type mqtt:MqttPublicationEditorViewModel}"><editors:MqttPublicationEditor /></DataTemplate>
         <DataTemplate DataType="{x:Type mqtt:MqttBrokerUserEditorViewModel}"><editors:MqttBrokerUserEditor /></DataTemplate>
         <DataTemplate DataType="{x:Type mqtt:MqttImportViewModel}"><editors:MqttImportEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:ExternalDatabaseEditorViewModel}"><storageViews:ExternalDatabaseEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:StorageTableEditorViewModel}"><storageViews:StorageTableEditor /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:StructurePlanViewModel}"><storageViews:StructurePlanView /></DataTemplate>
+        <DataTemplate DataType="{x:Type storage:TableBrowserViewModel}"><storageViews:TableBrowserView /></DataTemplate>
     </Window.Resources>
     <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
         <Grid>

@@ -1,0 +1,51 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Dialogs.Storage.StructurePlanView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="ActionText" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Action}" Value="Ok">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Action}" Value="Create">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Action}" Value="AddColumns">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Accent}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Action}" Value="Conflict">
+                    <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,16,24,8">
+        <StackPanel>
+            <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,0,0,14" />
+            <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Border.Card}" Padding="14,10" Margin="0,0,0,10">
+                            <StackPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ActionText}" Style="{StaticResource ActionText}" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Table}" FontFamily="{StaticResource Font.Mono}" FontWeight="SemiBold" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                <TextBox Text="{Binding Statements, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource Font.Mono}" FontSize="12" TextWrapping="Wrap"
+                                         Margin="0,8,0,0" Padding="8,6" Visibility="{Binding HasStatements, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding Notes}" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Danger}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Visibility="{Binding HasNotes, Converter={StaticResource BoolToVisibility}}" />
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,0,8" Visibility="{Binding HasChanges, Converter={StaticResource BoolToVisibility}}"
+                       Text="Ao aplicar, os comandos rodam nesta ordem e cada tabela alterada fica registrada no histórico de alterações de estrutura. Se a estrutura do banco mudar antes, nada é aplicado e uma nova prévia é mostrada." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

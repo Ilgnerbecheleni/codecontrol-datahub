@@ -1,0 +1,18 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Dialogs.Storage.TableBrowserView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="24,16,24,8">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock Text="Tabela" Style="{StaticResource Text.Label}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox ItemsSource="{Binding Tables}" SelectedItem="{Binding SelectedTable}" MinWidth="240" />
+            <TextBlock Text="Linhas" Style="{StaticResource Text.Label}" VerticalAlignment="Center" Margin="16,0,8,0" />
+            <ComboBox ItemsSource="{Binding Limits}" SelectedItem="{Binding SelectedLimit}" Width="80" />
+            <Button Style="{StaticResource Button.Icon}" Content="&#xE72C;" FontSize="12" ToolTip="Atualizar" Command="{Binding RefreshCommand}" Margin="8,0,0,0" />
+            <TextBlock Text="{Binding Status}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" HorizontalAlignment="Right" />
+        </DockPanel>
+        <Border BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6">
+            <DataGrid ItemsSource="{Binding Rows}" IsReadOnly="True" AutoGenerateColumns="True" BorderThickness="0"
+                      AutoGeneratingColumn="OnAutoGeneratingColumn" EnableColumnVirtualization="True" EnableRowVirtualization="True" />
+        </Border>
+    </DockPanel>
+</UserControl>

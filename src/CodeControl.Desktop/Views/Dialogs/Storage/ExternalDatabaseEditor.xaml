@@ -1,0 +1,121 @@
+<UserControl x:Class="CodeControl.Desktop.Views.Dialogs.Storage.ExternalDatabaseEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Field" TargetType="StackPanel">
+            <Setter Property="Margin" Value="0,0,16,14" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,18,8,8">
+        <StackPanel>
+            <TextBlock Text="BANCO DE DADOS" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,0,0,10" />
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Nome *" Style="{StaticResource Text.Label}" />
+                    <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: Servidor da engenharia, Grafana" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Tipo" Style="{StaticResource Text.Label}" />
+                    <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Servidor (IP ou nome) *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}" ToolTip="Ex.: 192.168.0.30 ou sql.empresa.local (SQL Server com instância: SERVIDOR\INSTANCIA)" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Porta *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Banco *" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Database, UpdateSourceTrigger=PropertyChanged}" ToolTip="O banco precisa existir; o DataHub cria apenas as tabelas, após sua confirmação." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" IsEnabled="{Binding SupportsSchema}">
+                    <TextBlock Text="Schema" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding Schema, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding SchemaHint}" />
+                </StackPanel>
+            </UniformGrid>
+
+            <TextBlock Text="AUTENTICAÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+            <CheckBox Content="Autenticação integrada do Windows (conta do serviço)" IsChecked="{Binding IntegratedSecurity}" Margin="0,0,16,12"
+                      Visibility="{Binding SupportsIntegratedSecurity, Converter={StaticResource BoolToVisibility}}" />
+            <StackPanel Visibility="{Binding UsesCredentials, Converter={StaticResource BoolToVisibility}}">
+                <UniformGrid Columns="2">
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Text="Usuário *" Style="{StaticResource Text.Label}" />
+                        <TextBox Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" ToolTip="Use um usuário próprio do DataHub, com permissão só no banco de destino." />
+                    </StackPanel>
+                    <StackPanel Style="{StaticResource Field}">
+                        <TextBlock Text="Senha" Style="{StaticResource Text.Label}" />
+                        <PasswordBox x:Name="PasswordBox" PasswordChanged="OnPasswordChanged" />
+                    </StackPanel>
+                </UniformGrid>
+                <DockPanel Margin="0,-6,16,14">
+                    <CheckBox DockPanel.Dock="Right" Content="Remover a senha guardada" IsChecked="{Binding ClearPassword}"
+                              Visibility="{Binding HasPassword, Converter={StaticResource BoolToVisibility}}" />
+                    <TextBlock Text="{Binding PasswordHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                </DockPanel>
+            </StackPanel>
+            <UniformGrid Columns="2">
+                <CheckBox Content="Usar TLS (conexão criptografada)" IsChecked="{Binding UseTls}" Margin="0,0,16,12" />
+                <CheckBox Content="Confiar no certificado do servidor" IsChecked="{Binding TrustServerCertificate}" Margin="0,0,16,12"
+                          ToolTip="Aceita certificado autoassinado. Use apenas em rede interna confiável." />
+            </UniformGrid>
+
+            <TextBlock Text="GRAVAÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Tabela de variáveis" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding VariablesTable, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Tabela de histórico" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding HistoryTable, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Intervalo de envio (ms)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding WriteIntervalMs, UpdateSourceTrigger=PropertyChanged}" ToolTip="De quanto em quanto tempo o lote pendente é enviado ao banco." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Registros por lote" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding BatchSize, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Tempo limite (s)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding TimeoutSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom">
+                    <CheckBox Content="Reconectar automaticamente" IsChecked="{Binding AutoReconnect}" Margin="0,0,0,8" />
+                </StackPanel>
+            </UniformGrid>
+
+            <TextBlock Text="BUFFER OFFLINE" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+            <UniformGrid Columns="2">
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Capacidade (registros)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding BufferMaxRecords, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Retenção no buffer (horas)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding BufferRetentionHours, UpdateSourceTrigger=PropertyChanged}" ToolTip="Registros pendentes mais antigos que isso são descartados (com registro em log)." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Recuperação (registros/s)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding RecoveryRecordsPerSecond, UpdateSourceTrigger=PropertyChanged}" ToolTip="Limita o envio do atraso acumulado para não sobrecarregar o banco." />
+                </StackPanel>
+                <StackPanel Style="{StaticResource Field}">
+                    <TextBlock Text="Alerta de capacidade (%)" Style="{StaticResource Text.Label}" />
+                    <TextBox Text="{Binding CapacityAlertPercent, UpdateSourceTrigger=PropertyChanged}" />
+                </StackPanel>
+            </UniformGrid>
+            <StackPanel Style="{StaticResource Field}">
+                <TextBlock Text="Buffer cheio" Style="{StaticResource Text.Label}" />
+                <ComboBox ItemsSource="{Binding BufferPolicies}" SelectedItem="{Binding SelectedBufferPolicy}" />
+            </StackPanel>
+
+            <CheckBox Content="Banco habilitado (começa a enviar após salvar)" IsChecked="{Binding Enabled}" Margin="0,4,16,8" />
+            <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,8"
+                       Text="Todo envio passa pelo buffer em disco: se o banco cair, os registros ficam guardados e são enviados em ordem quando ele voltar, sem duplicar. Antes de gravar, use &quot;Verificar estrutura&quot; para criar as tabelas." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

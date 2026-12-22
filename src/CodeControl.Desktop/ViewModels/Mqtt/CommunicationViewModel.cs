@@ -225,7 +225,7 @@ public sealed partial class CommunicationViewModel : DocumentViewModel, IDisposa
         {
             Id = p.Id, Name = p.Name, ConnectionId = p.ConnectionId, VariableIds = p.VariableIds, TopicTemplate = p.TopicTemplate, Qos = p.Qos,
             Retain = p.Retain, Trigger = p.Trigger, IntervalMs = p.IntervalMs, Format = p.Format, Template = p.Template,
-            PublishBadQuality = p.PublishBadQuality, Enabled = !p.Enabled,
+            PublishBadQuality = p.PublishBadQuality, BufferOffline = p.BufferOffline, Enabled = !p.Enabled,
         };
         var result = await _config.SavePublicationAsync(copy);
         if (result.IsFailure)

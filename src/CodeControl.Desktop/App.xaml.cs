@@ -7,6 +7,7 @@ using CodeControl.Contracts;
 using CodeControl.Desktop.Services;
 using CodeControl.Desktop.ViewModels;
 using CodeControl.Desktop.ViewModels.Mqtt;
+using CodeControl.Desktop.ViewModels.Storage;
 using CodeControl.Desktop.Views;
 using CodeControl.Application.Security;
 using CodeControl.Historian;
@@ -181,6 +182,11 @@ public partial class App
         builder.Services.AddTransient<MqttPublicationEditorViewModel>();
         builder.Services.AddTransient<MqttBrokerUserEditorViewModel>();
         builder.Services.AddTransient<MqttImportViewModel>();
+        builder.Services.AddTransient<DatabaseViewModel>();
+        builder.Services.AddTransient<ExternalDatabaseEditorViewModel>();
+        builder.Services.AddTransient<StorageTableEditorViewModel>();
+        builder.Services.AddTransient<StructurePlanViewModel>();
+        builder.Services.AddTransient<TableBrowserViewModel>();
         return builder.Build();
     }
 

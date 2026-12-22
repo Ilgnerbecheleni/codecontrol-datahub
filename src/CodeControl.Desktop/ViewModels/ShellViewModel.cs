@@ -222,6 +222,7 @@ public sealed partial class ShellViewModel : ObservableObject, INavigator
         "communication" => _services.GetRequiredService<Mqtt.CommunicationViewModel>(),
         "mqtt" => _services.GetRequiredService<Mqtt.MqttBrokerViewModel>(),
         "mqtt-explorer" => _services.GetRequiredService<Mqtt.MqttExplorerViewModel>(),
+        "database" => _services.GetRequiredService<Storage.DatabaseViewModel>(),
         _ => NavigationCatalog.Find(key) is { } item ? new PlaceholderViewModel(item) : null,
     };
 

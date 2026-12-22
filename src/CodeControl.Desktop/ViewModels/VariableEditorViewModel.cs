@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CodeControl.Application.Devices;
+using CodeControl.Application.Storage;
 using CodeControl.Application.Variables;
 using CodeControl.Core.Devices;
 using CodeControl.Core.Modbus;
@@ -18,7 +19,7 @@ public sealed record DeviceOption(Guid Id, string Name, ProtocolType Protocol)
     public override string ToString() => Name;
 }
 
-public sealed partial class VariableEditorViewModel(VariableService variables, DeviceService devices) : ObservableObject
+public sealed partial class VariableEditorViewModel(VariableService variables, DeviceService devices, StorageConfigurationService storage) : ObservableObject
 {
     private Variable? _original;
 
@@ -301,6 +302,7 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         SelectedSignal = Signals.First(s => s.Value == SimulatorSignalType.Sine);
         SelectedDevice = Devices.FirstOrDefault(d => d.Id == (variable?.DeviceId ?? deviceId)) ?? Devices.FirstOrDefault();
         _original = variable;
+        await InitializeStorageAsync(variable);
         if (variable is null)
         {
             return;
@@ -379,13 +381,11 @@ public sealed partial class VariableEditorViewModel(VariableService variables, D
         variable.EngineeringMax = p.Double(EngineeringMax, "Engenharia máxima");
         variable.Enabled = Enabled;
 
-        // Campos das próximas etapas são preservados como estavam.
-        variable.StorageIntervalMs = _original?.StorageIntervalMs;
-        variable.Deadband = _original?.Deadband ?? 0;
-        variable.StoreHistory = _original?.StoreHistory ?? false;
+        ApplyStorage(variable, p);
         variable.AllowWrite = AllowWrite;
+
+        // Alarmes chegam na etapa 7: o campo é preservado como estava.
         variable.AlarmsEnabled = _original?.AlarmsEnabled ?? false;
-        variable.StorageTargets = _original?.StorageTargets;
 
         variable.Simulation = IsSimulator
             ? new SimulatorSignalSettings(

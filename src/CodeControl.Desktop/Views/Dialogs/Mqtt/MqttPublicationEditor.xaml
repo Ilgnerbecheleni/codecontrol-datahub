@@ -39,6 +39,8 @@
                     <StackPanel Style="{StaticResource Field}" VerticalAlignment="Bottom" Margin="8,0,0,12">
                         <CheckBox Content="Mensagem retida (retain)" IsChecked="{Binding Retain}" Margin="0,0,0,8"
                                   ToolTip="O broker guarda a última mensagem e entrega a quem assinar depois." />
+                        <CheckBox Content="Guardar mensagens sem conexão (buffer offline)" IsChecked="{Binding BufferOffline}"
+                                  ToolTip="Sem conexão com o broker, as mensagens ficam no buffer em disco e são reenviadas em ordem quando a conexão volta." />
                     </StackPanel>
                 </UniformGrid>
 

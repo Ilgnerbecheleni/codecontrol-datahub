@@ -247,8 +247,73 @@
                         </UniformGrid>
                     </StackPanel>
 
+                    <TextBlock Text="ARMAZENAMENTO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
+                    <CheckBox x:Name="StoreHistoryCheck" Content="Gravar histórico desta variável" IsChecked="{Binding StoreHistory}" Margin="0,0,0,12" />
+                    <StackPanel Visibility="{Binding StoreHistory, Converter={StaticResource BoolToVisibility}}">
+                        <UniformGrid Columns="2">
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Política de gravação" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding StoragePolicies}" SelectedItem="{Binding SelectedPolicy}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesInterval, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Intervalo de armazenamento (ms)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding StorageIntervalMs, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesDeadband, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Deadband (engenharia)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding StorageDeadband, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesPercent, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Variação mínima (%)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding PercentChange, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesMaxInterval, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Intervalo máximo sem gravação (ms)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxIntervalMs, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesEvent, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Condição: valor" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding ConditionOperators}" SelectedItem="{Binding SelectedOperator}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesEvent, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Valor de comparação" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding EventThreshold, UpdateSourceTrigger=PropertyChanged}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesTrigger, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Variável de disparo (booleana)" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding TriggerVariables}" SelectedItem="{Binding SelectedTriggerVariable}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}" Visibility="{Binding UsesTrigger, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock Text="Borda" Style="{StaticResource Text.Label}" />
+                                <ComboBox ItemsSource="{Binding TriggerEdges}" SelectedItem="{Binding SelectedTriggerEdge}" />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Retenção própria (dias)" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding RetentionDays, UpdateSourceTrigger=PropertyChanged}" ToolTip="Em branco: segue a retenção global do histórico local." />
+                            </StackPanel>
+                            <StackPanel Style="{StaticResource Field}">
+                                <TextBlock Text="Máximo de registros" Style="{StaticResource Text.Label}" />
+                                <TextBox Text="{Binding MaxRecords, UpdateSourceTrigger=PropertyChanged}" ToolTip="Em branco: sem limite próprio (valem os limites globais)." />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock Text="{Binding PolicyHint}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,10" />
+                        <TextBlock Text="Destinos" Style="{StaticResource Text.Label}" />
+                        <ItemsControl ItemsSource="{Binding StorageTargetOptions}" Margin="0,4,16,14">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox IsChecked="{Binding IsSelected}" Margin="0,0,0,6">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" />
+                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource Text.Caption}" />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <TextBlock Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,4,16,8"
-                               Text="Toda variável é somente leitura. Histórico, alarmes e escrita em equipamentos são configurados a partir das etapas 5, 7 e 3." />
+                               Text="Toda variável começa como somente leitura. Alarmes são configurados a partir da etapa 7." />
                     <TextBlock Text="{Binding AuditInfo}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,0,16,8"
                                Visibility="{Binding AuditInfo, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
