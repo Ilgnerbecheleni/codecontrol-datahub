@@ -61,6 +61,31 @@
                 <CheckBox Content="Confiar no certificado do servidor" IsChecked="{Binding TrustServerCertificate}" Margin="0,0,16,12"
                           ToolTip="Aceita certificado autoassinado. Use apenas em rede interna confiável." />
             </UniformGrid>
+            <Border x:Name="ConnectionTestSection" Margin="0,0,16,14" Padding="12,10" CornerRadius="6" Background="{DynamicResource Brush.Surface}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource Button.Base}" Command="{Binding TestConnectionCommand}" VerticalAlignment="Top">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE703;" Style="{StaticResource Text.Icon}" FontSize="13" />
+                            <TextBlock Text="Testar conexão" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding TestMessage}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource Brush.TextMuted}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding TestSucceeded}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Success}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding TestSucceeded}" Value="False">
+                                        <Setter Property="Foreground" Value="{DynamicResource Brush.Danger}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </DockPanel>
+            </Border>
 
             <TextBlock Text="GRAVAÇÃO" Style="{StaticResource Text.Caption}" FontWeight="SemiBold" Margin="0,8,0,10" />
             <UniformGrid Columns="2">

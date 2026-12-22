@@ -23,8 +23,39 @@ public sealed class StorageConfigurationService(
     IUserSession session,
     IConfigurationChangeNotifier notifier,
     TimeProvider clock,
-    Core.Licensing.ILicenseProvider? licenses = null)
+    Core.Licensing.ILicenseProvider? licenses = null,
+    CodeControl.Contracts.IStorageRuntime? runtime = null)
 {
+    /// <summary>
+    /// "Testar conexão" do formulário, antes de salvar: monta o banco com a senha digitada (protegida aqui, nunca
+    /// em texto pelo pipe) ou a já guardada, e pede ao motor para conectar. Nada é gravado nem auditado.
+    /// </summary>
+    public async Task<Result<string>> TestDatabaseSettingsAsync(ExternalDatabase draft, SecretUpdate password, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var auth = session.Require(Permission.ManageStorage);
+        if (auth.IsFailure)
+        {
+            return Result<string>.Failure(auth.Errors);
+        }
+
+        if (runtime is null)
+        {
+            return Result<string>.Failure(Error.Validation("Runtime", "O motor de armazenamento não está disponível para testar."));
+        }
+
+        var existing = await databases.GetAsync(draft.Id, ct);
+        draft.ProtectedPassword = draft.IntegratedSecurity ? null : password.Action switch
+        {
+            SecretAction.Clear => null,
+            SecretAction.Set when !string.IsNullOrEmpty(password.Value) => secrets.Protect(password.Value),
+            SecretAction.Set => null,
+            _ => existing?.ProtectedPassword,
+        };
+        var result = await runtime.TestDatabaseSettingsAsync(draft, ct);
+        return result.Success ? Result<string>.Success(result.Message) : Result<string>.Failure(Error.Validation("Connection", result.Message));
+    }
+
     // ---------------- Limites globais ----------------
 
     public async Task<StorageLimits> GetLimitsAsync(CancellationToken ct = default)

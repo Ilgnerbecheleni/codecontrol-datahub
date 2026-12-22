@@ -204,7 +204,15 @@ internal sealed partial class SmokeTest
         var config = services.GetRequiredService<StorageConfigurationService>();
         var dbEditor = services.GetRequiredService<ExternalDatabaseEditorViewModel>();
         await dbEditor.InitializeAsync(_externalDatabaseId is { } dbId ? await config.GetDatabaseAsync(dbId) : null);
-        await CaptureDialogAsync(new EditorDialogWindow { DataContext = dbEditor, Owner = window, Width = 820, Height = 780 }, "54-banco-externo-editor.png");
+        if (_externalDatabaseId is not null)
+        {
+            // Etapa 10: "Testar conexão" no formulário, com a senha guardada (campo em branco = manter).
+            await dbEditor.TestConnectionCommand.ExecuteAsync(null);
+            Check(dbEditor.TestSucceeded == true, "Testar conexão no editor do banco: " + dbEditor.TestMessage);
+            Log("Editor do banco: " + dbEditor.TestMessage);
+        }
+
+        await CaptureDialogAsync(new EditorDialogWindow { DataContext = dbEditor, Owner = window, Width = 820, Height = 780 }, "54-banco-externo-editor.png", "ConnectionTestSection");
 
         if (_customTableId is { } tableId && (await config.ListTablesAsync()).FirstOrDefault(t => t.Id == tableId) is { } table)
         {

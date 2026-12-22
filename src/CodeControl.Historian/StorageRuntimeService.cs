@@ -274,6 +274,20 @@ public sealed partial class StorageRuntimeService : IStorageRuntime, IHostedServ
             return new StorageOperationResult(false, "Conexão não encontrada.");
         }
 
+        return await TestAsync(database, ct).ConfigureAwait(false);
+    }
+
+    public Task<StorageOperationResult> TestDatabaseSettingsAsync(ExternalDatabase draft, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+        var problems = draft.Validate().Select(e => e.Message).ToList();
+        return problems.Count > 0
+            ? Task.FromResult(new StorageOperationResult(false, "Corrija antes de testar: " + string.Join(" ", problems)))
+            : TestAsync(draft, ct);
+    }
+
+    private async Task<StorageOperationResult> TestAsync(ExternalDatabase database, CancellationToken ct)
+    {
         var watch = Stopwatch.StartNew();
         try
         {

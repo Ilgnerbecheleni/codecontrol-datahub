@@ -504,7 +504,7 @@ internal sealed partial class SmokeTest : IDisposable
         dialog.Top = 0;
         dialog.Show();
         await Task.Delay(700);
-        if (scrollTo is not null && dialog.FindName(scrollTo) is FrameworkElement target)
+        if (scrollTo is not null && (dialog.FindName(scrollTo) ?? FindByName(dialog, scrollTo)) is FrameworkElement target)
         {
             target.BringIntoView();
             await Task.Delay(300);

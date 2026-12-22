@@ -160,8 +160,8 @@ Entregue (0.10.0-etapa10):
 - Gateway Linux (systemd) com pacote próprio.
 
 Pendente:
-- Siemens S7 (S7netplus) e OPC UA cliente/servidor (UA-.NETStandard): bibliotecas avaliadas (MIT), falta
-  servidor de teste no CI.
+- Siemens S7 (S7netplus) e OPC UA cliente/servidor (UA-.NETStandard): bibliotecas avaliadas (MIT); adiados
+  pelo usuário em 22/12/2026.
 - Integração com o SaaS CodeControl (depende da API do SaaS).
 - Gateway: cofre de credenciais próprio no Linux (hoje as senhas protegidas por DPAPI no Windows não são
   lidas lá); edição do cadastro sem a interface do Windows.

@@ -295,6 +295,35 @@ public sealed class ExternalDatabaseTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(Kinds))]
+    public async Task TestConnection_BeforeSaving_ChecksCredentialsWithoutSavingAnything(ExternalDatabaseKind kind)
+    {
+        var real = Configured(kind);
+        var config = _env.Get<StorageConfigurationService>();
+        ExternalDatabase Draft(int port, Guid? id = null) => new()
+        {
+            Id = id ?? Guid.CreateVersion7(),
+            Name = $"Rascunho {kind}", Kind = kind, Host = real.Host, Port = port, Database = real.Database, UserName = real.UserName,
+            TimeoutSeconds = 3, TrustServerCertificate = true, VariablesTable = "V", HistoryTable = "H",
+        };
+
+        var ok = await config.TestDatabaseSettingsAsync(Draft(real.Port), SecretUpdate.Set(real.Password!));
+        ok.IsSuccess.ShouldBeTrue("erro: " + ok.ErrorMessage);
+        ok.Value.ShouldContain("Conectado");
+        var wrong = await config.TestDatabaseSettingsAsync(Draft(real.Port), SecretUpdate.Set(real.Password + "x"));
+        wrong.IsFailure.ShouldBeTrue();
+        wrong.ErrorMessage.ShouldContain("Falha ao conectar");
+        (await config.TestDatabaseSettingsAsync(Draft(1), SecretUpdate.Set(real.Password!))).IsFailure.ShouldBeTrue();
+        (await config.ListDatabasesAsync()).ShouldBeEmpty();
+
+        // Editando um banco salvo com a senha em branco ("manter"): usa a senha guardada.
+        var saved = Draft(real.Port);
+        (await config.SaveDatabaseAsync(saved, SecretUpdate.Set(real.Password!))).IsSuccess.ShouldBeTrue();
+        var edit = Draft(real.Port, saved.Id);
+        (await config.TestDatabaseSettingsAsync(edit, SecretUpdate.Keep)).IsSuccess.ShouldBeTrue();
+    }
+
+    [Theory]
+    [MemberData(nameof(Kinds))]
     public async Task StoreAndForward_KeepsRecordsWhileOffline_ThenDeliversWithoutDuplicates(ExternalDatabaseKind kind)
     {
         var real = Configured(kind);

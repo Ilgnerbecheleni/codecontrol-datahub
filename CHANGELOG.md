@@ -15,8 +15,11 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); 
   Configurações e aplicada sem reiniciar o serviço. Ver `docs/Api.md`.
 - **Gateway Linux**: o serviço roda como unidade systemd (`scripts/linux/install-gateway.sh`), pacote
   `CodeControl.DataHub-Gateway-<versão>-linux-x64.tar.gz` gerado e testado no CI.
+- Botão **Testar conexão** no formulário do banco externo: testa os dados digitados antes de salvar (com a
+  senha guardada, se o campo ficar em branco), pelo serviço, sem gravar nada. Pipe na versão 9.
 - O serviço registra no log a edição da licença e o código da máquina ao iniciar.
-- Avaliação de bibliotecas para Siemens S7 (S7netplus, MIT) e OPC UA (UA-.NETStandard, MIT) em `docs/Protocols.md`.
+- Avaliação de bibliotecas para Siemens S7 (S7netplus, MIT) e OPC UA (UA-.NETStandard, MIT) em `docs/Protocols.md`
+  (adiados a pedido do usuário).
 
 ### Alterado
 - O pré-lançamento da branch passa a ser publicado por um job próprio, depois que Windows e Linux passam,

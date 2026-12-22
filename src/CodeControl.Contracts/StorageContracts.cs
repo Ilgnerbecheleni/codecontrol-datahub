@@ -96,6 +96,12 @@ public interface IStorageRuntime
 
     Task<StorageOperationResult> TestDatabaseAsync(Guid databaseId, CancellationToken ct = default);
 
+    /// <summary>
+    /// Testa a conexão com dados ainda não salvos (botão "Testar conexão" do formulário). A senha vai já protegida
+    /// em <c>ProtectedPassword</c>; nada é gravado. Quem testa é o motor (serviço), com a identidade e a rede dele.
+    /// </summary>
+    Task<StorageOperationResult> TestDatabaseSettingsAsync(Core.Storage.ExternalDatabase draft, CancellationToken ct = default);
+
     Task<StructurePlan> InspectStructureAsync(Guid? databaseId, CancellationToken ct = default);
 
     Task<StorageOperationResult> ApplyStructureAsync(Guid? databaseId, string fingerprint, string user, CancellationToken ct = default);

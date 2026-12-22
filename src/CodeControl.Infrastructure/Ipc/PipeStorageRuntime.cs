@@ -13,6 +13,9 @@ public sealed class PipeStorageRuntime(PipeRuntimeClient client) : IStorageRunti
     public async Task<StorageOperationResult> TestDatabaseAsync(Guid databaseId, CancellationToken ct = default) =>
         Result(await client.SendStorageAsync(new StorageRequest(StorageOperation.TestDatabase, databaseId), ct).ConfigureAwait(false));
 
+    public async Task<StorageOperationResult> TestDatabaseSettingsAsync(Core.Storage.ExternalDatabase draft, CancellationToken ct = default) =>
+        Result(await client.SendStorageAsync(new StorageRequest(StorageOperation.TestDatabaseSettings, Draft: draft), ct).ConfigureAwait(false));
+
     public async Task<StructurePlan> InspectStructureAsync(Guid? databaseId, CancellationToken ct = default) =>
         (await client.SendStorageAsync(new StorageRequest(StorageOperation.InspectStructure, databaseId), ct).ConfigureAwait(false)).Plan
         ?? throw new InvalidDataException("Resposta sem prévia de estrutura.");

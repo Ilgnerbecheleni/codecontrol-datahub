@@ -37,7 +37,7 @@ public sealed class PipeAuthorizer(IUserRepository? users, IUserGroupRepository?
             },
             RuntimeCommand.Storage => request.Storage?.Operation switch
             {
-                StorageOperation.ApplyStructure or StorageOperation.Cleanup or StorageOperation.Compact => Permission.ManageStorage,
+                StorageOperation.ApplyStructure or StorageOperation.Cleanup or StorageOperation.Compact or StorageOperation.TestDatabaseSettings => Permission.ManageStorage,
                 _ => null,
             },
             RuntimeCommand.License => request.License?.Operation == LicenseOperation.Activate ? Permission.ManageSettings : null,

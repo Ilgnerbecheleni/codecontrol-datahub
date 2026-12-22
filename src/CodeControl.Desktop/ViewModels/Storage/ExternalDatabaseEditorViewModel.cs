@@ -179,8 +179,56 @@ public sealed partial class ExternalDatabaseEditorViewModel(StorageConfiguration
         return Task.CompletedTask;
     }
 
+    /// <summary>Resultado do último "Testar conexão" (null = ainda não testado ou testando).</summary>
+    [ObservableProperty]
+    private bool? _testSucceeded;
+
+    [ObservableProperty]
+    private string _testMessage = "Confere servidor, porta, banco, usuário e senha antes de salvar. Nada é gravado.";
+
+    [RelayCommand]
+    private async Task TestConnectionAsync()
+    {
+        var (database, errors) = BuildDatabase();
+        if (errors.Count > 0)
+        {
+            TestSucceeded = false;
+            TestMessage = string.Join(" ", errors);
+            return;
+        }
+
+        TestSucceeded = null;
+        TestMessage = $"Conectando a {database.Endpoint}…";
+        var result = await config.TestDatabaseSettingsAsync(database, PasswordUpdate());
+        TestSucceeded = result.IsSuccess;
+        TestMessage = result.IsSuccess ? result.Value : result.ErrorMessage;
+    }
+
+    private SecretUpdate PasswordUpdate() =>
+        !UsesCredentials || ClearPassword ? SecretUpdate.Clear : string.IsNullOrEmpty(Password) ? SecretUpdate.Keep : SecretUpdate.Set(Password);
+
     [RelayCommand]
     private async Task SaveAsync()
+    {
+        var (database, errors) = BuildDatabase();
+        if (errors.Count > 0)
+        {
+            ErrorList.Show(Errors, errors);
+            return;
+        }
+
+        var result = await config.SaveDatabaseAsync(database, PasswordUpdate());
+        if (result.IsFailure)
+        {
+            ErrorList.Show(Errors, ErrorList.Messages(result));
+            return;
+        }
+
+        Saved = result.Value;
+        CloseRequested?.Invoke(this, true);
+    }
+
+    private (ExternalDatabase Database, List<string> Errors) BuildDatabase()
     {
         var p = new FormParser();
         long bufferMax = 0;
@@ -215,22 +263,7 @@ public sealed partial class ExternalDatabaseEditorViewModel(StorageConfiguration
             CapacityAlertPercent = p.Int(CapacityAlertPercent, "Alerta de capacidade"),
             Enabled = Enabled,
         };
-        if (p.Errors.Count > 0)
-        {
-            ErrorList.Show(Errors, p.Errors);
-            return;
-        }
-
-        var password = !UsesCredentials || ClearPassword ? SecretUpdate.Clear : string.IsNullOrEmpty(Password) ? SecretUpdate.Keep : SecretUpdate.Set(Password);
-        var result = await config.SaveDatabaseAsync(database, password);
-        if (result.IsFailure)
-        {
-            ErrorList.Show(Errors, ErrorList.Messages(result));
-            return;
-        }
-
-        Saved = result.Value;
-        CloseRequested?.Invoke(this, true);
+        return (database, p.Errors);
     }
 
     [RelayCommand]

@@ -16,7 +16,7 @@ namespace CodeControl.Contracts.Ipc;
 /// </summary>
 public static class RuntimeProtocol
 {
-    public const int Version = 8; // 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6); 6: alarmes (etapa 7); 7: relatórios (etapa 8); 8: licença (etapa 9)
+    public const int Version = 9; // 9: teste de banco não salvo (etapa 10); 2: Write (etapa 3); 3: Mqtt (etapa 4); 4: Storage (etapa 5); 5: consulta do histórico (etapa 6); 6: alarmes (etapa 7); 7: relatórios (etapa 8); 8: licença (etapa 9)
 
     public const string DefaultPipeName = "CodeControl.DataHub.Runtime";
 
@@ -238,11 +238,12 @@ public enum StorageOperation
     Compact,
     QueryHistory,
     ReadHistory,
+    TestDatabaseSettings,
 }
 
 public sealed record StorageRequest(
     StorageOperation Operation, Guid? DatabaseId = null, string? Fingerprint = null, string? Table = null, int MaxRows = 0,
-    HistoryQuery? Query = null, HistoryRawRequest? Raw = null);
+    HistoryQuery? Query = null, HistoryRawRequest? Raw = null, Core.Storage.ExternalDatabase? Draft = null);
 
 public sealed record StorageResponse(
     StorageStatus? Status = null,
@@ -264,6 +265,7 @@ public static class StorageRequestDispatcher
         {
             StorageOperation.Status => new StorageResponse(Status: await storage.GetStatusAsync(ct).ConfigureAwait(false)),
             StorageOperation.TestDatabase => new StorageResponse(Result: await storage.TestDatabaseAsync(request.DatabaseId ?? throw new InvalidDataException("Informe o banco."), ct).ConfigureAwait(false)),
+            StorageOperation.TestDatabaseSettings => new StorageResponse(Result: await storage.TestDatabaseSettingsAsync(request.Draft ?? throw new InvalidDataException("Informe os dados do banco."), ct).ConfigureAwait(false)),
             StorageOperation.InspectStructure => new StorageResponse(Plan: await storage.InspectStructureAsync(request.DatabaseId, ct).ConfigureAwait(false)),
             StorageOperation.ApplyStructure => new StorageResponse(Result: await storage.ApplyStructureAsync(request.DatabaseId, request.Fingerprint ?? string.Empty, user, ct).ConfigureAwait(false)),
             StorageOperation.ListTables => new StorageResponse(Tables: await storage.ListTablesAsync(request.DatabaseId, ct).ConfigureAwait(false)),
